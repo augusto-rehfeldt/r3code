@@ -19166,7 +19166,6 @@
   "a8b9148b7c375981": "Rich-Text-Eingabefeld",
   "707775b217e0ff0b": "Tastenkürzel zum Senden",
   "606a5e428d8689d7": "Verhalten bei Folgenachrichten",
-  "a31a6194d7041928": "Subagenten und Nebenchats öffnen in",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
   "a9790e6e86fd66cb": "Screenreader-Ansagen",
   "b885cead8901c361": "Fenstertitel für Screenreader",
@@ -19241,17 +19240,6 @@
   "a30cf22729b62ba6": "Einreihen",
   "e8b66ff2206124b3": "Umlenken",
   "1559fec0d1a30de3": "Subagenten und Nebenchats",
-  "0b70e2dcdd9de738": [
-    "Wo ein Klick einen Subagenten, einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. ",
-    ["modifier"],
-    "-Klick oder Mittelklick öffnet ihn stattdessen in der Hauptansicht."
-  ],
-  "2b7cf1e15921ea23": [
-    "Wo ein Klick einen Subagenten, einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. ",
-    ["modifier"],
-    "-Klick oder Mittelklick öffnet ihn stattdessen in der Seitenleiste."
-  ],
-  "18b71ad624469523": "Öffnungsort für Subagenten und Nebenchats auf Standard zurücksetzen",
   "8467ff4782eb3d00": "Seitenleiste",
   "2843b5e02c1d158e": "Hauptansicht",
   "67ade6d93560c517": "Screenreader",
@@ -23408,14 +23396,10 @@
   "37369a29116b293b": "Zurück zu Subagenten",
   "8d085c9ed0273724": "Gesamten Workflow stoppen",
   "e7f34f4a3a1ad8ad": "Subagent stoppen",
-  "dff03ea9a1e7f90c": "Rechtes Panel schließen",
-  "06dea1c0b1c820eb": "Subagenten im Panel öffnen",
   "ab3eb29c2afd79f9": "Eingabe erforderlich",
   "bb587c71ad619254": "Subagenten konnten nicht geladen werden",
   "56a3cb02e961194c": "Noch keine Subagenten",
-  "1108860eb12b1a2c": "Subagenten-, Pull-Request- und Änderungs-Panels proaktiv öffnen",
-  "5343a6d5a58c9fee": "Aktive Subagenten und verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen.",
-  "03f05e395eb0ecad": "proaktiv automatisch öffnen subagenten agenten diff pull request pr rechter bereich agent abschluss",
+  "3e887183b5762f70": "proaktiv automatisch öffnen agenten diff pull request pr rechter bereich agent abschluss",
   "c3a48b9bbe9004ae": "Verbrauchte Nutzung anzeigen",
   "3c6389b97a0c96f7": "Nutzungsbalken von 0 % bis 100 % Verbrauch füllen, statt die verbleibende Menge zu leeren.",
   "c63e9a5eafa16acb": "Nutzung Limits Balken Richtung verbraucht verbleibend Kontingent Prozent",
@@ -23738,5 +23722,20 @@
   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
   "67beaee3e0d2bddd": "Wartend",
   "9de2b94a5f70750e": "Thread-Tabs",
-  "79017253e4362596": [["_gt_1"], " schließen"]
+  "79017253e4362596": [["_gt_1"], " schließen"],
+  "2037ef971c4b7232": "Subagenten ausblenden",
+  "462923364881e9ec": "Pull-Request- und Änderungspanels proaktiv öffnen",
+  "a7226c5c77e3d844": "Nebenchats öffnen in",
+  "7a149f2886e01d0e": [
+    "Wo ein Klick einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. Subagenten öffnen sich immer als Chat-Tabs. ",
+    ["modifier"],
+    "-Klick oder Mittelklick öffnet ihn stattdessen in der Hauptansicht."
+  ],
+  "64ba32fee6275eb9": [
+    "Wo ein Klick einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. Subagenten öffnen sich immer als Chat-Tabs. ",
+    ["modifier"],
+    "-Klick oder Mittelklick öffnet ihn stattdessen im Seitenpanel."
+  ],
+  "d15313b3ab558f1a": "Öffnungsort für Nebenchats auf Standard zurücksetzen",
+  "ac6e0ccffc526b89": "Verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen."
 }

@@ -19127,7 +19127,6 @@
   "a8b9148b7c375981": "Editor de texto formatado",
   "707775b217e0ff0b": "Atalho de envio",
   "606a5e428d8689d7": "Comportamento de mensagens de acompanhamento",
-  "a31a6194d7041928": "Abrir subagentes e chats paralelos em",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
   "a9790e6e86fd66cb": "Anúncios do leitor de tela",
   "b885cead8901c361": "Título da janela para leitor de tela",
@@ -19202,17 +19201,6 @@
   "a30cf22729b62ba6": "Enfileirar",
   "e8b66ff2206124b3": "Direcionar",
   "1559fec0d1a30de3": "Subagentes e chats paralelos",
-  "0b70e2dcdd9de738": [
-    "Onde um clique abre um subagente, um chat paralelo ou uma thread de um ambiente vinculado. ",
-    ["modifier"],
-    "-clique ou o clique do meio abre na visualização principal."
-  ],
-  "2b7cf1e15921ea23": [
-    "Onde um clique abre um subagente, um chat paralelo ou uma thread de um ambiente vinculado. ",
-    ["modifier"],
-    "-clique ou o clique do meio abre no painel lateral."
-  ],
-  "18b71ad624469523": "Redefinir onde subagentes e chats paralelos abrem para o padrão",
   "8467ff4782eb3d00": "Painel lateral",
   "2843b5e02c1d158e": "Visualização principal",
   "67ade6d93560c517": "Leitor de tela",
@@ -23341,14 +23329,10 @@
   "37369a29116b293b": "Voltar para subagentes",
   "8d085c9ed0273724": "Parar todo o fluxo de trabalho",
   "e7f34f4a3a1ad8ad": "Parar subagente",
-  "dff03ea9a1e7f90c": "Fechar painel direito",
-  "06dea1c0b1c820eb": "Abrir subagentes no painel",
   "ab3eb29c2afd79f9": "Precisa de resposta",
   "bb587c71ad619254": "Não foi possível carregar os subagentes",
   "56a3cb02e961194c": "Nenhum subagente ainda",
-  "1108860eb12b1a2c": "Abrir os painéis de subagentes, pull requests e alterações proativamente",
-  "5343a6d5a58c9fee": "Abre primeiro os subagentes ativos e os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
-  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão",
+  "3e887183b5762f70": "proativo abrir automaticamente agentes diff pull request pr painel direito agente conclusão",
   "c3a48b9bbe9004ae": "Mostrar uso consumido",
   "3c6389b97a0c96f7": "Preencher as barras de limite de 0% a 100% usado em vez de esvaziar a cota restante.",
   "c63e9a5eafa16acb": "uso limites barras direção usado restante cota porcentagem",
@@ -23676,5 +23660,20 @@
   "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
   "67beaee3e0d2bddd": "Aguardando",
   "9de2b94a5f70750e": "Abas de threads",
-  "79017253e4362596": ["Fechar ", ["_gt_1"]]
+  "79017253e4362596": ["Fechar ", ["_gt_1"]],
+  "2037ef971c4b7232": "Ocultar subagentes",
+  "462923364881e9ec": "Abrir painéis de pull requests e alterações proativamente",
+  "a7226c5c77e3d844": "Abrir chats laterais em",
+  "7a149f2886e01d0e": [
+    "Onde um clique abre um chat lateral ou uma thread em um ambiente vinculado. Subagentes sempre abrem como abas do chat. ",
+    ["modifier"],
+    "-clique ou clique do meio abre na visualização principal."
+  ],
+  "64ba32fee6275eb9": [
+    "Onde um clique abre um chat lateral ou uma thread em um ambiente vinculado. Subagentes sempre abrem como abas do chat. ",
+    ["modifier"],
+    "-clique ou clique do meio abre no painel lateral."
+  ],
+  "d15313b3ab558f1a": "Redefinir onde os chats laterais abrem para o padrão",
+  "ac6e0ccffc526b89": "Abrir primeiro os pull requests vinculados. Caso contrário, abrir Alterações para edições em pelo menos 3 arquivos ou 50 linhas."
 }

@@ -1,4 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
@@ -71,8 +72,13 @@ function ChatThreadTab(props: {
 }) {
   const gt = useGT();
   const shell = useQuietThreadShell(props.threadRef);
+  // An archived or deleted subagent leaves the row; its stored tab stays harmless.
+  if (props.onClose !== null && (shell?.archivedAt != null || shell?.deletedAt != null)) {
+    return null;
+  }
   const title = shell?.title.trim() || gt`Subagent`;
   const Icon = props.onClose === null ? MessageSquareIcon : BotIcon;
+  const dot = shell === null ? null : tabStatusDot(resolveThreadListStatus(shell));
   return (
     <div
       className={cn(
@@ -92,7 +98,18 @@ function ChatThreadTab(props: {
         }}
         className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 pl-2.5 pr-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
-        <Icon aria-hidden className="size-3.5 shrink-0" />
+        <span className="relative shrink-0">
+          <Icon aria-hidden className="size-3.5" />
+          {dot === null ? null : (
+            <span
+              aria-hidden
+              className={cn(
+                "absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-1 ring-background",
+                dot,
+              )}
+            />
+          )}
+        </span>
         <span className="min-w-0 truncate">{title}</span>
       </button>
       {props.onClose === null ? (
@@ -109,4 +126,25 @@ function ChatThreadTab(props: {
       )}
     </div>
   );
+}
+
+/** A static dot on the tab's icon for a thread that is busy, waiting, or needs the user. */
+function tabStatusDot(status: ReturnType<typeof resolveThreadListStatus>): string | null {
+  switch (status) {
+    case "approval":
+    case "input":
+    case "action":
+    case "request":
+      return "bg-amber-500";
+    case "preparing":
+    case "working":
+      return "bg-sky-500";
+    case "waiting":
+    case "limited":
+      return "bg-violet-500";
+    case "failed":
+      return "bg-destructive";
+    default:
+      return null;
+  }
 }

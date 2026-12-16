@@ -230,7 +230,7 @@ it("waits for the title lookup before showing a transfer whose thread has no she
   await expect.element(failed.getByText(deletedSideChat, { exact: true })).toBeVisible();
 });
 
-it("opens an idle child as a chat tab beside the thread, and alone with the modifier", async () => {
+it("opens an idle child as a chat tab beside the thread, with or without the modifier", async () => {
   setup();
   const projection = makeThreadProjectionFixture();
   const childId = ThreadId.make("omitted-child");
@@ -290,7 +290,7 @@ it("opens an idle child as a chat tab beside the thread, and alone with the modi
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/local/omitted-child"),
   );
-  expect(tabs()).toBeUndefined();
+  expect(tabs()).toEqual([childId]);
   expect(panel().surfaces).toHaveLength(0);
 });
 

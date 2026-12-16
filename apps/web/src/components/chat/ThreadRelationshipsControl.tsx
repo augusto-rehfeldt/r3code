@@ -54,7 +54,6 @@ import {
   GitForkIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
-  PanelRightIcon,
   PlusIcon,
   SquareIcon,
   UnplugIcon,
@@ -1160,7 +1159,7 @@ export function ThreadRelationshipsPanel(props: {
     remoteActive.length > 0 ||
     remotePrevious.length > 0 ||
     hasProjectionSubagents;
-  const panelLabel = subagentsOpen ? gt`Close right panel` : gt`Open subagents in panel`;
+  const panelLabel = subagentsOpen ? gt`Hide subagents` : gt`Show subagents`;
 
   return (
     <TooltipProvider>
@@ -1202,7 +1201,7 @@ export function ThreadRelationshipsPanel(props: {
                     label={panelLabel}
                     side="left"
                   >
-                    <PanelRightIcon className="size-3.5" />
+                    <BotIcon className="size-3.5" />
                   </SharedTooltipTrigger>
                 ) : null}
                 {canDetach ? (

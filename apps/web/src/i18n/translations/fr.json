@@ -19197,7 +19197,6 @@
   "a8b9148b7c375981": "Zone de saisie en texte enrichi",
   "707775b217e0ff0b": "Raccourci d’envoi",
   "606a5e428d8689d7": "Comportement des relances",
-  "a31a6194d7041928": "Ouvrir les sous-agents et discussions annexes dans",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
   "a9790e6e86fd66cb": "Annonces du lecteur d’écran",
   "b885cead8901c361": "Titre de fenêtre pour le lecteur d’écran",
@@ -19272,17 +19271,6 @@
   "a30cf22729b62ba6": "File d’attente",
   "e8b66ff2206124b3": "Réorienter",
   "1559fec0d1a30de3": "Sous-agents et discussions annexes",
-  "0b70e2dcdd9de738": [
-    "Où un clic ouvre un sous-agent, une discussion annexe ou un fil d’un environnement associé. ",
-    ["modifier"],
-    "-clic ou un clic du milieu l’ouvre plutôt dans la vue principale."
-  ],
-  "2b7cf1e15921ea23": [
-    "Où un clic ouvre un sous-agent, une discussion annexe ou un fil d’un environnement associé. ",
-    ["modifier"],
-    "-clic ou un clic du milieu l’ouvre plutôt dans le panneau latéral."
-  ],
-  "18b71ad624469523": "Réinitialiser l’emplacement d’ouverture des sous-agents et discussions annexes à la valeur par défaut",
   "8467ff4782eb3d00": "Panneau latéral",
   "2843b5e02c1d158e": "Vue principale",
   "67ade6d93560c517": "Lecteur d’écran",
@@ -23440,14 +23428,10 @@
   "37369a29116b293b": "Retour aux sous-agents",
   "8d085c9ed0273724": "Arrêter tout le flux de travail",
   "e7f34f4a3a1ad8ad": "Arrêter le sous-agent",
-  "dff03ea9a1e7f90c": "Fermer le panneau de droite",
-  "06dea1c0b1c820eb": "Ouvrir les sous-agents dans le panneau",
   "ab3eb29c2afd79f9": "Réponse requise",
   "bb587c71ad619254": "Impossible de charger les sous-agents",
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
-  "1108860eb12b1a2c": "Ouvrir proactivement les panneaux des sous-agents, des pull requests et des modifications",
-  "5343a6d5a58c9fee": "Ouvre d’abord les sous-agents actifs et les pull requests associées. Sinon, ouvre Modifications pour des changements touchant au moins 3 fichiers ou 50 lignes.",
-  "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin",
+  "3e887183b5762f70": "proactif ouvrir automatiquement diff pull request pr panneau de droite agent fin",
   "c3a48b9bbe9004ae": "Afficher la consommation",
   "3c6389b97a0c96f7": "Remplir les barres de limites de 0 % à 100 % utilisés au lieu de vider le quota restant.",
   "c63e9a5eafa16acb": "utilisation limites barres sens utilisé restant quota pourcentage",
@@ -23775,5 +23759,20 @@
   "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
   "67beaee3e0d2bddd": "En attente",
   "9de2b94a5f70750e": "Onglets des fils",
-  "79017253e4362596": ["Fermer ", ["_gt_1"]]
+  "79017253e4362596": ["Fermer ", ["_gt_1"]],
+  "2037ef971c4b7232": "Masquer les sous-agents",
+  "462923364881e9ec": "Ouvrir proactivement les panneaux de pull requests et de modifications",
+  "a7226c5c77e3d844": "Ouvrir les discussions latérales dans",
+  "7a149f2886e01d0e": [
+    "Où un clic ouvre une discussion latérale ou un fil d’un environnement lié. Les sous-agents s’ouvrent toujours dans des onglets de discussion. ",
+    ["modifier"],
+    "-clic ou clic du milieu l’ouvre plutôt dans la vue principale."
+  ],
+  "64ba32fee6275eb9": [
+    "Où un clic ouvre une discussion latérale ou un fil d’un environnement lié. Les sous-agents s’ouvrent toujours dans des onglets de discussion. ",
+    ["modifier"],
+    "-clic ou clic du milieu l’ouvre plutôt dans le panneau latéral."
+  ],
+  "d15313b3ab558f1a": "Réinitialiser l’emplacement d’ouverture des discussions latérales",
+  "ac6e0ccffc526b89": "Ouvrir d’abord les pull requests liées. Sinon, ouvrir Modifications pour des changements d’au moins 3 fichiers ou 50 lignes."
 }

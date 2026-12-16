@@ -81,14 +81,15 @@ function canOpenThreadInPanel(
  * Opens a subagent as a chat tab to the right of the thread that started it, then shows it. A
  * subagent opened from another tab joins that tab's row.
  */
-export function openSubagentTab(input: {
+function openSubagentTab(input: {
   readonly threadRef: ScopedThreadRef;
   readonly panelRef: ScopedThreadRef;
   readonly navigate: (threadRef: ScopedThreadRef) => void;
 }) {
   const tabs = useChatTabsStore.getState();
   const host = resolveChatTabHost(tabs.tabsByHostKey, rightPanelHostRef(input.panelRef));
-  tabs.openTab(host, input.threadRef.threadId);
+  // A pop-out shows one conversation and no tab row.
+  if (!isThreadPoppedOut(host)) tabs.openTab(host, input.threadRef.threadId);
   input.navigate(input.threadRef);
 }
 
@@ -104,20 +105,18 @@ export function openSideThread(input: {
   readonly navigate: (threadRef: ScopedThreadRef) => void;
 }): SideThreadOpenTarget {
   const { threadRef, panelRef } = input;
-  const target = resolveSideThreadOpenTarget({
-    preference: getClientSettings().sideThreadOpenTarget,
-    intent: input.intent,
-    panelAvailable: canOpenThreadInPanel(threadRef, panelRef),
-  });
-  // Idle subagents can be missing from the loaded shells, so only a known side chat keeps the panel.
-  if (
-    target === "panel" &&
-    panelRef !== null &&
-    readThreadShell(threadRef)?.lineage.sideChat !== true
-  ) {
+  const panelAvailable = canOpenThreadInPanel(threadRef, panelRef);
+  // Idle subagents can be missing from the loaded shells, so only a known side chat keeps the
+  // panel. Every other click opens the subagent as a chat tab, whatever the click asked.
+  if (panelAvailable && readThreadShell(threadRef)?.lineage.sideChat !== true) {
     openSubagentTab({ ...input, panelRef });
     return "main";
   }
+  const target = resolveSideThreadOpenTarget({
+    preference: getClientSettings().sideThreadOpenTarget,
+    intent: input.intent,
+    panelAvailable,
+  });
   if (target === "panel" && panelRef !== null) {
     useRightPanelStore.getState().openThread(panelRef, threadRef.threadId);
   } else {

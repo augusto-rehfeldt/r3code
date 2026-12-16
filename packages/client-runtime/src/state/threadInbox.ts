@@ -7,6 +7,7 @@ import {
   toSortableTimestamp,
 } from "./threadSort.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
+import { isThreadWaiting } from "./threadStatus.ts";
 
 type WorkingThreadInput = Pick<
   EnvironmentThreadShell,
@@ -186,6 +187,9 @@ type TrackedInboxThread = WorkingThreadInput &
       | "snoozedAt"
       | "snoozedUntil"
       | "pendingGuestMessageCount"
+      | "blockedOnThreadWait"
+      | "limitRecovery"
+      | "pendingBackgroundTasks"
     >
   >;
 
@@ -216,6 +220,7 @@ export function createInboxReturnTracker() {
     string,
     {
       working: boolean;
+      waiting: boolean;
       pending: { deadline: number; completedAt: number | null } | null;
       placement: string | null;
       endedAt: number | null;
@@ -283,6 +288,14 @@ export function createInboxReturnTracker() {
         present.add(key);
         const previous = states.get(key);
         const actual = isThreadWorking(thread);
+        const waiting = isThreadWaiting(
+          {
+            ...thread,
+            blockedOnThreadWait: thread.blockedOnThreadWait ?? false,
+            pendingGuestMessageCount: thread.pendingGuestMessageCount ?? 0,
+          },
+          observedAt,
+        );
         const placement =
           actual || previous?.working
             ? JSON.stringify([
@@ -326,11 +339,14 @@ export function createInboxReturnTracker() {
             : null;
         const working = actual || (pending !== null && pending.deadline > at);
         if (previous?.working && !working) returns.set(key, completedAt ?? at);
+        // Leaving Waiting for neither Working nor a request returns the thread to the top too.
+        else if (previous?.waiting && !waiting && !working) returns.set(key, at);
         // A move seen after the return replaces it, whatever the client and server clocks say.
         const orderedAt = thread.activeOrderAt ?? null;
         if (previous !== undefined && previous.orderedAt !== orderedAt) returns.delete(key);
         states.set(key, {
           working,
+          waiting,
           pending: working ? pending : null,
           placement,
           endedAt,

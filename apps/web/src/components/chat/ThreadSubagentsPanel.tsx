@@ -45,7 +45,7 @@ import { createContext, Fragment, use, useState, type ReactNode } from "react";
 
 import { RelativeTime } from "~/components/RelativeTime";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
-import { openSubagentTab } from "~/lib/sideChatPane";
+import { openSideThread } from "~/lib/sideChatPane";
 import { cn } from "~/lib/utils";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { resolveChatTabHost, useChatTabsStore } from "~/chatTabsStore";
@@ -814,13 +814,22 @@ export function ThreadSubagentsPanel({
 }) {
   const configs = useServerConfigs();
   if (configs.get(threadRef.environmentId) === undefined) return null;
-  return (
-    <EnabledThreadSubagentsPanel
-      key={`${threadRef.environmentId}:${threadRef.threadId}`}
-      threadRef={threadRef}
-      variant={variant}
-    />
-  );
+  const key = `${threadRef.environmentId}:${threadRef.threadId}`;
+  if (variant === "strip") return <ThreadSubagentsStripGate key={key} threadRef={threadRef} />;
+  return <EnabledThreadSubagentsPanel key={key} threadRef={threadRef} variant={variant} />;
+}
+
+/** Loads the thread's family only once the thread has subagents, so plain threads stay cheap. */
+function ThreadSubagentsStripGate({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+  const hasSubagentsInProjection =
+    (useQuietThreadProjection(threadRef)?.projection.subagents.length ?? 0) > 0;
+  const shell = useQuietThreadShell(threadRef);
+  const hasSubagents =
+    hasSubagentsInProjection ||
+    (shell?.runningSubagentCount ?? 0) > 0 ||
+    (shell?.pendingBackgroundTasks.some((task) => task.kind === "subagent") ?? false);
+  if (!hasSubagents) return null;
+  return <EnabledThreadSubagentsPanel threadRef={threadRef} variant="strip" />;
 }
 
 function EnabledThreadSubagentsPanel({
@@ -977,10 +986,11 @@ function EnabledThreadSubagentsPanel({
           stoppingId,
           canOperate,
           canOperateWorkflow,
-          openSideThread: (targetThreadId) =>
-            openSubagentTab({
+          openSideThread: (targetThreadId, intent) =>
+            openSideThread({
               threadRef: scopeThreadRef(environmentId, targetThreadId),
               panelRef: threadRef,
+              intent,
               navigate: (ref) =>
                 void navigate({
                   to: "/$environmentId/$threadId",

@@ -14,7 +14,7 @@ T3 Code supports running parallel agents—either spawned natively by a provider
 ## Follow and manage subagents
 
 - Expand the work duration and select a subagent to see its timeline. Use **Show more** to reveal the remaining agents in place and **Show less** to shorten the list. On mobile, tap the agent count beside the collapsed duration to open **Agents**.
-- **Subagent list and tabs**: On web and desktop, a thread's subagents are listed above the composer; click the summary to expand the list. Clicking a subagent opens it in a tab to the right of its parent, above the chat, like a browser tab. Close a tab with its **×** or a middle-click. `Cmd`/`Ctrl`-click opens a subagent in the main view without a tab. Setting **Settings → Chat → Open subagents and side chats in** to the main view opens subagents there without tabs.
+- **Subagent list and tabs**: On web and desktop, a thread's subagents are listed above the composer; click the summary to expand the list. Clicking a subagent opens it in a tab to the right of its parent, above the chat, like a browser tab. Close a tab with its **×** or a middle-click. A dot on a tab's icon shows the subagent is working, waiting, or needs you. Subagents never open in the side panel; side chats follow **Settings → Chat → Open side chats in**.
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
 - **PR watching**: Subagents cannot watch pull requests—the parent thread watches PRs instead.

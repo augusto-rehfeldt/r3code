@@ -112,6 +112,8 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
 export type ThreadWaitingInput = ThreadListStatusInput &
   Pick<EnvironmentThreadShell, "latestRun"> & {
     readonly limitRecovery?: EnvironmentThreadShell["limitRecovery"];
+    readonly interactionMode?: EnvironmentThreadShell["interactionMode"];
+    readonly hasActionableProposedPlan?: boolean;
   };
 
 /**
@@ -119,7 +121,19 @@ export type ThreadWaitingInput = ThreadListStatusInput &
  * or out of usage until a reset it will resume at by itself.
  */
 export function isThreadWaiting(thread: ThreadWaitingInput, now: string): boolean {
-  const status = resolveThreadListStatus(thread);
+  // The shelf follows what the thread waits on, not whether its connection is up right now.
+  const status = resolveThreadListStatus({ ...thread, connectionPhase: undefined });
+  // A settled plan waits on the user, not on its background work, as in isThreadWorking.
+  const run = thread.latestRun;
+  if (
+    thread.interactionMode === "plan" &&
+    thread.hasActionableProposedPlan === true &&
+    run !== null &&
+    !["preparing", "queued", "starting", "running", "waiting"].includes(run.status) &&
+    thread.runtime?.activeRunId !== run.runId
+  ) {
+    return false;
+  }
   if (status === "waiting") return true;
   if (status !== "limited") return false;
   const recovery = thread.limitRecovery;

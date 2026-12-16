@@ -20584,7 +20584,6 @@
   "a8b9148b7c375981": "Composer tekstu sformatowanego",
   "707775b217e0ff0b": "Skrót wysyłania",
   "606a5e428d8689d7": "Zachowanie kontynuacji",
-  "a31a6194d7041928": "Otwieraj subagentów i rozmowy boczne w",
   "9ef3a733ac26bb62": "Wywołania narzędzi w czacie",
   "a9790e6e86fd66cb": "Komunikaty czytnika ekranu",
   "b885cead8901c361": "Tytuł okna czytnika ekranu",
@@ -20659,17 +20658,6 @@
   "a30cf22729b62ba6": "Kolejkuj",
   "e8b66ff2206124b3": "Steruj",
   "1559fec0d1a30de3": "Subagenci i rozmowy boczne",
-  "0b70e2dcdd9de738": [
-    "Miejsce, w którym kliknięcie otwiera subagenta, rozmowę boczną lub wątek na powiązanym środowisku. Kliknięcie z ",
-    ["modifier"],
-    " lub środkowym przyciskiem otwiera go zamiast tego w widoku głównym."
-  ],
-  "2b7cf1e15921ea23": [
-    "Miejsce, w którym kliknięcie otwiera subagenta, rozmowę boczną lub wątek na powiązanym środowisku. Kliknięcie z ",
-    ["modifier"],
-    " lub środkowym przyciskiem otwiera go zamiast tego w panelu bocznym."
-  ],
-  "18b71ad624469523": "Zresetuj miejsce otwierania subagentów i rozmów bocznych do domyślnego",
   "8467ff4782eb3d00": "Panel boczny",
   "2843b5e02c1d158e": "Widok główny",
   "67ade6d93560c517": "Czytnik ekranu",
@@ -25014,14 +25002,10 @@
   "37369a29116b293b": "Wróć do subagentów",
   "8d085c9ed0273724": "Zatrzymaj cały przepływ pracy",
   "e7f34f4a3a1ad8ad": "Zatrzymaj subagenta",
-  "dff03ea9a1e7f90c": "Zamknij prawy panel",
-  "06dea1c0b1c820eb": "Otwórz subagentów w panelu",
   "ab3eb29c2afd79f9": "Wymaga odpowiedzi",
   "bb587c71ad619254": "Nie udało się załadować subagentów",
   "56a3cb02e961194c": "Brak subagentów",
-  "1108860eb12b1a2c": "Proaktywnie otwieraj panele subagentów, pull requestów i zmian",
-  "5343a6d5a58c9fee": "Najpierw otwieraj aktywnych subagentów i powiązane pull requesty. Poza tym otwieraj Zmiany dla edycji w co najmniej 3 plikach lub 50 wierszach.",
-  "03f05e395eb0ecad": "proaktywnie automatycznie otwórz subagenci agenci diff pull request pr prawy panel agent zakończenie",
+  "3e887183b5762f70": "proaktywnie automatycznie otwórz agenci diff pull request pr prawy panel agent zakończenie",
   "c3a48b9bbe9004ae": "Pokaż wykorzystane limity",
   "3c6389b97a0c96f7": "Wypełniaj paski limitów od 0% do 100% wykorzystania zamiast zmniejszać pozostały limit.",
   "c63e9a5eafa16acb": "użycie limity paski kierunek wykorzystane pozostałe limit procent",
@@ -25368,5 +25352,20 @@
   "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
   "67beaee3e0d2bddd": "Oczekujące",
   "9de2b94a5f70750e": "Karty wątków",
-  "79017253e4362596": ["Zamknij ", ["_gt_1"]]
+  "79017253e4362596": ["Zamknij ", ["_gt_1"]],
+  "2037ef971c4b7232": "Ukryj subagentów",
+  "462923364881e9ec": "Proaktywnie otwieraj panele pull requestów i zmian",
+  "a7226c5c77e3d844": "Otwieraj czaty boczne w",
+  "7a149f2886e01d0e": [
+    "Gdzie kliknięcie otwiera czat boczny lub wątek w połączonym środowisku. Subagenci zawsze otwierają się jako karty czatu. ",
+    ["modifier"],
+    "-kliknięcie lub kliknięcie środkowym przyciskiem otwiera go zamiast tego w widoku głównym."
+  ],
+  "64ba32fee6275eb9": [
+    "Gdzie kliknięcie otwiera czat boczny lub wątek w połączonym środowisku. Subagenci zawsze otwierają się jako karty czatu. ",
+    ["modifier"],
+    "-kliknięcie lub kliknięcie środkowym przyciskiem otwiera go zamiast tego w panelu bocznym."
+  ],
+  "d15313b3ab558f1a": "Przywróć domyślne miejsce otwierania czatów bocznych",
+  "ac6e0ccffc526b89": "Najpierw otwieraj powiązane pull requesty. W przeciwnym razie otwieraj Zmiany przy edycjach co najmniej 3 plików lub 50 wierszy."
 }
