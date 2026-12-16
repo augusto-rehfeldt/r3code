@@ -49,6 +49,7 @@ import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { cn } from "../../lib/utils";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { ThreadDetailsTokens } from "./ThreadTokenUsage";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
@@ -324,6 +325,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           tasks:
             visible.tasks && props.taskList ? (
               <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
+            ) : null,
+          tokens:
+            !props.draftId && visible.tokens ? (
+              <ThreadDetailsTokens environmentId={props.environmentId} threadId={props.threadId} />
             ) : null,
           usage: visible.usage ? (
             <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} />

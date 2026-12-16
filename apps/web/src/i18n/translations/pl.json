@@ -1,4 +1,10 @@
 {
+  "84a4496679775a4b": "Tokeny wątku",
+  "91dcd49a5c7b5ad6": ["Tokeny zużyte przez ten wątek: ", ["tokens"]],
+  "a94dd613148e249f": "Szczegóły podagentów są w panelu szczegółów wątku.",
+  "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " tokenów"],
+  "4f73bb754f116319": "Główny agent",
+  "37e444f8d00ef5ab": "Natywne podagenty i kompaktowanie",
   "a412efdadf33bfca": "Ten model obsługuje dźwięk. W ustawieniach głosu możesz włączyć oryginalne audio.",
   "86e2b95d33827ca8": "Ustawienia głosu",
   "fb3692e31c480e22": "Nagraj dźwięk",

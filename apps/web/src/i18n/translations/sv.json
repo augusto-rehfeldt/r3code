@@ -1,4 +1,10 @@
 {
+  "84a4496679775a4b": "Trådens tokens",
+  "91dcd49a5c7b5ad6": ["Tokens som tråden har använt: ", ["tokens"]],
+  "a94dd613148e249f": "Detaljer om underagenter finns i trådens detaljpanel.",
+  "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " tokens"],
+  "4f73bb754f116319": "Huvudagent",
+  "37e444f8d00ef5ab": "Inbyggda underagenter och komprimering",
   "a412efdadf33bfca": "Den här modellen stöder ljud. Du kan aktivera originalljud i röstinställningarna.",
   "86e2b95d33827ca8": "Röstinställningar",
   "fb3692e31c480e22": "Spela in ljud",

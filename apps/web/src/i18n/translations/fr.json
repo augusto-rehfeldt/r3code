@@ -1,4 +1,10 @@
 {
+  "84a4496679775a4b": "Jetons du fil",
+  "91dcd49a5c7b5ad6": ["Jetons utilisés par ce fil : ", ["tokens"]],
+  "a94dd613148e249f": "Les détails des sous-agents sont dans le panneau de détails du fil.",
+  "5ac6699cf30c0650": [["title"], " : ", ["tokens"], " jetons"],
+  "4f73bb754f116319": "Agent principal",
+  "37e444f8d00ef5ab": "Sous-agents natifs et compaction",
   "a412efdadf33bfca": "Ce modèle accepte les fichiers audio. Vous pouvez activer l’audio brut dans les paramètres vocaux.",
   "86e2b95d33827ca8": "Paramètres vocaux",
   "fb3692e31c480e22": "Enregistrer un son",
