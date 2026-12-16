@@ -9772,6 +9772,24 @@
   "5f99025eb98f010d": "Compacter",
   "10365074973908d6": "Échec de la saisie vocale",
   "0c9a4cf1a81a384e": ["Téléchargement du modèle ", ["percent"], " %"],
+  "67beaee3e0d2bddd": "En attente",
+  "9de2b94a5f70750e": "Onglets des fils",
+  "79017253e4362596": ["Fermer ", ["_gt_1"]],
+  "2037ef971c4b7232": "Masquer les sous-agents",
+  "462923364881e9ec": "Ouvrir proactivement les panneaux de pull requests et de modifications",
+  "a7226c5c77e3d844": "Ouvrir les discussions latérales dans",
+  "7a149f2886e01d0e": [
+    "Où un clic ouvre une discussion latérale ou un fil d’un environnement lié. Les sous-agents s’ouvrent toujours dans des onglets de discussion. ",
+    ["modifier"],
+    "-clic ou clic du milieu l’ouvre plutôt dans la vue principale."
+  ],
+  "64ba32fee6275eb9": [
+    "Où un clic ouvre une discussion latérale ou un fil d’un environnement lié. Les sous-agents s’ouvrent toujours dans des onglets de discussion. ",
+    ["modifier"],
+    "-clic ou clic du milieu l’ouvre plutôt dans le panneau latéral."
+  ],
+  "d15313b3ab558f1a": "Réinitialiser l’emplacement d’ouverture des discussions latérales",
+  "ac6e0ccffc526b89": "Ouvrir d’abord les pull requests liées. Sinon, ouvrir Modifications pour des changements d’au moins 3 fichiers ou 50 lignes.",
   "b40f317a248dc666": "Enregistrement",
   "50fbd8d1734a2f2a": "Transcription…",
   "bcf43ae7b6c16ae5": "Nettoyage…",
@@ -23756,23 +23774,5 @@
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
-  "67beaee3e0d2bddd": "En attente",
-  "9de2b94a5f70750e": "Onglets des fils",
-  "79017253e4362596": ["Fermer ", ["_gt_1"]],
-  "2037ef971c4b7232": "Masquer les sous-agents",
-  "462923364881e9ec": "Ouvrir proactivement les panneaux de pull requests et de modifications",
-  "a7226c5c77e3d844": "Ouvrir les discussions latérales dans",
-  "7a149f2886e01d0e": [
-    "Où un clic ouvre une discussion latérale ou un fil d’un environnement lié. Les sous-agents s’ouvrent toujours dans des onglets de discussion. ",
-    ["modifier"],
-    "-clic ou clic du milieu l’ouvre plutôt dans la vue principale."
-  ],
-  "64ba32fee6275eb9": [
-    "Où un clic ouvre une discussion latérale ou un fil d’un environnement lié. Les sous-agents s’ouvrent toujours dans des onglets de discussion. ",
-    ["modifier"],
-    "-clic ou clic du milieu l’ouvre plutôt dans le panneau latéral."
-  ],
-  "d15313b3ab558f1a": "Réinitialiser l’emplacement d’ouverture des discussions latérales",
-  "ac6e0ccffc526b89": "Ouvrir d’abord les pull requests liées. Sinon, ouvrir Modifications pour des changements d’au moins 3 fichiers ou 50 lignes."
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
 }

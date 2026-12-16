@@ -9714,6 +9714,24 @@
   "868c5460ca1ae356": "Thread-ID konnte nicht kopiert werden",
   "134dda79db45a126": "ID kopieren",
   "faa445c38ffaeb3f": "Feedback-Hinweis schließen",
+  "67beaee3e0d2bddd": "Wartend",
+  "9de2b94a5f70750e": "Thread-Tabs",
+  "79017253e4362596": [["_gt_1"], " schließen"],
+  "2037ef971c4b7232": "Subagenten ausblenden",
+  "462923364881e9ec": "Pull-Request- und Änderungspanels proaktiv öffnen",
+  "a7226c5c77e3d844": "Nebenchats öffnen in",
+  "7a149f2886e01d0e": [
+    "Wo ein Klick einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. Subagenten öffnen sich immer als Chat-Tabs. ",
+    ["modifier"],
+    "-Klick oder Mittelklick öffnet ihn stattdessen in der Hauptansicht."
+  ],
+  "64ba32fee6275eb9": [
+    "Wo ein Klick einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. Subagenten öffnen sich immer als Chat-Tabs. ",
+    ["modifier"],
+    "-Klick oder Mittelklick öffnet ihn stattdessen im Seitenpanel."
+  ],
+  "d15313b3ab558f1a": "Öffnungsort für Nebenchats auf Standard zurücksetzen",
+  "ac6e0ccffc526b89": "Verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen.",
   "aca49af80df5d1da": ["Berechtigungen: ", ["mode"], ". ", ["description"]],
   "a780c1b51c861343": ["Berechtigungen: ", ["mode"]],
   "77a5a402f217da4b": "Berechtigungen",
@@ -23719,23 +23737,5 @@
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
-  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
-  "67beaee3e0d2bddd": "Wartend",
-  "9de2b94a5f70750e": "Thread-Tabs",
-  "79017253e4362596": [["_gt_1"], " schließen"],
-  "2037ef971c4b7232": "Subagenten ausblenden",
-  "462923364881e9ec": "Pull-Request- und Änderungspanels proaktiv öffnen",
-  "a7226c5c77e3d844": "Nebenchats öffnen in",
-  "7a149f2886e01d0e": [
-    "Wo ein Klick einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. Subagenten öffnen sich immer als Chat-Tabs. ",
-    ["modifier"],
-    "-Klick oder Mittelklick öffnet ihn stattdessen in der Hauptansicht."
-  ],
-  "64ba32fee6275eb9": [
-    "Wo ein Klick einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. Subagenten öffnen sich immer als Chat-Tabs. ",
-    ["modifier"],
-    "-Klick oder Mittelklick öffnet ihn stattdessen im Seitenpanel."
-  ],
-  "d15313b3ab558f1a": "Öffnungsort für Nebenchats auf Standard zurücksetzen",
-  "ac6e0ccffc526b89": "Verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen."
+  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen."
 }

@@ -9684,6 +9684,24 @@
   "ec8f64656b3d83a8": "Ativado",
   "5247616dc4bf5c38": "Desativado",
   "d8f19562174b57a4": "Opções",
+  "67beaee3e0d2bddd": "Aguardando",
+  "9de2b94a5f70750e": "Abas de threads",
+  "79017253e4362596": ["Fechar ", ["_gt_1"]],
+  "2037ef971c4b7232": "Ocultar subagentes",
+  "462923364881e9ec": "Abrir painéis de pull requests e alterações proativamente",
+  "a7226c5c77e3d844": "Abrir chats laterais em",
+  "7a149f2886e01d0e": [
+    "Onde um clique abre um chat lateral ou uma thread em um ambiente vinculado. Subagentes sempre abrem como abas do chat. ",
+    ["modifier"],
+    "-clique ou clique do meio abre na visualização principal."
+  ],
+  "64ba32fee6275eb9": [
+    "Onde um clique abre um chat lateral ou uma thread em um ambiente vinculado. Subagentes sempre abrem como abas do chat. ",
+    ["modifier"],
+    "-clique ou clique do meio abre no painel lateral."
+  ],
+  "d15313b3ab558f1a": "Redefinir onde os chats laterais abrem para o padrão",
+  "ac6e0ccffc526b89": "Abrir primeiro os pull requests vinculados. Caso contrário, abrir Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
   "3fbd7249c987df12": "Esforço",
   "0ed645b93e33d0b7": "Rápido",
   "12cf096dc7f93d43": "Padrão",
@@ -23657,23 +23675,5 @@
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
-  "67beaee3e0d2bddd": "Aguardando",
-  "9de2b94a5f70750e": "Abas de threads",
-  "79017253e4362596": ["Fechar ", ["_gt_1"]],
-  "2037ef971c4b7232": "Ocultar subagentes",
-  "462923364881e9ec": "Abrir painéis de pull requests e alterações proativamente",
-  "a7226c5c77e3d844": "Abrir chats laterais em",
-  "7a149f2886e01d0e": [
-    "Onde um clique abre um chat lateral ou uma thread em um ambiente vinculado. Subagentes sempre abrem como abas do chat. ",
-    ["modifier"],
-    "-clique ou clique do meio abre na visualização principal."
-  ],
-  "64ba32fee6275eb9": [
-    "Onde um clique abre um chat lateral ou uma thread em um ambiente vinculado. Subagentes sempre abrem como abas do chat. ",
-    ["modifier"],
-    "-clique ou clique do meio abre no painel lateral."
-  ],
-  "d15313b3ab558f1a": "Redefinir onde os chats laterais abrem para o padrão",
-  "ac6e0ccffc526b89": "Abrir primeiro os pull requests vinculados. Caso contrário, abrir Alterações para edições em pelo menos 3 arquivos ou 50 linhas."
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
 }

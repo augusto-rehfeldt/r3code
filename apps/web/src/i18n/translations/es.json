@@ -9693,6 +9693,24 @@
   ],
   "6535a3ef7ba9a4f6": ["Clic para poner en cola, ", ["modifier"], "-clic para redirigir"],
   "5bd30d8401172eb3": ["Resumir ", ["tokens"], " tokens del historial y enviar"],
+  "67beaee3e0d2bddd": "En espera",
+  "9de2b94a5f70750e": "Pestañas de hilos",
+  "79017253e4362596": ["Cerrar ", ["_gt_1"]],
+  "2037ef971c4b7232": "Ocultar subagentes",
+  "462923364881e9ec": "Abrir proactivamente los paneles de pull requests y cambios",
+  "a7226c5c77e3d844": "Abrir chats laterales en",
+  "7a149f2886e01d0e": [
+    "Dónde abre un clic un chat lateral o un hilo de un entorno vinculado. Los subagentes siempre se abren como pestañas del chat. ",
+    ["modifier"],
+    "-clic o clic central lo abre en la vista principal."
+  ],
+  "64ba32fee6275eb9": [
+    "Dónde abre un clic un chat lateral o un hilo de un entorno vinculado. Los subagentes siempre se abren como pestañas del chat. ",
+    ["modifier"],
+    "-clic o clic central lo abre en el panel lateral."
+  ],
+  "d15313b3ab558f1a": "Restablecer dónde se abren los chats laterales",
+  "ac6e0ccffc526b89": "Abrir primero los pull requests vinculados. Si no, abrir Cambios con ediciones de al menos 3 archivos o 50 líneas.",
   "b0ddc339e97e7f96": ["Compactar ", ["tokens"], " tokens del historial antes de enviar"],
   "5f76b92791b4a117": ["El próximo envío conserva los ", ["tokens"], " tokens."],
   "9019ea486c8c2827": ["El próximo envío compacta primero ", ["tokens"], " tokens."],
@@ -23648,23 +23666,5 @@
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
-  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
-  "67beaee3e0d2bddd": "En espera",
-  "9de2b94a5f70750e": "Pestañas de hilos",
-  "79017253e4362596": ["Cerrar ", ["_gt_1"]],
-  "2037ef971c4b7232": "Ocultar subagentes",
-  "462923364881e9ec": "Abrir proactivamente los paneles de pull requests y cambios",
-  "a7226c5c77e3d844": "Abrir chats laterales en",
-  "7a149f2886e01d0e": [
-    "Dónde abre un clic un chat lateral o un hilo de un entorno vinculado. Los subagentes siempre se abren como pestañas del chat. ",
-    ["modifier"],
-    "-clic o clic central lo abre en la vista principal."
-  ],
-  "64ba32fee6275eb9": [
-    "Dónde abre un clic un chat lateral o un hilo de un entorno vinculado. Los subagentes siempre se abren como pestañas del chat. ",
-    ["modifier"],
-    "-clic o clic central lo abre en el panel lateral."
-  ],
-  "d15313b3ab558f1a": "Restablecer dónde se abren los chats laterales",
-  "ac6e0ccffc526b89": "Abrir primero los pull requests vinculados. Si no, abrir Cambios con ediciones de al menos 3 archivos o 50 líneas."
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
 }

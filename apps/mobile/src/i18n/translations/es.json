@@ -4763,6 +4763,16 @@
     ["source"],
     "."
   ],
+  "0668127573310264": "En espera",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " hilo en espera"], "other": [["count"], " hilos en espera"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Contrae los hilos en espera.",
+  "d5b7c7300bde3c23": "Expande los hilos en espera.",
   "4cc505ac3795d0e4": "Inaccesible",
   "9734646e5b74dc5a": "Código de emparejamiento rechazado",
   "b85b2b5b53c9a874": "Respondió otro entorno",
@@ -14402,15 +14412,5 @@
     "»."
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
-  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta.",
-  "0668127573310264": "En espera",
-  "f060f97f8a45de7d": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " hilo en espera"], "other": [["count"], " hilos en espera"] }
-    ]
-  ],
-  "4d08aaf8bd897ff4": "Contrae los hilos en espera.",
-  "d5b7c7300bde3c23": "Expande los hilos en espera."
+  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta."
 }

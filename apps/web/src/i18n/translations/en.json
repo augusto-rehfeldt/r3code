@@ -9469,6 +9469,24 @@
   "a0723eefb9a880c7": "Provider Skill",
   "cd358c393d027b01": "No skills found. Try / to browse provider commands.",
   "9b58ae686ab3c847": "No matching files or folders.",
+  "67beaee3e0d2bddd": "Waiting",
+  "9de2b94a5f70750e": "Thread tabs",
+  "79017253e4362596": ["Close ", ["_gt_1"]],
+  "2037ef971c4b7232": "Hide subagents",
+  "462923364881e9ec": "Open pull requests and changes panels proactively",
+  "a7226c5c77e3d844": "Open side chats in",
+  "7a149f2886e01d0e": [
+    "Where a click opens a side chat or a thread on a linked environment. Subagents always open as chat tabs. ",
+    ["modifier"],
+    "-click or middle-click opens it in the main view instead."
+  ],
+  "64ba32fee6275eb9": [
+    "Where a click opens a side chat or a thread on a linked environment. Subagents always open as chat tabs. ",
+    ["modifier"],
+    "-click or middle-click opens it in the side panel instead."
+  ],
+  "d15313b3ab558f1a": "Reset where side chats open to default",
+  "ac6e0ccffc526b89": "Open linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
   "c073826b4a985c97": "No matching command.",
   "4d6e99a8f2d89906": "Open provider settings",
   "4a2910e1cc245da8": "No provider available",
@@ -23344,23 +23362,5 @@
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
-  "3f03e263cdc77407": "Send again once they appear in the draft.",
-  "67beaee3e0d2bddd": "Waiting",
-  "9de2b94a5f70750e": "Thread tabs",
-  "79017253e4362596": ["Close ", ["_gt_1"]],
-  "2037ef971c4b7232": "Hide subagents",
-  "462923364881e9ec": "Open pull requests and changes panels proactively",
-  "a7226c5c77e3d844": "Open side chats in",
-  "7a149f2886e01d0e": [
-    "Where a click opens a side chat or a thread on a linked environment. Subagents always open as chat tabs. ",
-    ["modifier"],
-    "-click or middle-click opens it in the main view instead."
-  ],
-  "64ba32fee6275eb9": [
-    "Where a click opens a side chat or a thread on a linked environment. Subagents always open as chat tabs. ",
-    ["modifier"],
-    "-click or middle-click opens it in the side panel instead."
-  ],
-  "d15313b3ab558f1a": "Reset where side chats open to default",
-  "ac6e0ccffc526b89": "Open linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines."
+  "3f03e263cdc77407": "Send again once they appear in the draft."
 }

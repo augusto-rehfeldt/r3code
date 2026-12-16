@@ -10158,6 +10158,24 @@
   ],
   "8911e168161fd65e": "Stan WSL desktopa jest niedostępny.",
   "540fd44cfe628730": "Nie udało się wczytać stanu WSL.",
+  "67beaee3e0d2bddd": "Oczekujące",
+  "9de2b94a5f70750e": "Karty wątków",
+  "79017253e4362596": ["Zamknij ", ["_gt_1"]],
+  "2037ef971c4b7232": "Ukryj subagentów",
+  "462923364881e9ec": "Proaktywnie otwieraj panele pull requestów i zmian",
+  "a7226c5c77e3d844": "Otwieraj czaty boczne w",
+  "7a149f2886e01d0e": [
+    "Gdzie kliknięcie otwiera czat boczny lub wątek w połączonym środowisku. Subagenci zawsze otwierają się jako karty czatu. ",
+    ["modifier"],
+    "-kliknięcie lub kliknięcie środkowym przyciskiem otwiera go zamiast tego w widoku głównym."
+  ],
+  "64ba32fee6275eb9": [
+    "Gdzie kliknięcie otwiera czat boczny lub wątek w połączonym środowisku. Subagenci zawsze otwierają się jako karty czatu. ",
+    ["modifier"],
+    "-kliknięcie lub kliknięcie środkowym przyciskiem otwiera go zamiast tego w panelu bocznym."
+  ],
+  "d15313b3ab558f1a": "Przywróć domyślne miejsce otwierania czatów bocznych",
+  "ac6e0ccffc526b89": "Najpierw otwieraj powiązane pull requesty. W przeciwnym razie otwieraj Zmiany przy edycjach co najmniej 3 plików lub 50 wierszy.",
   "857a246a038cdef7": "Projekt nie pojawił się w aplikacji desktopowej.",
   "408c27891222a45e": [
     "Organizacja ",
@@ -25349,23 +25367,5 @@
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
-  "67beaee3e0d2bddd": "Oczekujące",
-  "9de2b94a5f70750e": "Karty wątków",
-  "79017253e4362596": ["Zamknij ", ["_gt_1"]],
-  "2037ef971c4b7232": "Ukryj subagentów",
-  "462923364881e9ec": "Proaktywnie otwieraj panele pull requestów i zmian",
-  "a7226c5c77e3d844": "Otwieraj czaty boczne w",
-  "7a149f2886e01d0e": [
-    "Gdzie kliknięcie otwiera czat boczny lub wątek w połączonym środowisku. Subagenci zawsze otwierają się jako karty czatu. ",
-    ["modifier"],
-    "-kliknięcie lub kliknięcie środkowym przyciskiem otwiera go zamiast tego w widoku głównym."
-  ],
-  "64ba32fee6275eb9": [
-    "Gdzie kliknięcie otwiera czat boczny lub wątek w połączonym środowisku. Subagenci zawsze otwierają się jako karty czatu. ",
-    ["modifier"],
-    "-kliknięcie lub kliknięcie środkowym przyciskiem otwiera go zamiast tego w panelu bocznym."
-  ],
-  "d15313b3ab558f1a": "Przywróć domyślne miejsce otwierania czatów bocznych",
-  "ac6e0ccffc526b89": "Najpierw otwieraj powiązane pull requesty. W przeciwnym razie otwieraj Zmiany przy edycjach co najmniej 3 plików lub 50 wierszy."
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
 }

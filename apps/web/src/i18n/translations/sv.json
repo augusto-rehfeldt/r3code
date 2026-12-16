@@ -9610,6 +9610,24 @@
   "a33947f17a81a235": "Godkänn",
   "a8175464e9a87042": "Fler godkännandealternativ",
   "6c11f1262e9345cf": "Visa frågan och dess alternativ",
+  "67beaee3e0d2bddd": "Väntar",
+  "9de2b94a5f70750e": "Trådflikar",
+  "79017253e4362596": ["Stäng ", ["_gt_1"]],
+  "2037ef971c4b7232": "Dölj subagenter",
+  "462923364881e9ec": "Öppna panelerna för pull requests och ändringar proaktivt",
+  "a7226c5c77e3d844": "Öppna sidochattar i",
+  "7a149f2886e01d0e": [
+    "Var ett klick öppnar en sidochatt eller en tråd i en länkad miljö. Subagenter öppnas alltid som chattflikar. ",
+    ["modifier"],
+    "-klick eller mittenklick öppnar den i huvudvyn i stället."
+  ],
+  "64ba32fee6275eb9": [
+    "Var ett klick öppnar en sidochatt eller en tråd i en länkad miljö. Subagenter öppnas alltid som chattflikar. ",
+    ["modifier"],
+    "-klick eller mittenklick öppnar den i sidopanelen i stället."
+  ],
+  "d15313b3ab558f1a": "Återställ var sidochattar öppnas till standard",
+  "ac6e0ccffc526b89": "Öppna länkade pull requests först. Annars öppnas Ändringar vid redigeringar av minst 3 filer eller 50 rader.",
   "8d81f55316b149aa": "Dölj frågan och dess alternativ",
   "2b5e43938bc6c7cf": "Stäng frågan utan att svara",
   "22fd06b218d9da8a": "Skickar...",
@@ -23485,23 +23503,5 @@
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
-  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
-  "67beaee3e0d2bddd": "Väntar",
-  "9de2b94a5f70750e": "Trådflikar",
-  "79017253e4362596": ["Stäng ", ["_gt_1"]],
-  "2037ef971c4b7232": "Dölj subagenter",
-  "462923364881e9ec": "Öppna panelerna för pull requests och ändringar proaktivt",
-  "a7226c5c77e3d844": "Öppna sidochattar i",
-  "7a149f2886e01d0e": [
-    "Var ett klick öppnar en sidochatt eller en tråd i en länkad miljö. Subagenter öppnas alltid som chattflikar. ",
-    ["modifier"],
-    "-klick eller mittenklick öppnar den i huvudvyn i stället."
-  ],
-  "64ba32fee6275eb9": [
-    "Var ett klick öppnar en sidochatt eller en tråd i en länkad miljö. Subagenter öppnas alltid som chattflikar. ",
-    ["modifier"],
-    "-klick eller mittenklick öppnar den i sidopanelen i stället."
-  ],
-  "d15313b3ab558f1a": "Återställ var sidochattar öppnas till standard",
-  "ac6e0ccffc526b89": "Öppna länkade pull requests först. Annars öppnas Ändringar vid redigeringar av minst 3 filer eller 50 rader."
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
 }
