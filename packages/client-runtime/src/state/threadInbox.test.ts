@@ -6,7 +6,11 @@ import {
   isThreadWorking,
   sortInboxThreadsByReturn,
 } from "./threadInbox.ts";
-import { nextScheduledRunByThread, resolveThreadListStatus } from "./threadStatus.ts";
+import {
+  nextScheduledRunByThread,
+  resolveThreadListStatus,
+  scheduledRunDisplay,
+} from "./threadStatus.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
 
@@ -280,5 +284,34 @@ describe("nextScheduledRunByThread", () => {
       task(null, "2026-12-17T06:00:00.000Z"),
     ]);
     expect([...next]).toEqual([[ThreadId.make("a"), "2026-12-17T09:00:00.000Z"]]);
+  });
+});
+
+describe("scheduledRunDisplay", () => {
+  const at = "2026-12-17T14:20:00.000Z";
+  const base = { blockedOnThreadWait: false, isUnread: false, isWoke: false, nextRunAt: at };
+
+  it("names the run on an idle thread", () => {
+    expect(scheduledRunDisplay({ ...base, status: "ready" })).toEqual({ at, label: true });
+    expect(scheduledRunDisplay({ ...base, status: "waiting" })).toEqual({ at, label: true });
+  });
+
+  it("keeps an unseen result or a wake as the label and adds the run's time", () => {
+    expect(scheduledRunDisplay({ ...base, status: "ready", isUnread: true })).toEqual({
+      at,
+      label: false,
+    });
+    expect(scheduledRunDisplay({ ...base, status: "ready", isWoke: true })).toEqual({
+      at,
+      label: false,
+    });
+  });
+
+  it("shows nothing while the thread works, waits on a thread, or has no run", () => {
+    expect(scheduledRunDisplay({ ...base, status: "working" })).toBeNull();
+    expect(
+      scheduledRunDisplay({ ...base, status: "waiting", blockedOnThreadWait: true }),
+    ).toBeNull();
+    expect(scheduledRunDisplay({ ...base, status: "ready", nextRunAt: null })).toBeNull();
   });
 });

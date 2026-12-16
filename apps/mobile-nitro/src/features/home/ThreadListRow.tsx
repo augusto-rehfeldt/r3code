@@ -43,7 +43,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-provider-instance";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
-import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
+import {
+  scheduledRunDisplay,
+  shouldRecedeThreadListRow,
+} from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import {
   isDefaultSidebarRowLayout,
@@ -590,14 +593,14 @@ function threadCardStatus(
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && wokeAt !== null;
   const busy = status === "preparing" || status === "working" || status === "waiting";
-  // An idle thread waits on nothing but its next scheduled run, so name that instead.
-  const scheduledAt =
-    nextScheduledRunAt !== null &&
-    (status === "waiting"
-      ? thread.blockedOnThreadWait !== true
-      : status === "ready" && !isUnread && !showsWoke)
-      ? nextScheduledRunAt
-      : null;
+  const scheduledRun = scheduledRunDisplay({
+    status,
+    blockedOnThreadWait: thread.blockedOnThreadWait,
+    isUnread,
+    isWoke: showsWoke,
+    nextRunAt: nextScheduledRunAt,
+  });
+  const scheduledAt = scheduledRun?.at ?? null;
   const recede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -610,7 +613,7 @@ function threadCardStatus(
     showsWoke,
     scheduledAt,
     entry:
-      scheduledAt !== null
+      scheduledRun?.label === true
         ? SCHEDULED_STATUS
         : status === "working" && thread.goal?.status === "active"
           ? GOAL_STATUS

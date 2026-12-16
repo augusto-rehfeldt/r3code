@@ -165,3 +165,24 @@ export function nextScheduledRunByThread(
   }
   return next;
 }
+
+/**
+ * How a thread row shows its next scheduled run. An idle thread waits on nothing else, so the
+ * run replaces its status (`label`). A result the user has not seen yet, or a wake from snooze,
+ * keeps its own badge, and the run's time follows it. Rows show nothing while the thread works,
+ * asks for something, or waits on another thread.
+ */
+export function scheduledRunDisplay(input: {
+  readonly status: ThreadListStatus;
+  readonly blockedOnThreadWait: boolean | undefined;
+  readonly isUnread: boolean;
+  readonly isWoke: boolean;
+  readonly nextRunAt: string | null;
+}): { readonly at: string; readonly label: boolean } | null {
+  const { status, nextRunAt } = input;
+  if (nextRunAt === null) return null;
+  if (status === "waiting")
+    return input.blockedOnThreadWait === true ? null : { at: nextRunAt, label: true };
+  if (status !== "ready") return null;
+  return { at: nextRunAt, label: !input.isUnread && !input.isWoke };
+}
