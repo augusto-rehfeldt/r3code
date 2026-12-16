@@ -153,9 +153,76 @@ export function addClaudeLedgerUsage(
       };
 }
 
+/** One subagent API response's usage; input includes cache reads and writes. */
+export interface ClaudeSubagentResponseUsage {
+  readonly model: string;
+  readonly inputTokens: number;
+  readonly cachedInputTokens: number;
+  readonly outputTokens: number;
+}
+
+/**
+ * Records a subagent's assistant message by response id: the SDK repeats one response once per
+ * content block, so the latest copy replaces earlier ones.
+ */
+export function recordClaudeSubagentResponse(
+  responses: Map<string, ClaudeSubagentResponseUsage>,
+  message: { readonly id?: unknown; readonly model?: unknown; readonly usage?: unknown },
+): void {
+  if (typeof message.id !== "string" || typeof message.model !== "string") return;
+  if (message.model === "" || message.model === "<synthetic>") return;
+  const usage = (message.usage ?? {}) as Record<string, unknown>;
+  const cachedInputTokens = finiteNonNegativeInteger(usage.cache_read_input_tokens) ?? 0;
+  const inputTokens =
+    (finiteNonNegativeInteger(usage.input_tokens) ?? 0) +
+    (finiteNonNegativeInteger(usage.cache_creation_input_tokens) ?? 0) +
+    cachedInputTokens;
+  const outputTokens = finiteNonNegativeInteger(usage.output_tokens) ?? 0;
+  if (inputTokens + outputTokens === 0) return;
+  responses.set(message.id, { model: message.model, inputTokens, cachedInputTokens, outputTokens });
+}
+
+/** Subagent usage by model, capped at the lump it is part of so it never exceeds the ledger. */
+function splitSubagentUsage(
+  other: ClaudeLedgerUsage,
+  responses: Iterable<ClaudeSubagentResponseUsage>,
+): ReadonlyArray<ClaudeSubagentResponseUsage> {
+  const byModel = new Map<string, ClaudeSubagentResponseUsage>();
+  for (const response of responses) {
+    const previous = byModel.get(response.model);
+    byModel.set(response.model, {
+      model: response.model,
+      inputTokens: (previous?.inputTokens ?? 0) + response.inputTokens,
+      cachedInputTokens: (previous?.cachedInputTokens ?? 0) + response.cachedInputTokens,
+      outputTokens: (previous?.outputTokens ?? 0) + response.outputTokens,
+    });
+  }
+  let input = other.inputTokens;
+  let cached = other.cachedInputTokens;
+  let output = other.outputTokens;
+  const split: ClaudeSubagentResponseUsage[] = [];
+  for (const entry of [...byModel.values()].toSorted(
+    (left, right) =>
+      right.inputTokens + right.outputTokens - (left.inputTokens + left.outputTokens),
+  )) {
+    const inputTokens = Math.min(entry.inputTokens, input);
+    const cachedInputTokens = Math.min(entry.cachedInputTokens, cached, inputTokens);
+    const outputTokens = Math.min(entry.outputTokens, output);
+    input -= inputTokens;
+    cached -= cachedInputTokens;
+    output -= outputTokens;
+    if (inputTokens + outputTokens > 0) {
+      split.push({ model: entry.model, inputTokens, cachedInputTokens, outputTokens });
+    }
+  }
+  return split;
+}
+
 export interface ClaudeTurnObservations {
   // Models on the turn's root assistant messages.
   readonly rootModels?: ReadonlySet<string>;
+  // This turn's subagent API responses, by response id.
+  readonly subagentResponses?: ReadonlyMap<string, ClaudeSubagentResponseUsage>;
   // Ledger growth across every result this turn consumed, including steered segments.
   readonly ledger?: ClaudeLedgerUsage | undefined;
 }
@@ -235,9 +302,18 @@ export function normalizeClaudeTurnTokenUsage(
           outputTokens: observed.ledger.outputTokens - rawOutputTokens,
         }
       : undefined;
+  const subagentUsage =
+    otherUsage === undefined || observed.subagentResponses === undefined
+      ? []
+      : splitSubagentUsage(otherUsage, observed.subagentResponses.values());
   const commonUsage = {
     ...observedFields,
-    ...(otherUsage === undefined ? {} : { otherUsage }),
+    ...(otherUsage === undefined
+      ? {}
+      : {
+          otherUsage:
+            subagentUsage.length === 0 ? otherUsage : { ...otherUsage, subagents: subagentUsage },
+        }),
     usageScope: "main_agent",
     ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
     ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),

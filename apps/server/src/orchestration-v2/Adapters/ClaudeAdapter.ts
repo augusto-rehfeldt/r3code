@@ -47,6 +47,8 @@ import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { pastedUrl } from "@t3tools/shared/oauthCallback";
 import {
   addClaudeLedgerUsage,
+  recordClaudeSubagentResponse,
+  type ClaudeSubagentResponseUsage,
   claudeLedgerDelta,
   claudeModelLedger,
   claudeReportedContextWindow,
@@ -5883,6 +5885,8 @@ interface ActiveClaudeTurnContext {
   // Ledger growth of the steered segments; undefined once any segment's growth is unknown.
   steeredLedgerUsage: ClaudeLedgerUsage | undefined;
   readonly rootModels: Set<string>;
+  // Subagent API responses this turn, by response id, to split the ledger's lump by model.
+  readonly subagentResponses: Map<string, ClaudeSubagentResponseUsage>;
   readonly subagentsByTaskId: Map<string, ActiveClaudeSubagent>;
   readonly subagentsByToolUseId: Map<string, ActiveClaudeSubagent>;
   readonly promptUuid: string | null;
@@ -11393,6 +11397,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     input.context.steeredSegmentUsage,
                     {
                       rootModels: input.context.rootModels,
+                      subagentResponses: input.context.subagentResponses,
                       ...(input.result === undefined
                         ? {}
                         : {
@@ -12958,6 +12963,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           }
 
           if (message.type === "assistant" && input.replayed !== true) {
+            if (message.parent_tool_use_id !== null) {
+              recordClaudeSubagentResponse(context.subagentResponses, message.message);
+            }
             if (message.parent_tool_use_id === null) {
               // CLI notices and API errors arrive as assistant messages from "<synthetic>".
               if (message.message.model && message.message.model !== "<synthetic>") {
@@ -16000,6 +16008,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               steersClosed: false,
               steeredLedgerUsage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
               rootModels: new Set(),
+              subagentResponses: new Map(),
               subagentsByTaskId: new Map(),
               subagentsByToolUseId: new Map(),
               promptUuid,

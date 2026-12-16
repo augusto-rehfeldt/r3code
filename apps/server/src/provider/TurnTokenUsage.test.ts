@@ -3,6 +3,8 @@ import {
   claudeLedgerDelta,
   claudeModelLedger,
   normalizeClaudeTurnTokenUsage,
+  recordClaudeSubagentResponse,
+  type ClaudeSubagentResponseUsage,
 } from "./ClaudeTurnTokenUsage.ts";
 import {
   accumulateCodexTurnTokenUsage,
@@ -173,6 +175,51 @@ describe("billable native turn usage", () => {
     ).toEqual({ inputTokens: 1000, cachedInputTokens: 800, outputTokens: 20 });
     expect(claudeLedgerDelta(undefined, ledger(10))).toBeUndefined();
     expect(claudeModelLedger({})).toBeUndefined();
+  });
+
+  it("splits Claude's lump sum into subagent models and the rest", () => {
+    const responses = new Map<string, ClaudeSubagentResponseUsage>();
+    const usage = (input: number, output: number) => ({
+      input_tokens: input,
+      cache_read_input_tokens: 0,
+      output_tokens: output,
+    });
+    // The SDK repeats a response once per content block; the latest copy counts once.
+    recordClaudeSubagentResponse(responses, {
+      id: "a",
+      model: "claude-haiku-4-5",
+      usage: usage(100, 1),
+    });
+    recordClaudeSubagentResponse(responses, {
+      id: "a",
+      model: "claude-haiku-4-5",
+      usage: usage(100, 10),
+    });
+    recordClaudeSubagentResponse(responses, {
+      id: "b",
+      model: "claude-opus-5-5",
+      usage: usage(300, 30),
+    });
+    recordClaudeSubagentResponse(responses, { id: "c", model: "<synthetic>", usage: usage(5, 5) });
+    const other = normalizeClaudeTurnTokenUsage(
+      { subtype: "success", usage: { input_tokens: 10, output_tokens: 5 } },
+      true,
+      "completed",
+      [],
+      {
+        ledger: { inputTokens: 1010, cachedInputTokens: 0, outputTokens: 105 },
+        subagentResponses: responses,
+      },
+    ).otherUsage;
+    expect(other).toEqual({
+      inputTokens: 1000,
+      cachedInputTokens: 0,
+      outputTokens: 100,
+      subagents: [
+        { model: "claude-opus-5-5", inputTokens: 300, cachedInputTokens: 0, outputTokens: 30 },
+        { model: "claude-haiku-4-5", inputTokens: 100, cachedInputTokens: 0, outputTokens: 10 },
+      ],
+    });
   });
 
   it("adds Claude steering segments to the final measured result once", () => {

@@ -71,6 +71,17 @@ const TurnTokenUsageCommonFields = {
       // Cache reads within inputTokens; absent from turns recorded before it was reported.
       cachedInputTokens: Schema.optional(NonNegativeInt),
       outputTokens: NonNegativeInt,
+      // The part native subagents used, by model; the rest is compaction and other side calls.
+      subagents: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            model: TrimmedNonEmptyStringSchema,
+            inputTokens: NonNegativeInt,
+            cachedInputTokens: NonNegativeInt,
+            outputTokens: NonNegativeInt,
+          }),
+        ),
+      ),
     }),
   ),
 };

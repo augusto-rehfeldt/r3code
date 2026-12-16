@@ -23681,5 +23681,15 @@
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
+  "89f0100cd5283471": "Subagentes e compactação",
+  "883eba66c12d534f": "Compactação",
+  "64d16d390626aca6": ["Subagentes ", ["model"]],
+  "84f46bbfb6d142e3": "Entrada",
+  "0a5c2d1a03876bbb": "Turnos",
+  "c9c76dc0c99de7db": "Parte da conversa",
+  "0e01074cc43f8d7d": "Custo estimado",
+  "8891ab5263daf314": "Não há preço de tabela para este modelo.",
+  "47da73d2ecfb51ce": "Parcela em cache estimada a partir do agente principal.",
+  "efd054b7dc5d904b": ["Calculado com as tarifas de ", ["model"], "."]
 }

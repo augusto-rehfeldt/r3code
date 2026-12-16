@@ -113,4 +113,60 @@ describe("summarizeThreadTokenUsage", () => {
       }),
     ).toBeCloseTo(1500 * 0.01 + 2500 * 0.001 + 300 * 0.1);
   });
+
+  it("splits a lump sum into subagent models and compaction", () => {
+    const projection = {
+      runs: [],
+      attempts: [],
+      providerThreads: [{ id: "main", driver: "claudeAgent" }],
+      providerTurns: [
+        turn("t1", "main", 1000, 100, {
+          otherUsage: {
+            inputTokens: 900,
+            cachedInputTokens: 0,
+            outputTokens: 90,
+            subagents: [
+              {
+                model: "claude-haiku-4-5",
+                inputTokens: 300,
+                cachedInputTokens: 0,
+                outputTokens: 30,
+              },
+              {
+                model: "claude-opus-5-5",
+                inputTokens: 200,
+                cachedInputTokens: 0,
+                outputTokens: 20,
+              },
+            ],
+          },
+        }),
+      ],
+      subagents: [
+        {
+          id: "bg",
+          origin: "provider_native",
+          providerThreadId: null,
+          childThreadId: null,
+          runId: null,
+          driver: "claudeAgent",
+          model: "haiku",
+          title: "Background search",
+          prompt: "",
+          usage: { inputTokens: 100, cachedInputTokens: 0, outputTokens: 10 },
+        },
+      ],
+    } as unknown as Projection;
+
+    const usage = summarizeThreadTokenUsage(projection);
+
+    // The reported agent leaves its model's share, which still counts it once.
+    expect(usage.subagentModels).toEqual([
+      { model: "claude-haiku-4-5", tokens: { input: 200, cachedInput: 0, output: 20 } },
+      { model: "claude-opus-5-5", tokens: { input: 200, cachedInput: 0, output: 20 } },
+    ]);
+    expect(usage.compaction).toEqual({ input: 400, cachedInput: 0, output: 40 });
+    expect(usage.other).toBeNull();
+    expect(usage.total).toBe(1100 + 990);
+  });
 });

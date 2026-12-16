@@ -23672,5 +23672,15 @@
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
-  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
+  "89f0100cd5283471": "Subagentes y compactación",
+  "883eba66c12d534f": "Compactación",
+  "64d16d390626aca6": ["Subagentes ", ["model"]],
+  "84f46bbfb6d142e3": "Entrada",
+  "0a5c2d1a03876bbb": "Turnos",
+  "c9c76dc0c99de7db": "Parte del hilo",
+  "0e01074cc43f8d7d": "Coste estimado",
+  "8891ab5263daf314": "No hay precio de lista para este modelo.",
+  "47da73d2ecfb51ce": "Parte en caché estimada a partir del agente principal.",
+  "efd054b7dc5d904b": ["Calculado con las tarifas de ", ["model"], "."]
 }
