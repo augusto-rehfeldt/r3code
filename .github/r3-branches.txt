@@ -8,3 +8,4 @@ feat/provider-usage-bar
 feat/waiting-shelf
 feat/r3-cli-release
 feat/r3-branding
+feat/r3-update-guard
