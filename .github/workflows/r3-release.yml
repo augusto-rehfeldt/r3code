@@ -39,7 +39,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           sparse-checkout: .github
       - id: plan
@@ -71,15 +71,15 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: Build ${{ matrix.channel }} ${{ matrix.version }}
-    runs-on: windows-latest
+    # Cross-built on Linux like upstream's Windows release. A native Windows build also
+    # generates the server bytecode cache, whose files exceed the packaged payload limit.
+    runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
       T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
-    defaults:
-      run:
-        shell: bash
+      T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           filter: blob:none
@@ -102,8 +102,22 @@ jobs:
       - name: Set release version
         run: node scripts/update-release-package-versions.ts "${{ matrix.version }}"
 
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-xwin@0.23.1
+
+      - name: Build resource monitor
+        run: cargo xwin build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-pc-windows-msvc
+
+      - name: Build JS bundle
+        run: vp run build:desktop:bundle
+
       - name: Build Windows installer
-        run: vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "${{ matrix.version }}" --verbose
+        run: vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "${{ matrix.version }}" --skip-build --verbose
 
       - name: Publish release
         env:
