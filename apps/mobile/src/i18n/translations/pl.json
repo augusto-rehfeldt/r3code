@@ -15523,5 +15523,9 @@
     "”."
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
-  "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność."
+  "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność.",
+  "d7a667d5c685068a": "Zaplanowany",
+  "236b11156fe001d7": ["za ", ["minutes"], " min"],
+  "a36741ba74ea836c": ["za ", ["hours"], " godz."],
+  "ac1a2428ff0192e3": ["za ", ["days"], " dni"]
 }

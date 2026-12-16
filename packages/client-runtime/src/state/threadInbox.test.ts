@@ -6,7 +6,7 @@ import {
   isThreadWorking,
   sortInboxThreadsByReturn,
 } from "./threadInbox.ts";
-import { resolveThreadListStatus } from "./threadStatus.ts";
+import { nextScheduledRunByThread, resolveThreadListStatus } from "./threadStatus.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
 
@@ -260,5 +260,25 @@ describe("resolveThreadListStatus", () => {
         runtime: { ...runtime, status: "idle" as const, lastError: "persisted" },
       }),
     ).toBe("waiting");
+  });
+});
+
+describe("nextScheduledRunByThread", () => {
+  it("keeps each thread's earliest run from enabled, unblocked tasks", () => {
+    const task = (threadId: string | null, nextRunAt: string | null, extra = {}) => ({
+      threadId: threadId === null ? null : ThreadId.make(threadId),
+      enabled: true,
+      nextRunAt,
+      ...extra,
+    });
+    const next = nextScheduledRunByThread([
+      task("a", "2026-12-17T14:20:00.000Z"),
+      task("a", "2026-12-17T09:00:00.000Z"),
+      task("b", "2026-12-17T08:00:00.000Z", { enabled: false }),
+      task("b", "2026-12-17T07:00:00.000Z", { blockedByPolicy: "webhooks are off" }),
+      task("c", null),
+      task(null, "2026-12-17T06:00:00.000Z"),
+    ]);
+    expect([...next]).toEqual([[ThreadId.make("a"), "2026-12-17T09:00:00.000Z"]]);
   });
 });

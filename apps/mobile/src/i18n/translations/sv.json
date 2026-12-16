@@ -14255,5 +14255,9 @@
     "”."
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
-  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet."
+  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet.",
+  "d7a667d5c685068a": "Schemalagd",
+  "236b11156fe001d7": ["om ", ["minutes"], " min"],
+  "a36741ba74ea836c": ["om ", ["hours"], " h"],
+  "ac1a2428ff0192e3": ["om ", ["days"], " d"]
 }

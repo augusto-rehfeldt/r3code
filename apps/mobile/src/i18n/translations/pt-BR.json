@@ -14386,5 +14386,9 @@
     "”."
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
-  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta."
+  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta.",
+  "d7a667d5c685068a": "Agendado",
+  "236b11156fe001d7": ["em ", ["minutes"], " min"],
+  "a36741ba74ea836c": ["em ", ["hours"], " h"],
+  "ac1a2428ff0192e3": ["em ", ["days"], " d"]
 }

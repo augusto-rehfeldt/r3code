@@ -47,6 +47,7 @@ import {
   AlarmClockOffIcon,
   ArrowRightLeftIcon,
   BotIcon,
+  CalendarClockIcon,
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
@@ -86,6 +87,8 @@ import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { vcsEnvironment, vcsBranchRevalidation } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";
+import { useNextScheduledRunAt } from "../../state/scheduledThreadRuns";
+import { ScheduledRelativeLabel } from "../settings/ScheduledRelativeLabel";
 import { threadEnvironment } from "../../state/threads";
 import {
   readEnvironmentScope,
@@ -708,6 +711,7 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertFilledIcon,
   done: CircleCheckFilledIcon,
   woke: AlarmClockFilledIcon,
+  scheduled: CalendarClockIcon,
 } as const;
 
 export function TopStatusIcon(props: {
@@ -809,6 +813,8 @@ export function resolveSidebarThreadStatus(
   lastVisitedAt: string | undefined,
   wokeAt: string | null,
   gt: ReturnType<typeof useGT>,
+  /** The thread's next scheduled run; shown only when the thread has nothing else to show. */
+  nextScheduledRunAt: string | null = null,
 ) {
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
   const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
@@ -830,12 +836,25 @@ export function resolveSidebarThreadStatus(
           icon: "connection" as const,
           className: "text-muted-foreground",
         }
-      : resolveThreadStatusPresentation(gt, {
-          status,
-          goal: thread.goal?.status === "active",
-          woke: isWoke,
-          unread: isUnread,
-        });
+      : // An idle thread waits on nothing but its next scheduled run, so name that instead.
+        nextScheduledRunAt !== null &&
+          (status === "waiting"
+            ? thread.blockedOnThreadWait !== true
+            : status === "ready" && !isWoke && !isUnread)
+        ? {
+            label: gt({
+              context: "thread status: a scheduled task will post here later",
+            })`Scheduled`,
+            icon: "scheduled" as const,
+            className: "text-muted-foreground",
+            scheduledAt: nextScheduledRunAt,
+          }
+        : resolveThreadStatusPresentation(gt, {
+            status,
+            goal: thread.goal?.status === "active",
+            woke: isWoke,
+            unread: isUnread,
+          });
   return { status, topStatus, isWoke, isUnread };
 }
 
@@ -858,7 +877,11 @@ export function ThreadTopStatusLabel(props: {
           BackgroundThreadAnnouncer and the open thread's
           timeline speak status changes instead. */}
       {topStatus.label}
-      {durationStart !== null ? (
+      {"scheduledAt" in topStatus ? (
+        <span aria-hidden className="tabular-nums">
+          <ScheduledRelativeLabel value={topStatus.scheduledAt} />
+        </span>
+      ) : durationStart !== null ? (
         <span aria-hidden>
           <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
         </span>
@@ -1113,11 +1136,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
+  const nextScheduledRunAt = useNextScheduledRunAt(thread.environmentId, thread.id);
   const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
     thread,
     lastVisitedAt,
     props.wokeAt,
     gt,
+    nextScheduledRunAt,
   );
   const shouldRecede = shouldRecedeThreadListRow({
     status,

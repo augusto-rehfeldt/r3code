@@ -14439,5 +14439,9 @@
     "“."
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "d7a667d5c685068a": "Geplant",
+  "236b11156fe001d7": ["in ", ["minutes"], " Min."],
+  "a36741ba74ea836c": ["in ", ["hours"], " Std."],
+  "ac1a2428ff0192e3": ["in ", ["days"], " T."]
 }
