@@ -3794,7 +3794,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               : "min-h-[calc(100%+3rem)]"),
         )}
         fixedHeader={
-          <SidebarGroup className="z-[1]">
+          <SidebarGroup className="z-[1] -mt-2">
             <SidebarThreadHeader
               hasProjects={projectGroups.length > 0}
               projectScope={

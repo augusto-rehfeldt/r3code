@@ -4360,7 +4360,11 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     {activeThreadRef === null || isDraftHeroState || embedded ? null : (
-                      <ThreadSubagentsPanel threadRef={activeThreadRef} variant="strip" />
+                      <ThreadSubagentsPanel
+                        threadRef={activeThreadRef}
+                        variant="strip"
+                        backgroundTasks={pendingBackgroundTasks}
+                      />
                     )}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
