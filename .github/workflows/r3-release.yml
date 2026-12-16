@@ -158,8 +158,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          files=(release/*.exe release/*.blockmap release/latest.yml release/nightly.yml release-cli/*)
+          shopt -s nullglob extglob
+          files=(release/*.exe release/*.blockmap release/@(latest|nightly).yml release-cli/*)
           (( ${#files[@]} >= 6 )) || { ls -la release release-cli; echo "missing installer, blockmap, update manifest or CLI archives" >&2; exit 1; }
           notes="$RUNNER_TEMP/notes.md"
           {
