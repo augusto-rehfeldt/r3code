@@ -172,8 +172,13 @@ jobs:
             echo
             echo "r3-fingerprint: ${{ matrix.fingerprint }}"
           } > "$notes"
-          flags=(--latest)
-          [[ "${{ matrix.channel }}" == nightly ]] && flags=(--prerelease --latest=false)
+          # A stable release becomes "latest" by default; nightly ones are prereleases.
+          flags=()
+          if [[ "${{ matrix.channel }}" == nightly ]]; then flags=(--prerelease --latest=false); fi
+          # Tag the default branch's current tip. GITHUB_TOKEN may not create a ref whose
+          # workflow files differ from the default branch (HTTP 403), which a tag at this
+          # run's own commit does once main has moved on. The notes record the real sources.
+          target="$(gh api "repos/$GITHUB_REPOSITORY/commits/${{ github.event.repository.default_branch }}" --jq .sha)"
           gh release create "${{ matrix.tag }}" "${files[@]}" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --target "$target" \
             --title "R3 Code ${{ matrix.version }}" --notes-file "$notes" "${flags[@]}"
