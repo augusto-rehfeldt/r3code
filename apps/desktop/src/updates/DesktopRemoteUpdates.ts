@@ -30,6 +30,8 @@ const { logInfo, logError } = DesktopObservability.makeComponentLogger("desktop-
 
 const ACTION_RETRY_DELAY = Duration.millis(250);
 const PREPARED_UPDATE_TTL = Duration.minutes(5);
+const REMOTE_UPDATE_BLOCKED_BY_WORK =
+  "N/A: R3 Code has running tasks on this machine; the update will be available once they finish.";
 
 interface PreparedUpdate {
   readonly requestId: string;
@@ -536,7 +538,10 @@ export const listen: Effect.Effect<
         }
         return;
       }
-      const result = yield* updates.installPrepared(claim.prepared.downloadedVersion);
+      // A remote request never waits for, nor kills, this machine's running tasks.
+      const result = yield* updates.installPrepared(claim.prepared.downloadedVersion, {
+        whenBusy: "refuse",
+      });
       if (
         !result.accepted &&
         result.state.downloadedVersion === claim.prepared.downloadedVersion &&
@@ -549,7 +554,9 @@ export const listen: Effect.Effect<
         return;
       }
       if (!result.accepted || result.failed) {
-        const reason = result.state.message ?? "The desktop app could not start the install.";
+        const reason = result.busy
+          ? REMOTE_UPDATE_BLOCKED_BY_WORK
+          : (result.state.message ?? "The desktop app could not start the install.");
         if (yield* recordPreparedFailure(commit.requestId, reason)) {
           yield* publishReport(result.state, { outcome: "failed", reason }, commit.requestId);
         }

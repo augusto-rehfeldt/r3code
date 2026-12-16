@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import type { ManagedPolicyDocument } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -10,6 +11,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -17,6 +19,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
@@ -150,7 +153,9 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
   const config = yield* ServerConfig.ServerConfig.pipe(
     Effect.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
   );
+  const sql = Context.get(yield* Layer.build(SqlitePersistence.layerMemory), SqlClient.SqlClient);
   const selfUpdate = yield* ServerSelfUpdate.make().pipe(
+    Effect.provideService(SqlClient.SqlClient, sql),
     Effect.provideService(ProcessRunner.ProcessRunner, runner),
     Effect.provideService(ServiceLauncherClient.ServiceLauncherClient, launcher),
     Effect.provideService(
@@ -173,7 +178,7 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
       ),
     ),
   );
-  return { selfUpdate, order, urls, baseDir, preflightProtocols };
+  return { selfUpdate, order, urls, baseDir, preflightProtocols, sql };
 });
 
 it.layer(NodeServices.layer)("server self update", (it) => {
@@ -321,6 +326,43 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       expect(result).toEqual({ targetVersion: "1.2.0", method: "desktop-app" });
       expect(stages).toEqual(["downloading", "installing"]);
       expect(order).toEqual([]);
+    }),
+  );
+
+  it.effect("refuses a desktop app update while this machine has running tasks", () =>
+    Effect.gen(function* () {
+      let runs = 0;
+      const { selfUpdate, sql } = yield* makeHarness({
+        mode: "desktop",
+        desktopAppUpdate: {
+          available: true,
+          run: () => {
+            runs += 1;
+            return Effect.succeed({ targetVersion: "1.1.0", method: "desktop-app" as const });
+          },
+          commit: () => Effect.never,
+        },
+      });
+      const at = "2026-09-01T00:00:00.000Z";
+      // A background shell nothing waits on still dies when the app restarts.
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_provider_threads (
+          provider_thread_id, thread_id, provider, status, updated_at, payload_json
+        ) VALUES (
+          'provider-1', 'thread-1', 'claudeAgent', 'idle', ${at},
+          ${JSON.stringify({
+            status: "idle",
+            pendingBackgroundTasks: [{ kind: "command", taskId: "task-1", command: "vp run dev" }],
+          })}
+        )
+      `;
+      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason).toBe(
+        ServerSelfUpdate.DESKTOP_UPDATE_BLOCKED_BY_WORK,
+      );
+      expect(runs).toBe(0);
+      yield* sql`DELETE FROM orchestration_v2_projection_provider_threads`;
+      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" })).method).toBe("desktop-app");
+      expect(runs).toBe(1);
     }),
   );
 

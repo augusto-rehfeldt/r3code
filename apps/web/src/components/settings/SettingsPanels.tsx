@@ -296,7 +296,11 @@ function AboutVersionSection() {
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: gt`Download`, install: gt`Install` };
+  const installDeferred = action === "install" && updateState?.installDeferred === true;
+  const actionLabel: Record<string, string> = {
+    download: gt`Download`,
+    install: installDeferred ? gt`Install now anyway` : gt`Install`,
+  };
   const statusLabel: Record<string, string> = {
     checking: gt`Checking…`,
     downloading: gt`Downloading…`,
@@ -322,6 +326,8 @@ function AboutVersionSection() {
       </>
     ) : updateState?.enabled === false && disabledReason === null ? (
       messages(manualUpdateGuidance)
+    ) : installDeferred ? (
+      gt`Update will install when tasks finish.`
     ) : action === "download" || action === "install" ? (
       gt`Update available.`
     ) : (

@@ -9464,6 +9464,11 @@
   "0e1c64e5095b181a": ["Aktualizacja ", ["version"], " gotowa do pobrania"],
   "c45575c537bfaa12": ["Pobieranie aktualizacji (", ["percent"], "%)"],
   "2a93fc6963cb16d8": "Pobieranie aktualizacji",
+  "d4e169129307de6b": [
+    "Aktualizacja ",
+    ["version"],
+    " zostanie zainstalowana po zakończeniu zadań. Kliknij, aby mimo to zainstalować ją teraz."
+  ],
   "0290bf8141e1211f": ["Instalacja ", ["version"], " nie powiodła się. Kliknij, aby ponowić."],
   "4028a06ca7011326": "Aktualizacja pobrana. Kliknij, aby ponownie uruchomić i zainstalować.",
   "37c66d57c4c2cc2d": [
@@ -9481,6 +9486,7 @@
   ],
   "da7dbb06eb0521bc": "Aktualne",
   "1d45e88138b4a837": "Aktualizacja gotowa do pobrania",
+  "8d022f27ef9e66f7": "Aktualizacja zostanie zainstalowana po zakończeniu zadań",
   "f44a122983fb1952": "Aktualizacja gotowa do instalacji",
   "3ac5c5f3a546423a": [
     "Zainstalować aktualizację ",
@@ -20526,11 +20532,14 @@
   "a03f1edc7c67a30c": "Potwierdzenie aktualizacji nie powiodło się.",
   "d37284be709c98cf": "Nie udało się zainstalować aktualizacji",
   "922783a6b2755f58": "Instalacja nie powiodła się.",
+  "9422eaeb3aefc805": "T3 Code uruchomi się ponownie, aby ją zainstalować, gdy uruchomione zadania się zakończą, więc nie zostaną przerwane.",
   "3ef224a6d1edb064": "Nie udało się sprawdzić aktualizacji",
   "3bd99f4244a51051": "Sprawdzenie aktualizacji nie powiodło się.",
   "a2574f8f3909bcee": "Pobierz",
+  "7311c24940fc0c4d": "Zainstaluj mimo to",
   "4785cb44c3a35f8c": "Aktualne",
   "93a0de7f3ff8287b": "Sprawdź aktualizacje",
+  "3eebd596b60f5214": "Aktualizacja zostanie zainstalowana po zakończeniu zadań.",
   "68898ceffcc969e0": "Dostępna aktualizacja.",
   "074d225fd9ccdd66": "Bieżąca wersja aplikacji.",
   "57c78e9c8d07f649": [

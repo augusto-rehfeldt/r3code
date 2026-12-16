@@ -5,7 +5,7 @@ import { type DesktopBridge, type DesktopUpdateState } from "@t3tools/contracts"
 import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
 import * as Schema from "effect/Schema";
 import { ArrowUpCircleIcon, TriangleAlertIcon } from "lucide-react";
-import { getMessages, msg, T, useGT, useMessages } from "gt-react";
+import { getMessages, type M, msg, T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -186,11 +186,16 @@ export async function installLocalUpdate(
   bridge: DesktopBridge,
   expectedVersion: string,
   reportError: ReportLocalUpdateError = toastUpdateError,
+  options?: { readonly force?: boolean },
 ): Promise<boolean> {
   try {
-    const result = await installDesktopUpdate(bridge, expectedVersion);
+    const result = await installDesktopUpdate(bridge, expectedVersion, options);
     if (result.completed && result.accepted) return true;
     const m = await getMessages();
+    if (result.accepted && result.state.installDeferred === true) {
+      showDeferredInstallToast(bridge, result.state, m);
+      return true;
+    }
     const actionError = getDesktopUpdateActionError(result, expectedVersion, m);
     if (actionError) {
       reportError(m(msg("Could not install update")), actionError);
@@ -205,6 +210,23 @@ export async function installLocalUpdate(
     );
     return false;
   }
+}
+
+function showDeferredInstallToast(bridge: DesktopBridge, state: DesktopUpdateState, m: M) {
+  const id = toastManager.add({
+    type: "info",
+    title: m(msg("Update will install when tasks finish")),
+    description: m(
+      msg("T3 Code restarts to install it once running tasks finish, so they are not interrupted."),
+    ),
+    actionProps: {
+      children: m(msg("Install now anyway")),
+      onClick: () => {
+        toastManager.close(id);
+        void confirmAndInstallLocalUpdate(bridge, state);
+      },
+    },
+  });
 }
 
 export async function confirmAndInstallLocalUpdate(
@@ -227,7 +249,10 @@ export async function confirmAndInstallLocalUpdate(
     );
     return;
   }
-  await installLocalUpdate(bridge, version);
+  // Once an install waits for running tasks, confirming its interruption warning installs now.
+  await installLocalUpdate(bridge, version, toastUpdateError, {
+    force: state.installDeferred === true,
+  });
 }
 
 function ManualUpdateNotice({

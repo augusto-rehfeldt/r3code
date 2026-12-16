@@ -157,8 +157,9 @@ class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExit
   }
 }
 
-// Background work `backgroundWorkHoldsCompletion` holds a thread for.
-const pendingBackgroundWork = (sql: SqlClient.SqlClient) => sql`
+// Background work `backgroundWorkHoldsCompletion` holds a thread for, or with `anyKind` every
+// pending background task, including shells nothing waits on.
+const pendingBackgroundWork = (sql: SqlClient.SqlClient, anyKind = false) => sql`
       EXISTS (
         SELECT 1 FROM orchestration_v2_projection_provider_threads AS provider_thread
           INDEXED BY orchestration_v2_projection_provider_threads_pending_tasks_idx
@@ -170,7 +171,7 @@ const pendingBackgroundWork = (sql: SqlClient.SqlClient) => sql`
             SELECT 1 FROM orchestration_v2_projection_threads AS owner
             WHERE owner.thread_id = provider_thread.thread_id AND owner.deleted_at IS NOT NULL
           )
-          AND EXISTS (
+          AND (${anyKind ? 1 : 0} = 1 OR EXISTS (
             SELECT 1 FROM json_each(
               CASE WHEN json_valid(provider_thread.payload_json)
               THEN provider_thread.payload_json ELSE '{}' END,
@@ -178,7 +179,7 @@ const pendingBackgroundWork = (sql: SqlClient.SqlClient) => sql`
             ) AS task
             WHERE json_extract(task.value, '$.awaited') = 1
               OR json_extract(task.value, '$.kind') IN ('subagent', 'background_task')
-          )
+          ))
       )
 `;
 
@@ -234,6 +235,25 @@ export const hasProviderWork = Effect.gen(function* () {
         WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
       )
       OR ${pendingBackgroundWork(sql)}
+    ) AS active
+  `.pipe(NodeSqliteClient.readOnly);
+  return rows[0]?.active === 1;
+});
+
+/**
+ * Whether installing a desktop app update now would kill work: a run, including one waiting on a
+ * person, or any pending background task, since a restart also ends shells nothing waits on.
+ * A scheduled task's run is a run here; its pending outcome is resumed after a restart.
+ */
+export const hasUpdateBlockingWork = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly active: number }>`
+    SELECT (
+      EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_runs
+        WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+      )
+      OR ${pendingBackgroundWork(sql, true)}
     ) AS active
   `.pipe(NodeSqliteClient.readOnly);
   return rows[0]?.active === 1;

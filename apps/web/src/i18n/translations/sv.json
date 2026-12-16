@@ -8484,6 +8484,11 @@
   "0e1c64e5095b181a": ["Uppdateringen ", ["version"], " är redo att laddas ned"],
   "c45575c537bfaa12": ["Laddar ned uppdatering (", ["percent"], " %)"],
   "2a93fc6963cb16d8": "Laddar ned uppdatering",
+  "d4e169129307de6b": [
+    "Uppdatering ",
+    ["version"],
+    " installeras när uppgifterna är klara. Klicka för att installera ändå nu."
+  ],
   "0290bf8141e1211f": [
     "Installationen av ",
     ["version"],
@@ -8505,6 +8510,7 @@
   ],
   "da7dbb06eb0521bc": "Uppdaterad",
   "1d45e88138b4a837": "Uppdatering redo att laddas ned",
+  "8d022f27ef9e66f7": "Uppdateringen installeras när uppgifterna är klara",
   "f44a122983fb1952": "Uppdatering redo att installeras",
   "3ac5c5f3a546423a": [
     "Installera uppdateringen ",
@@ -18935,11 +18941,14 @@
   "a03f1edc7c67a30c": "Bekräftelsen av uppdateringen misslyckades.",
   "d37284be709c98cf": "Kunde inte installera uppdateringen",
   "922783a6b2755f58": "Installationen misslyckades.",
+  "9422eaeb3aefc805": "T3 Code startar om för att installera den när pågående uppgifter är klara, så att de inte avbryts.",
   "3ef224a6d1edb064": "Kunde inte söka efter uppdateringar",
   "3bd99f4244a51051": "Sökningen efter uppdateringar misslyckades.",
   "a2574f8f3909bcee": "Ladda ned",
+  "7311c24940fc0c4d": "Installera ändå nu",
   "4785cb44c3a35f8c": "Uppdaterad",
   "93a0de7f3ff8287b": "Sök efter uppdateringar",
+  "3eebd596b60f5214": "Uppdateringen installeras när uppgifterna är klara.",
   "68898ceffcc969e0": "Uppdatering tillgänglig.",
   "074d225fd9ccdd66": "Programmets aktuella version.",
   "57c78e9c8d07f649": [

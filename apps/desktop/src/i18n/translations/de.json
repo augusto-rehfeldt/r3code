@@ -148,6 +148,14 @@
   "ea99dc48faea2f7d": ["Du verwendest T3 Code ", ["version"], "."],
   "716c7a6c7bba40ad": "Herunterladen",
   "e821adbeb7085e2f": "Später",
+  "8d022f27ef9e66f7": "Update wird installiert, sobald die Aufgaben fertig sind",
+  "d5d73607fe37b76d": [
+    "T3 Code ",
+    ["version"],
+    " wird installiert, sobald laufende Aufgaben fertig sind."
+  ],
+  "1531012c05c964e2": "Jetzt zu installieren startet T3 Code neu und unterbricht die laufenden Aufgaben.",
+  "7311c24940fc0c4d": "Trotzdem jetzt installieren",
   "6b1b0f96f8c91702": "Update wird heruntergeladen",
   "c9d7dc5db1cde9e3": "Eine neue Version von T3 Code wird bereits heruntergeladen.",
   "5145d26d268fab9c": ["T3 Code ", ["version"], " wird bereits heruntergeladen."],

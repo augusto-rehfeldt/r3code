@@ -104,6 +104,21 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     if (response !== 0) return;
     if (version === null) return yield* updates.install.pipe(Effect.asVoid);
     const result = yield* updates.installPrepared(version);
+    if (result.accepted && result.busy) {
+      const { response: deferredResponse } = yield* electronDialog.showMessageBox({
+        type: "info",
+        title: m(msg("Update will install when tasks finish")),
+        message: m(msg`T3 Code ${{ version }} will install once running tasks finish.`),
+        detail: m(msg("Installing now restarts T3 Code and interrupts the running tasks.")),
+        buttons: [m(msg("OK")), m(msg("Install now anyway"))],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (deferredResponse === 1) {
+        yield* updates.installPrepared(version, { whenBusy: "install" });
+      }
+      return;
+    }
     if (result.accepted || result.state.downloadedVersion === version) return;
     updateState = result.state;
   }

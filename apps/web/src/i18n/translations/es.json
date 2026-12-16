@@ -8542,6 +8542,11 @@
   "0e1c64e5095b181a": ["Actualización ", ["version"], " lista para descargar"],
   "c45575c537bfaa12": ["Descargando actualización (", ["percent"], " %)"],
   "2a93fc6963cb16d8": "Descargando actualización",
+  "d4e169129307de6b": [
+    "La actualización ",
+    ["version"],
+    " se instalará cuando terminen las tareas. Haz clic para instalarla ahora de todos modos."
+  ],
   "0290bf8141e1211f": ["Falló la instalación de ", ["version"], ". Haz clic para reintentarlo."],
   "4028a06ca7011326": "Actualización descargada. Haz clic para reiniciar e instalar.",
   "37c66d57c4c2cc2d": [
@@ -8559,6 +8564,7 @@
   ],
   "da7dbb06eb0521bc": "Actualizado",
   "1d45e88138b4a837": "Actualización lista para descargar",
+  "8d022f27ef9e66f7": "La actualización se instalará cuando terminen las tareas",
   "f44a122983fb1952": "Actualización lista para instalar",
   "3ac5c5f3a546423a": [
     "¿Instalar la actualización ",
@@ -19040,11 +19046,14 @@
   "a03f1edc7c67a30c": "Falló la confirmación de la actualización.",
   "d37284be709c98cf": "No se pudo instalar la actualización",
   "922783a6b2755f58": "Falló la instalación.",
+  "9422eaeb3aefc805": "T3 Code se reiniciará para instalarla cuando terminen las tareas en curso, para no interrumpirlas.",
   "3ef224a6d1edb064": "No se pudo buscar actualizaciones",
   "3bd99f4244a51051": "Falló la búsqueda de actualizaciones.",
   "a2574f8f3909bcee": "Descargar",
+  "7311c24940fc0c4d": "Instalar ahora de todos modos",
   "4785cb44c3a35f8c": "Actualizado",
   "93a0de7f3ff8287b": "Buscar actualizaciones",
+  "3eebd596b60f5214": "La actualización se instalará cuando terminen las tareas.",
   "68898ceffcc969e0": "Actualización disponible.",
   "074d225fd9ccdd66": "Versión actual de la aplicación.",
   "57c78e9c8d07f649": [

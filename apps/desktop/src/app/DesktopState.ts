@@ -22,6 +22,8 @@ export class DesktopState extends Context.Service<
     readonly canInstallUpdates: Ref.Ref<boolean>;
     readonly primaryBackendStartup: SubscriptionRef.SubscriptionRef<PrimaryBackendStartup>;
     readonly databaseMigrationProgress: Ref.Ref<DatabaseMigrationProgress | null>;
+    /** Backends reporting runs or background tasks an update install would kill. */
+    readonly activeWorkSources: SubscriptionRef.SubscriptionRef<ReadonlySet<string>>;
   }
 >()("@t3tools/desktop/app/DesktopState") {}
 
@@ -31,6 +33,7 @@ const make = Effect.all({
   canInstallUpdates: Ref.make(false),
   primaryBackendStartup: SubscriptionRef.make<PrimaryBackendStartup>({ _tag: "Starting" }),
   databaseMigrationProgress: Ref.make<DatabaseMigrationProgress | null>(null),
+  activeWorkSources: SubscriptionRef.make<ReadonlySet<string>>(new Set()),
 });
 
 export const layer = Layer.effect(DesktopState, make);

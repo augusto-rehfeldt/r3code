@@ -19,6 +19,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import { HttpClient } from "effect/http";
 
 import {
@@ -28,6 +29,7 @@ import {
 } from "@t3tools/shared/cliRelease";
 
 import packageJson from "../../package.json" with { type: "json" };
+import * as KeepAwake from "../background/KeepAwake.ts";
 import { resolveMirrorVersion, resolveNewestVersion } from "../cli/update.ts";
 import * as ServerConfig from "../config.ts";
 import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
@@ -59,6 +61,9 @@ export function resolveServerSelfUpdateCapability(input: {
   if (input.desktopManaged) return "desktop-managed" as const;
   return input.launcherManaged ? ("boot-service" as const) : null;
 }
+
+export const DESKTOP_UPDATE_BLOCKED_BY_WORK =
+  "N/A: R3 Code has running tasks on this machine; the update will be available once they finish.";
 
 export class ServerSelfUpdate extends Context.Service<
   ServerSelfUpdate,
@@ -161,6 +166,11 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
     mirror?.feedUrl ??
     Option.getOrUndefined(yield* Config.String(CLI_RELEASE_BASE_URL_ENV).pipe(Config.option));
   const installing = yield* Ref.make(false);
+  const sql = yield* SqlClient.SqlClient;
+  const hasUpdateBlockingWork = KeepAwake.hasUpdateBlockingWork.pipe(
+    Effect.provideService(SqlClient.SqlClient, sql),
+    Effect.orElseSucceed(() => false),
+  );
 
   yield* pruneRuntimes({ baseDir: serverConfig.baseDir, managed: launcher.managed }).pipe(
     Effect.forkScoped,
@@ -195,6 +205,10 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
       const unsafeCrossing = input.channel === undefined ? null : crossesTrackUnsafely(input);
       if (unsafeCrossing !== null) return yield* failWith(unsafeCrossing);
       if (desktopAppUpdate.available) {
+        // Installing restarts the app, which would kill this machine's runs and background tasks.
+        if (yield* hasUpdateBlockingWork) {
+          return yield* failWith(DESKTOP_UPDATE_BLOCKED_BY_WORK);
+        }
         return yield* desktopAppUpdate.run(reportProgress, {
           targetVersion: input.targetVersion,
           ...(input.channel === undefined ? {} : { channel: input.channel }),

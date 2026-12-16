@@ -8589,6 +8589,11 @@
   "0e1c64e5095b181a": ["Mise à jour ", ["version"], " prête à être téléchargée"],
   "c45575c537bfaa12": ["Téléchargement de la mise à jour (", ["percent"], " %)"],
   "2a93fc6963cb16d8": "Téléchargement de la mise à jour",
+  "d4e169129307de6b": [
+    "La mise à jour ",
+    ["version"],
+    " s’installera à la fin des tâches. Cliquez pour l’installer quand même maintenant."
+  ],
   "0290bf8141e1211f": ["Échec de l’installation de ", ["version"], ". Cliquez pour réessayer."],
   "4028a06ca7011326": "Mise à jour téléchargée. Cliquez pour redémarrer et l’installer.",
   "37c66d57c4c2cc2d": [
@@ -8606,6 +8611,7 @@
   ],
   "da7dbb06eb0521bc": "À jour",
   "1d45e88138b4a837": "Mise à jour prête à être téléchargée",
+  "8d022f27ef9e66f7": "La mise à jour s’installera à la fin des tâches",
   "f44a122983fb1952": "Mise à jour prête à être installée",
   "3ac5c5f3a546423a": [
     "Installer la mise à jour ",
@@ -19141,11 +19147,14 @@
   "a03f1edc7c67a30c": "La confirmation de la mise à jour a échoué.",
   "d37284be709c98cf": "Impossible d’installer la mise à jour",
   "922783a6b2755f58": "L’installation a échoué.",
+  "9422eaeb3aefc805": "T3 Code redémarrera pour l’installer une fois les tâches en cours terminées, afin de ne pas les interrompre.",
   "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
   "3bd99f4244a51051": "La recherche de mises à jour a échoué.",
   "a2574f8f3909bcee": "Télécharger",
+  "7311c24940fc0c4d": "Installer quand même",
   "4785cb44c3a35f8c": "À jour",
   "93a0de7f3ff8287b": "Rechercher des mises à jour",
+  "3eebd596b60f5214": "La mise à jour s’installera à la fin des tâches.",
   "68898ceffcc969e0": "Mise à jour disponible.",
   "074d225fd9ccdd66": "Version actuelle de l’application.",
   "57c78e9c8d07f649": [

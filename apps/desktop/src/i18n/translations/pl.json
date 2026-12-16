@@ -144,6 +144,14 @@
   "ea99dc48faea2f7d": ["Korzystasz z T3 Code ", ["version"], "."],
   "716c7a6c7bba40ad": "Pobierz",
   "e821adbeb7085e2f": "Później",
+  "8d022f27ef9e66f7": "Aktualizacja zostanie zainstalowana po zakończeniu zadań",
+  "d5d73607fe37b76d": [
+    "T3 Code ",
+    ["version"],
+    " zostanie zainstalowany po zakończeniu uruchomionych zadań."
+  ],
+  "1531012c05c964e2": "Instalacja teraz uruchomi ponownie T3 Code i przerwie uruchomione zadania.",
+  "7311c24940fc0c4d": "Zainstaluj mimo to",
   "6b1b0f96f8c91702": "Pobieranie aktualizacji",
   "c9d7dc5db1cde9e3": "Nowa wersja T3 Code już się pobiera.",
   "5145d26d268fab9c": ["T3 Code ", ["version"], " już się pobiera."],
