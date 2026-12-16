@@ -570,10 +570,10 @@ export function ThreadDetailsTokens({
     ...(cost === null ? [] : [gt`list-price estimate`]),
   ];
   const totalLabel = (
-    <span className="text-2xs font-medium text-foreground/80 tabular-nums">
+    <span className="text-sm font-semibold text-foreground tabular-nums">
       {formatContextWindowTokens(total, locale)}
       {cost !== null ? (
-        <span className="text-muted-foreground"> · {formatCost(cost, locale)}</span>
+        <span className="font-medium text-muted-foreground"> · {formatCost(cost, locale)}</span>
       ) : null}
     </span>
   );
@@ -604,7 +604,7 @@ export function ThreadDetailsTokens({
         )
       }
     >
-      {breakdown && total > 0 ? (
+      {total > 0 ? (
         <div className="mb-1.5 px-2.5">
           <ShareBar rows={rows} colors={colors} total={total} />
         </div>
@@ -617,7 +617,7 @@ export function ThreadDetailsTokens({
         </div>
       ) : null}
       {footer.length > 0 ? (
-        <p className="mt-1 px-2.5 text-2xs text-muted-foreground tabular-nums">
+        <p className="mt-1 px-2.5 text-xs text-muted-foreground tabular-nums">
           {footer.join(" · ")}
         </p>
       ) : null}
