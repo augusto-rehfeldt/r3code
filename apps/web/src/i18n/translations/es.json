@@ -11837,6 +11837,8 @@
     },
     "» se quitará de esta cuenta."
   ],
+  "1b5f720f65e3c99e": ["¿Resolver «", ["title"], "» mientras sigue trabajando o esperando?"],
+  "dba6ff8f03d58226": "Su agente sigue ejecutándose; resolverlo solo quita el hilo de tu lista.",
   "f5dfd8cd69fc27fd": "Se revocará el acceso a T3 Connect, se quitará cualquier túnel gestionado y quedará disponible una plaza de host. Las conexiones locales de tus dispositivos no cambian.",
   "7364ee75aca1673d": "Mejora en T3 Chat",
   "aba7671e39196e96": "No se pudieron cargar los entornos de T3 Connect",

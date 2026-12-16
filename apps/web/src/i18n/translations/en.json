@@ -11679,6 +11679,8 @@
   "05ef30f104d234b1": "Relay offline",
   "d0ffdce542456c62": "Checking relay status…",
   "0ed43d49be8a8631": "Relay status unavailable",
+  "1b5f720f65e3c99e": ["Settle \"", ["title"], "\" while it is still working or waiting?"],
+  "dba6ff8f03d58226": "Its agent keeps running; settling only moves the thread out of your list.",
   "2972f2817ea47c52": "Connecting…",
   "8ac7383058617d75": "Available",
   "4e2581faaf504db5": "Checking relay status",

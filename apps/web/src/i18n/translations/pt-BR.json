@@ -11841,6 +11841,12 @@
     " ",
     "para ter mais túneis"
   ],
+  "1b5f720f65e3c99e": [
+    "Concluir \"",
+    ["title"],
+    "\" enquanto ainda está trabalhando ou aguardando?"
+  ],
+  "dba6ff8f03d58226": "O agente continua em execução; concluir só tira a thread da sua lista.",
   "c62b030942233a2e": "Não foi possível carregar o vínculo com o T3 Chat",
   "2b1386a3500f4e07": "Este servidor do T3 Connect não permite vincular o T3 Chat.",
   "ac298836b1483a1a": [

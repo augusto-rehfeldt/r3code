@@ -11757,6 +11757,12 @@
     " ",
     "för fler tunnlar"
   ],
+  "1b5f720f65e3c99e": [
+    "Markera ”",
+    ["title"],
+    "” som klar medan den fortfarande arbetar eller väntar?"
+  ],
+  "dba6ff8f03d58226": "Dess agent fortsätter köras; att markera som klar tar bara bort tråden från din lista.",
   "c62b030942233a2e": "Kunde inte läsa in T3 Chat-länken",
   "2b1386a3500f4e07": "Den här T3 Connect-servern stöder inte länkning till T3 Chat.",
   "ac298836b1483a1a": [
