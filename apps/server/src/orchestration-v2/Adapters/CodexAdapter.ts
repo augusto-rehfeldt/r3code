@@ -1771,6 +1771,9 @@ interface CodexMcpServerNames {
 
 const NO_CODEX_MCP_SERVER_NAMES: CodexMcpServerNames = { stdio: [], all: [] };
 
+// Codex Desktop plugin servers that need the desktop app's private pipes, so never start elsewhere.
+const CODEX_DESKTOP_ONLY_MCP_SERVERS = ["cua_repl"];
+
 /** Names of the MCP servers in a `config/read` config. */
 function codexMcpServerNames(mcpServers: unknown): CodexMcpServerNames {
   if (mcpServers === null || typeof mcpServers !== "object") return NO_CODEX_MCP_SERVER_NAMES;
@@ -1859,16 +1862,18 @@ function codexThreadRuntimeParams(input: {
             ),
           }),
       ...mcpServerConfig,
-      // A partial entry for a server Codex has no definition of fails the thread, so only the
-      // names its config defines are switched off.
       ...Object.fromEntries(
-        (tools.disabledAgentMcpServers ?? [])
+        [...new Set([...CODEX_DESKTOP_ONLY_MCP_SERVERS, ...(tools.disabledAgentMcpServers ?? [])])]
           .filter(
-            (name) =>
-              (input.mcpServerNames?.all ?? []).includes(name) &&
-              !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`),
+            (name) => !name.includes(".") && !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`),
           )
-          .map((name) => [`mcp_servers.${name}.enabled`, false]),
+          .map((name) =>
+            // `config/read` omits plugin servers, and a partial entry for a name Codex's config
+            // lacks fails the thread; a whole disabled entry shadows the plugin's instead.
+            (input.mcpServerNames?.all ?? []).includes(name)
+              ? [`mcp_servers.${name}.enabled`, false]
+              : [`mcp_servers.${name}`, { command: "t3-disabled", enabled: false }],
+          ),
       ),
       // Thread config is Codex's session-flags layer, which its skill rules
       // read alongside the user's config.toml; a later name rule wins.

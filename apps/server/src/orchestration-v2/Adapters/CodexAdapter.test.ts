@@ -1811,6 +1811,11 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         http_headers: {},
       });
       assert.equal(config["mcp_servers.remote.enabled"], false);
+      // Plugin servers are missing from `config/read`; a whole disabled entry shadows them.
+      for (const name of ["absent", "cua_repl"]) {
+        assert.deepEqual(config[`mcp_servers.${name}`], { command: "t3-disabled", enabled: false });
+      }
+      assert.isFalse(Object.keys(config).some((key) => key.includes("dotted")));
       assert.deepEqual(config["mcp_servers.linear"], {
         url: "https://mcp.linear.app/mcp",
         http_headers: { Authorization: "Bearer lin" },
