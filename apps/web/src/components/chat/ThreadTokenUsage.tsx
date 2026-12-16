@@ -175,6 +175,14 @@ interface TokenRowData {
   readonly colorDriver?: ProviderDriverKind | null;
 }
 
+// Below and starting at the trigger, never flipped above: the main bar stays in view.
+const DETAILS_POPUP = {
+  side: "bottom",
+  align: "start",
+  sideOffset: 4,
+  collisionAvoidance: { side: "none", align: "shift" },
+} as const;
+
 /** A row's hover card: its name, then four figures. */
 function TokenDetails({
   row,
@@ -279,7 +287,7 @@ function TokenRow({
           </span>
         ) : null}
       </TooltipTrigger>
-      <TooltipPopup side="left" sideOffset={16}>
+      <TooltipPopup {...DETAILS_POPUP}>
         <TokenDetails row={row} color={color} share={share} />
       </TooltipPopup>
     </Tooltip>
@@ -611,7 +619,7 @@ function ShareBar({
                 style={{ background: colors[index] }}
               />
             </TooltipTrigger>
-            <TooltipPopup side="left" sideOffset={16}>
+            <TooltipPopup {...DETAILS_POPUP}>
               <TokenDetails row={row} color={colors[index]!} share={row.total / total} />
             </TooltipPopup>
           </Tooltip>
