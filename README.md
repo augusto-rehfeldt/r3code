@@ -73,6 +73,7 @@ To add a feature to every build, keep its branch rebased on upstream `main` and 
 
 ## Documentation
 
+[Memory use: Electron, Tauri, and what to optimize](./docs/r3/memory.md) is specific to R3 Code.
 The upstream docs apply to R3 Code as well:
 
 - [Install and first run](./docs/user/install.md)
