@@ -11838,7 +11838,7 @@
     "» se quitará de esta cuenta."
   ],
   "84a4496679775a4b": "Tokens del hilo",
-  "89f0100cd5283471": "Subagentes y compactación",
+  "e18620789a030b52": ["Compactación ", ["model"]],
   "883eba66c12d534f": "Compactación",
   "64d16d390626aca6": ["Subagentes ", ["model"]],
   "c9c76dc0c99de7db": "Parte del hilo",

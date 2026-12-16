@@ -11,7 +11,7 @@ import { formatModelSlugName } from "@t3tools/shared/model";
 import { formatPercent, formatUsd } from "@t3tools/shared/usageFormat";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
-import { BotIcon, ChevronDownIcon, CoinsIcon, LayersIcon, WorkflowIcon } from "lucide-react";
+import { BotIcon, ChevronDownIcon, CoinsIcon, ShrinkIcon, WorkflowIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -144,7 +144,7 @@ function formatCost(value: number, locale: string | undefined) {
 }
 
 function RowIcon({ driver, kind }: { driver: ProviderDriverKind | null; kind: TokenRowKind }) {
-  if (driver !== null) {
+  if (driver !== null && kind !== "compaction") {
     return (
       <ProviderInstanceIcon
         driverKind={driver}
@@ -154,11 +154,11 @@ function RowIcon({ driver, kind }: { driver: ProviderDriverKind | null; kind: To
       />
     );
   }
-  const Icon = kind === "workflow" ? WorkflowIcon : kind === "other" ? LayersIcon : BotIcon;
+  const Icon = kind === "workflow" ? WorkflowIcon : kind === "compaction" ? ShrinkIcon : BotIcon;
   return <Icon aria-hidden className="size-3 shrink-0 text-muted-foreground" />;
 }
 
-type TokenRowKind = "main" | "subagent" | "other" | "workflow" | "child";
+type TokenRowKind = "main" | "subagent" | "compaction" | "workflow" | "child";
 
 interface TokenRowData {
   readonly key: string;
@@ -300,32 +300,13 @@ function tokenRows(
   rates: ReadonlyMap<string, UsageModelRate> | null,
   labels: {
     readonly mainAgent: string;
-    readonly other: string;
     readonly compaction: string;
+    readonly compactionOf: (model: string) => string;
     readonly subagentsOf: (model: string) => string;
   },
 ): TokenRowData[] {
   const price = (model: string | null, tokens: TokenTotals) =>
     rates === null || model === null ? null : estimateCostUsd(tokens, rates.get(model));
-  // Lump sums name no model; the thread's main model is the best guess at their rate.
-  const lumpModel = usage.main[0]?.model ?? null;
-  const lumpRow = (key: string, label: string, tokens: TokenTotals | null): TokenRowData[] =>
-    tokens === null
-      ? []
-      : [
-          {
-            key,
-            kind: "other",
-            label,
-            driver: null,
-            model: null,
-            tokens,
-            total: tokenTotal(tokens),
-            turns: 0,
-            costUsd: price(lumpModel, tokens),
-            colorDriver: usage.main[0]?.driver ?? null,
-          },
-        ];
   return [
     ...usage.main.map((row) => ({
       key: row.key,
@@ -362,8 +343,21 @@ function tokenRows(
       costUsd: price(row.model, row.tokens),
       colorDriver: usage.main[0]?.driver ?? null,
     })),
-    ...lumpRow("compaction", labels.compaction, usage.compaction),
-    ...lumpRow("other", labels.other, usage.other),
+    // Compaction runs on the agent it shrinks, so it takes that agent's icon and rate.
+    ...usage.compaction.map((row) => {
+      const model = shortModelName(row.model);
+      return {
+        key: `compaction:${row.key}`,
+        kind: "compaction" as const,
+        label: model ? labels.compactionOf(model) : labels.compaction,
+        driver: row.driver,
+        model: row.model,
+        tokens: row.tokens,
+        total: tokenTotal(row.tokens),
+        turns: 0,
+        costUsd: price(row.model, row.tokens),
+      };
+    }),
     ...usage.workflows.map((workflow) => ({
       key: workflow.key,
       kind: "workflow" as const,
@@ -496,10 +490,11 @@ function useThreadTokenSummary(
   // Short, so each row keeps its numbers in view.
   const labels = {
     mainAgent: gt`Main agent`,
-    other: gt({
-      context: "token row: subagent and compaction tokens not split apart",
-    })`Subagents & compaction`,
     compaction: gt({ context: "token row: tokens spent compacting the conversation" })`Compaction`,
+    compactionOf: (model: string) =>
+      gt({
+        context: "token row: tokens this model spent compacting the conversation",
+      })`${{ model }} compaction`,
     subagentsOf: (model: string) =>
       gt({ context: "token row: subagents that ran on this model" })`${{ model }} subagents`,
   };

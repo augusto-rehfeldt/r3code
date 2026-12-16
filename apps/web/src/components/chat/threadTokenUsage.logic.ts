@@ -24,12 +24,17 @@ export interface ThreadTokenUsage {
   readonly nativeSubagents: ReadonlyArray<ThreadTokenUsageRow & { readonly title: string }>;
   /** Native subagents' tokens the provider reported by model, without a row of their own. */
   readonly subagentModels: ReadonlyArray<{ readonly model: string; readonly tokens: TokenTotals }>;
-  /** What the lump sum holds beyond those subagents: compaction and other side calls. */
-  readonly compaction: TokenTotals | null;
-  /** Lump sums from turns recorded before the provider split them: subagents and compaction. */
-  readonly other: TokenTotals | null;
-  /** Older turns report no cache split for the lump sum; theirs follows the main agent's ratio. */
-  readonly otherCacheEstimated: boolean;
+  /**
+   * What the lump sum holds beyond subagents, by the model of the turn it ran in: compaction, which
+   * runs on the thread's own model. Older turns did not split the lump; theirs counts here once the
+   * subagents that reported their own usage are taken out.
+   */
+  readonly compaction: ReadonlyArray<{
+    readonly key: string;
+    readonly driver: ProviderDriverKind | null;
+    readonly model: string | null;
+    readonly tokens: TokenTotals;
+  }>;
   /** Workflow runs, which report a total only. */
   readonly workflows: ReadonlyArray<{
     readonly key: string;
@@ -84,8 +89,8 @@ export function threadNonCachedTokens(usage: ThreadTokenUsage): number {
       (sum, row) => sum + nonCachedTokens(row.tokens),
       0,
     ) +
-    [...usage.subagentModels.map((row) => row.tokens), usage.compaction, usage.other].reduce(
-      (sum, tokens) => sum + (tokens ? nonCachedTokens(tokens) : 0),
+    [...usage.subagentModels, ...usage.compaction].reduce(
+      (sum, row) => sum + nonCachedTokens(row.tokens),
       0,
     )
   );
@@ -113,9 +118,12 @@ export function estimateCostUsd(
 export function threadTokenModels(usage: ThreadTokenUsage): readonly string[] {
   return [
     ...new Set(
-      [...usage.main, ...usage.nativeSubagents, ...usage.subagentModels].flatMap((row) =>
-        row.model === null ? [] : [row.model],
-      ),
+      [
+        ...usage.main,
+        ...usage.nativeSubagents,
+        ...usage.subagentModels,
+        ...usage.compaction,
+      ].flatMap((row) => (row.model === null ? [] : [row.model])),
     ),
   ].toSorted();
 }
@@ -136,10 +144,11 @@ export function summarizeThreadTokenUsage(
 
   const main = new Map<string, ThreadTokenUsageRow & { title: string }>();
   const native = new Map<string, ThreadTokenUsageRow & { title: string }>();
-  let other = EMPTY;
-  let compaction = EMPTY;
+  const compaction = new Map<
+    string,
+    { driver: ProviderDriverKind | null; model: string | null; tokens: TokenTotals }
+  >();
   const subagentModels = new Map<string, TokenTotals>();
-  let otherCacheEstimated = false;
   for (const turn of keptProviderTurns(projection)) {
     const usage = turn.turnTokenUsage;
     if (usage === undefined || usage.localCommand === true) continue;
@@ -148,9 +157,11 @@ export function summarizeThreadTokenUsage(
       cachedInput: usage.cachedInputTokens ?? 0,
       output: usage.outputTokens ?? 0,
     };
+    const driver = threads.get(turn.providerThreadId)?.driver ?? null;
+    const model = turn.model ?? usage.models?.[0] ?? null;
     if (usage.otherUsage) {
+      // Older turns report no cache split for the lump sum; theirs follows the main agent's ratio.
       const reportedCache = usage.otherUsage.cachedInputTokens;
-      if (reportedCache === undefined) otherCacheEstimated = true;
       const lump = {
         input: usage.otherUsage.inputTokens,
         cachedInput:
@@ -160,26 +171,24 @@ export function summarizeThreadTokenUsage(
             : 0),
         output: usage.otherUsage.outputTokens,
       };
-      const split = usage.otherUsage.subagents;
-      if (split === undefined) {
-        other = add(other, lump);
-      } else {
-        let rest = lump;
-        for (const entry of split) {
-          const part = {
-            input: entry.inputTokens,
-            cachedInput: entry.cachedInputTokens,
-            output: entry.outputTokens,
-          };
-          subagentModels.set(entry.model, add(subagentModels.get(entry.model) ?? EMPTY, part));
-          rest = subtract(rest, part);
-        }
-        compaction = add(compaction, rest);
+      let rest = lump;
+      for (const entry of usage.otherUsage.subagents ?? []) {
+        const part = {
+          input: entry.inputTokens,
+          cachedInput: entry.cachedInputTokens,
+          output: entry.outputTokens,
+        };
+        subagentModels.set(entry.model, add(subagentModels.get(entry.model) ?? EMPTY, part));
+        rest = subtract(rest, part);
       }
+      const compactionKey = `${driver}:${model}`;
+      compaction.set(compactionKey, {
+        driver,
+        model,
+        tokens: add(compaction.get(compactionKey)?.tokens ?? EMPTY, rest),
+      });
     }
     if (tokenTotal(tokens) === 0) continue;
-    const driver = threads.get(turn.providerThreadId)?.driver ?? null;
-    const model = turn.model ?? usage.models?.[0] ?? null;
     const nativeTitle = nativeTitles.get(turn.providerThreadId);
     const key = nativeTitle === undefined ? `${driver}:${model}` : turn.providerThreadId;
     const target = nativeTitle === undefined ? main : native;
@@ -217,19 +226,22 @@ export function summarizeThreadTokenUsage(
       title: subagent.title ?? subagent.prompt.slice(0, 80),
     });
   }
-  // A reported agent is already inside a lump: its model's subagent share, else the unsplit
-  // lump, else the rest.
+  // A reported agent is already inside a lump: its model's subagent share, else the rest on its
+  // model, else the largest rest.
   for (const subagent of projection.subagents) {
     const reportedRow = native.get(subagent.id);
     if (reportedRow === undefined || reportedRow.turns > 0) continue;
     const model = [...subagentModels.keys()].find((key) => sameModel(key, subagent.model ?? null));
     if (model !== undefined) {
       subagentModels.set(model, subtract(subagentModels.get(model)!, reportedRow.tokens));
-    } else if (tokenTotal(other) > 0) {
-      other = subtract(other, reportedRow.tokens);
-    } else {
-      compaction = subtract(compaction, reportedRow.tokens);
+      continue;
     }
+    const rests = [...compaction.values()];
+    const rest =
+      rests.find(
+        (entry) => entry.model !== null && sameModel(entry.model, subagent.model ?? null),
+      ) ?? rests.toSorted((left, right) => tokenTotal(right.tokens) - tokenTotal(left.tokens))[0];
+    if (rest !== undefined) rest.tokens = subtract(rest.tokens, reportedRow.tokens);
   }
 
   const workflows = projection.subagents.flatMap((subagent) =>
@@ -255,8 +267,10 @@ export function summarizeThreadTokenUsage(
   const nativeRows = [...native.values()].toSorted(
     (left, right) => tokenTotal(right.tokens) - tokenTotal(left.tokens),
   );
-  const otherTokens = tokenTotal(other) > 0 ? other : null;
-  const compactionTokens = tokenTotal(compaction) > 0 ? compaction : null;
+  const compactionRows = [...compaction]
+    .filter(([, entry]) => tokenTotal(entry.tokens) > 0)
+    .map(([key, entry]) => ({ key, ...entry }))
+    .toSorted((left, right) => tokenTotal(right.tokens) - tokenTotal(left.tokens));
   const subagentModelRows = [...subagentModels]
     .filter(([, tokens]) => tokenTotal(tokens) > 0)
     .map(([model, tokens]) => ({ model, tokens }))
@@ -265,15 +279,13 @@ export function summarizeThreadTokenUsage(
     main: mainRows,
     nativeSubagents: nativeRows,
     subagentModels: subagentModelRows,
-    compaction: compactionTokens,
-    other: otherTokens,
-    otherCacheEstimated: otherTokens !== null && otherCacheEstimated,
+    compaction: compactionRows,
     workflows,
     children: [...children].map(([threadId, title]) => ({ threadId, title })),
     total:
       [...mainRows, ...nativeRows].reduce((sum, row) => sum + tokenTotal(row.tokens), 0) +
-      [...subagentModelRows.map((row) => row.tokens), compactionTokens, otherTokens].reduce(
-        (sum, tokens) => sum + (tokens ? tokenTotal(tokens) : 0),
+      [...subagentModelRows, ...compactionRows].reduce(
+        (sum, row) => sum + tokenTotal(row.tokens),
         0,
       ) +
       workflows.reduce((sum, workflow) => sum + workflow.totalTokens, 0),

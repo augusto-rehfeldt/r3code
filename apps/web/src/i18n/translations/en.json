@@ -11680,7 +11680,7 @@
   "d0ffdce542456c62": "Checking relay status…",
   "0ed43d49be8a8631": "Relay status unavailable",
   "84a4496679775a4b": "Thread tokens",
-  "89f0100cd5283471": "Subagents & compaction",
+  "e18620789a030b52": [["model"], " compaction"],
   "883eba66c12d534f": "Compaction",
   "64d16d390626aca6": [["model"], " subagents"],
   "c9c76dc0c99de7db": "Share of thread",

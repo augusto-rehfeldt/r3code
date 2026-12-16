@@ -97,7 +97,15 @@ describe("summarizeThreadTokenUsage", () => {
         tokens: { input: 30, cachedInput: 20, output: 2 },
       }),
     ]);
-    expect(usage.other).toEqual({ input: 20, cachedInput: 0, output: 3 });
+    // The unsplit lump of older turns, less the reported agent, is compaction on the turn's model.
+    expect(usage.compaction).toEqual([
+      {
+        key: "claudeAgent:claude-opus-5-5",
+        driver: "claudeAgent",
+        model: "claude-opus-5-5",
+        tokens: { input: 20, cachedInput: 0, output: 3 },
+      },
+    ]);
     expect(usage.workflows).toEqual([{ key: "s3", title: "Audit", totalTokens: 700 }]);
     expect(usage.children).toEqual([{ threadId: "child", title: "Review" }]);
     expect(usage.total).toBe(4300 + 440 + 32 + 23 + 700);
@@ -165,8 +173,9 @@ describe("summarizeThreadTokenUsage", () => {
       { model: "claude-haiku-4-5", tokens: { input: 200, cachedInput: 0, output: 20 } },
       { model: "claude-opus-5-5", tokens: { input: 200, cachedInput: 0, output: 20 } },
     ]);
-    expect(usage.compaction).toEqual({ input: 400, cachedInput: 0, output: 40 });
-    expect(usage.other).toBeNull();
+    expect(usage.compaction).toEqual([
+      expect.objectContaining({ tokens: { input: 400, cachedInput: 0, output: 40 } }),
+    ]);
     expect(usage.total).toBe(1100 + 990);
   });
 });
