@@ -188,6 +188,7 @@ export function HostedBrowserWebview(props: {
       audioMuted: overlay?.audioMuted === true || (serverDriven && !shown),
       capturing: backgroundActivity || recordingActive || (overlay?.viewerSize ?? null) !== null,
       controlled: (overlay?.controller ?? "none") !== "none",
+      dialogOpen: overlay?.dialogOpen === true,
       agentActive,
     }),
   });

@@ -55,6 +55,8 @@ export interface PreviewTabLiveSignals {
   readonly capturing: boolean;
   /** Someone drives the page now, or an element pick or annotation is open on it. */
   readonly controlled: boolean;
+  /** An alert, confirm, prompt or beforeunload dialog waits for an answer the page would lose. */
+  readonly dialogOpen: boolean;
   /** The agent's turn on the tab's thread runs, so its next command may need the page as it is. */
   readonly agentActive: boolean;
 }
@@ -65,6 +67,7 @@ export function previewTabNeedsLivePage(signals: PreviewTabLiveSignals): boolean
     (signals.audible && !signals.audioMuted) ||
     signals.capturing ||
     signals.controlled ||
+    signals.dialogOpen ||
     signals.agentActive
   );
 }

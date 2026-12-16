@@ -1235,7 +1235,15 @@ describe("PreviewManager", () => {
     const sendCommand = vi.fn<(method: string, params?: unknown) => Promise<unknown>>(
       async () => undefined,
     );
-    const detachListeners = new Set<(event: unknown, reason?: string) => void>();
+    type DetachListener = (event: unknown, reason?: string) => void;
+    type MessageListener = (
+      event: unknown,
+      method: string,
+      params: unknown,
+      sessionId?: string,
+    ) => void;
+    const detachListeners = new Set<DetachListener>();
+    const messageListeners = new Set<MessageListener>();
     let chromiumDetaches = 0;
     let destroyed = false;
     const wc = {
@@ -1268,11 +1276,13 @@ describe("PreviewManager", () => {
         attach,
         detach,
         sendCommand,
-        on: (event: string, listener: (event: unknown, reason?: string) => void) => {
+        on: (event: string, listener: DetachListener & MessageListener) => {
           if (event === "detach") detachListeners.add(listener);
+          if (event === "message") messageListeners.add(listener);
         },
-        off: (event: string, listener: (event: unknown, reason?: string) => void) => {
+        off: (event: string, listener: DetachListener & MessageListener) => {
           if (event === "detach") detachListeners.delete(listener);
+          if (event === "message") messageListeners.delete(listener);
         },
       },
     };
@@ -1288,6 +1298,11 @@ describe("PreviewManager", () => {
       detach,
       sendCommand,
       chromiumDetach,
+      /** A CDP event on the guest's debugger; `sessionId` "" is the page's own session. */
+      message: (method: string, params: unknown = {}, sessionId = "") => {
+        for (const listener of Array.from(messageListeners))
+          listener({}, method, params, sessionId);
+      },
       detachListenerCount: () => detachListeners.size,
       destroy: () => {
         destroyed = true;
@@ -1321,6 +1336,48 @@ describe("PreviewManager", () => {
           expect(guest.attach).toHaveBeenCalledTimes(1);
         }),
       ),
+  );
+
+  effectIt.effect("reports a pending JavaScript dialog until it closes or the guest goes", () =>
+    withManager((manager) =>
+      Effect.gen(function* () {
+        const dialogOpen: Array<boolean> = [];
+        yield* manager.subscribeStateChanges((_tabId, state) =>
+          Effect.sync(() => {
+            if (dialogOpen.at(-1) !== state.dialogOpen) dialogOpen.push(state.dialogOpen);
+          }),
+        );
+        const guest = makeAttachingGuest(49);
+        fromId.mockReturnValue(guest.wc);
+        yield* manager.createTab("tab_dialog");
+        yield* manager.prepareWebview(guest.wc);
+        yield* manager.registerWebview("tab_dialog", 49);
+        yield* Effect.yieldNow;
+        // Dialogs arrive as Page events, so the control session enables Page.
+        expect(guest.sendCommand).toHaveBeenCalledWith("Page.enable");
+
+        guest.message("Page.javascriptDialogOpening", { type: "alert", message: "hi" });
+        yield* Effect.yieldNow;
+        expect(dialogOpen).toEqual([false, true]);
+        guest.message("Page.javascriptDialogClosed", { result: true, userInput: "" });
+        yield* Effect.yieldNow;
+        expect(dialogOpen).toEqual([false, true, false]);
+
+        // A frame's own session can hold a dialog; its session going away takes the dialog with it.
+        guest.message("Page.javascriptDialogOpening", { type: "confirm" }, "frame-1");
+        yield* Effect.yieldNow;
+        guest.message("Target.detachedFromTarget", { sessionId: "frame-1" });
+        yield* Effect.yieldNow;
+        expect(dialogOpen).toEqual([false, true, false, true, false]);
+
+        guest.message("Page.javascriptDialogOpening", { type: "beforeunload" });
+        yield* Effect.yieldNow;
+        guest.destroy();
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        expect(dialogOpen).toEqual([false, true, false, true, false, true, false]);
+      }),
+    ),
   );
 
   effectIt.effect("captures final pixels after warmup fails and paint readiness settles", () =>

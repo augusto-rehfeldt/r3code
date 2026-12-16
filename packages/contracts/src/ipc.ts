@@ -634,6 +634,8 @@ export interface DesktopPreviewTabState {
   /** Chromium reports playback even when audioMuted is true. */
   audible: boolean;
   controller: "human" | "agent" | "none";
+  /** An alert, confirm, prompt or beforeunload dialog waits on the page. */
+  dialogOpen: boolean;
   /** A screenshot or stream of the guest is pending, so the client keeps it painting while hidden. */
   capturing: boolean;
   /** A streamed viewer's panel size, which a fill tab takes while no desktop window shows it. */

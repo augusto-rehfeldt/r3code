@@ -123,6 +123,7 @@ export interface PreviewTabState {
   audioMuted: boolean;
   audible: boolean;
   controller: "human" | "agent" | "none";
+  dialogOpen: boolean;
   capturing: boolean;
   viewerSize: { readonly width: number; readonly height: number } | null;
   favicon?: DesktopPreviewFavicon;
@@ -453,6 +454,7 @@ interface BrowserControlSession {
     event: Electron.Event,
     method: string,
     params: Record<string, unknown>,
+    sessionId?: string,
   ) => void;
 }
 
@@ -1157,12 +1159,40 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             ),
             scope,
           );
+          // Debugger sessions ("" is the page's own) with a JavaScript dialog open on them.
+          const openDialogs = new Set<string>();
           const handleDebuggerMessage = Effect.fnUntraced(function* (method: string) {
             if (method === "Runtime.consoleAPICalled" || method === "Runtime.exceptionThrown") {
               yield* Queue.offer(consoleReleases, undefined);
             }
+            if (
+              method === "Page.javascriptDialogOpening" ||
+              method === "Page.javascriptDialogClosed" ||
+              method === "Target.detachedFromTarget"
+            ) {
+              // Read when this runs, so messages handled out of order still settle on the last state.
+              const dialogOpen = openDialogs.size > 0;
+              const tabId = yield* tabIdForWebContents(wc.id);
+              const tab =
+                tabId === null ? undefined : (yield* SynchronizedRef.get(tabsRef)).get(tabId);
+              if (tabId !== null && tab !== undefined && tab.dialogOpen !== dialogOpen) {
+                yield* update(tabId, { dialogOpen });
+              }
+            }
           });
-          const onMessage: BrowserControlSession["onMessage"] = (_event, method) => {
+          const onMessage: BrowserControlSession["onMessage"] = (
+            _event,
+            method,
+            params,
+            sessionId,
+          ) => {
+            const dialogSession = sessionId || "";
+            if (method === "Page.javascriptDialogOpening") openDialogs.add(dialogSession);
+            else if (method === "Page.javascriptDialogClosed") openDialogs.delete(dialogSession);
+            else if (method === "Target.detachedFromTarget") {
+              const detached = (params as { readonly sessionId?: unknown } | undefined)?.sessionId;
+              if (typeof detached === "string") openDialogs.delete(detached);
+            }
             runFork(handleDebuggerMessage(method));
           };
           const control: BrowserControlSession = {
@@ -1196,6 +1226,12 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
               wcDebugger.on("detach", onDetach);
               wcDebugger.attach("1.3");
             });
+            // Page events report JavaScript dialogs, which keep a hidden tab from sleeping. The shared
+            // debugger already keeps Page enabled after an automation connection, so this changes no relay.
+            yield* attemptPromise(
+              { operation: "initializeDebugger.page", webContentsId: wc.id },
+              () => wcDebugger.sendCommand("Page.enable"),
+            ).pipe(Effect.ignore);
             // Set an opaque base before first paint or background-less dark pages retain white-on-white text.
             yield* attemptPromise(
               { operation: "initializeDebugger.defaultBackground", webContentsId: wc.id },
@@ -1892,6 +1928,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           controller: "none",
           capturing: false,
           viewerSize: null,
+          dialogOpen: false,
           updatedAt,
         };
         return [
@@ -1971,6 +2008,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       controller: "none",
       capturing: false,
       viewerSize: null,
+      dialogOpen: false,
       updatedAt,
     };
     yield* emit(tabId, closed);
@@ -2097,6 +2135,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           canGoBack: wc.navigationHistory.canGoBack(),
           canGoForward: wc.navigationHistory.canGoForward(),
           audible: attachedAudible,
+          // A new guest has no dialog yet; its control session reports any that opens.
+          dialogOpen: false,
           updatedAt: registeredAt,
         };
         return [
@@ -2186,7 +2226,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
               return [Option.none<PreviewTabState>(), tabs] as const;
             }
             // The favicon stays: the tab keeps its page's URL, and a sleeping tab still lists it.
-            const next: PreviewTabState = { ...current, webContentsId: null };
+            const next: PreviewTabState = { ...current, webContentsId: null, dialogOpen: false };
             return [
               Option.some(next),
               replaceMap(tabs, (copy) => {
@@ -2289,6 +2329,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         controller: current?.controller ?? "none",
         capturing: current?.capturing ?? false,
         viewerSize: current?.viewerSize ?? null,
+        dialogOpen: current?.dialogOpen ?? false,
         ...(current?.favicon ? { favicon: current.favicon } : {}),
         ...(current?.serverTab ? { serverTab: current.serverTab } : {}),
         updatedAt,

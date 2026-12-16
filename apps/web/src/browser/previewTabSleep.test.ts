@@ -8,6 +8,7 @@ const idle: PreviewTabLiveSignals = {
   audioMuted: false,
   capturing: false,
   controlled: false,
+  dialogOpen: false,
   agentActive: false,
 };
 
@@ -20,5 +21,9 @@ describe("previewTabNeedsLivePage", () => {
     expect(previewTabNeedsLivePage({ ...idle, audible: true })).toBe(true);
     // Chromium keeps reporting a muted tab as audible; nobody hears it, so it may sleep.
     expect(previewTabNeedsLivePage({ ...idle, audible: true, audioMuted: true })).toBe(false);
+  });
+
+  it("keeps a tab with a pending JavaScript dialog awake", () => {
+    expect(previewTabNeedsLivePage({ ...idle, dialogOpen: true })).toBe(true);
   });
 });
