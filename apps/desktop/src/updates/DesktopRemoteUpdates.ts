@@ -31,7 +31,7 @@ const { logInfo, logError } = DesktopObservability.makeComponentLogger("desktop-
 const ACTION_RETRY_DELAY = Duration.millis(250);
 const PREPARED_UPDATE_TTL = Duration.minutes(5);
 const REMOTE_UPDATE_BLOCKED_BY_WORK =
-  "N/A: R3 Code has running tasks on this machine; the update will be available once they finish.";
+  "T3 Code has running tasks on this machine. Try the update again once they finish.";
 
 interface PreparedUpdate {
   readonly requestId: string;

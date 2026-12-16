@@ -415,7 +415,7 @@ describe("DesktopRemoteUpdates", () => {
         );
         assert.equal(
           terminals[1]?.reason,
-          "N/A: R3 Code has running tasks on this machine; the update will be available once they finish.",
+          "T3 Code has running tasks on this machine. Try the update again once they finish.",
         );
         // Neither installed nor left waiting to install when the tasks end.
         assert.equal(harness.quitAndInstalls(), 0);
