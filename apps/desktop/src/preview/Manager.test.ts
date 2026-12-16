@@ -1380,6 +1380,122 @@ describe("PreviewManager", () => {
     ),
   );
 
+  /** A guest with back/forward history; `blank` is one mounted on PREVIEW_RESTORE_HISTORY_SRC. */
+  const makeHistoryGuest = (
+    id: number,
+    options: {
+      readonly entries?: ReadonlyArray<Electron.NavigationEntry>;
+      readonly index?: number;
+      readonly blank?: boolean;
+    },
+  ) => {
+    const guest = makeAttachingGuest(id);
+    const restore = vi.fn(async (_options: Electron.RestoreOptions) => undefined);
+    const loadURL = vi.fn(async (_url: string) => undefined);
+    Object.assign(guest.wc, {
+      isLoading: () => options.blank !== true,
+      getURL: () => (options.blank === true ? "" : "http://localhost:5173/README.md"),
+      loadURL,
+      navigationHistory: {
+        canGoBack: () => false,
+        canGoForward: () => false,
+        getAllEntries: () => [...(options.entries ?? [])],
+        getActiveIndex: () => options.index ?? -1,
+        restore,
+      },
+    });
+    return { ...guest, restore, loadURL };
+  };
+
+  effectIt.effect(
+    "keeps a sleeping tab's history in memory and restores it in the woken guest",
+    () =>
+      withManager((manager) =>
+        Effect.gen(function* () {
+          const entries = [
+            { url: "http://localhost:5173/", title: "Home" },
+            { url: "http://localhost:5173/docs", title: "Docs", pageState: "c3RhdGU=" },
+            { url: "http://localhost:5173/api", title: "API" },
+          ];
+          const guests = new Map<number, Electron.WebContents>();
+          fromId.mockImplementation((id) => (id === undefined ? null : (guests.get(id) ?? null)));
+          let latest: PreviewManager.PreviewTabState | undefined;
+          yield* manager.subscribeStateChanges((_tabId, state) =>
+            Effect.sync(() => {
+              latest = state;
+            }),
+          );
+          const sleepAndWake = (asleep: ReturnType<typeof makeHistoryGuest>, wakeId: number) =>
+            Effect.gen(function* () {
+              asleep.destroy();
+              yield* Effect.yieldNow;
+              yield* Effect.yieldNow;
+              expect(latest?.webContentsId).toBeNull();
+              const woken = makeHistoryGuest(wakeId, { blank: true });
+              guests.set(wakeId, woken.wc);
+              yield* manager.prepareWebview(woken.wc);
+              yield* manager.registerWebview("tab_sleep", wakeId);
+              yield* Effect.yieldNow;
+              return woken;
+            });
+
+          yield* manager.createTab("tab_sleep");
+          const first = makeHistoryGuest(50, { entries, index: 1 });
+          guests.set(50, first.wc);
+          yield* manager.prepareWebview(first.wc);
+          yield* manager.registerWebview("tab_sleep", 50);
+          expect(yield* manager.suspendTab("tab_sleep")).toBe(true);
+
+          const second = yield* sleepAndWake(first, 51);
+          expect(second.restore).toHaveBeenCalledExactlyOnceWith({ entries, index: 1 });
+          expect(second.loadURL).not.toHaveBeenCalled();
+          // The tab shows the restored entry and its history until the guest reports its own.
+          expect(latest).toMatchObject({
+            webContentsId: 51,
+            navStatus: { kind: "Loading", url: "http://localhost:5173/docs" },
+            canGoBack: true,
+            canGoForward: true,
+          });
+
+          // The history was taken: a guest that wakes without it loads the tab's last page.
+          const third = yield* sleepAndWake(second, 52);
+          expect(third.restore).not.toHaveBeenCalled();
+          expect(third.loadURL).toHaveBeenCalledExactlyOnceWith("http://localhost:5173/docs");
+
+          // History kept for a sleep that did not happen never reaches a guest that loads its src.
+          expect(yield* manager.suspendTab("tab_sleep")).toBe(false);
+          Object.assign(third.wc.navigationHistory, {
+            getAllEntries: () => entries,
+            getActiveIndex: () => 2,
+          });
+          expect(yield* manager.suspendTab("tab_sleep")).toBe(true);
+          const loading = makeHistoryGuest(53, {});
+          guests.set(53, loading.wc);
+          yield* manager.prepareWebview(loading.wc);
+          yield* manager.registerWebview("tab_sleep", 53);
+          yield* Effect.yieldNow;
+          expect(loading.restore).not.toHaveBeenCalled();
+          const afterStale = yield* sleepAndWake(loading, 54);
+          expect(afterStale.restore).not.toHaveBeenCalled();
+
+          // Closing the tab drops its kept history.
+          Object.assign(afterStale.wc.navigationHistory, {
+            getAllEntries: () => entries,
+            getActiveIndex: () => 0,
+          });
+          expect(yield* manager.suspendTab("tab_sleep")).toBe(true);
+          yield* manager.closeTab("tab_sleep");
+          yield* manager.createTab("tab_sleep");
+          const reopened = makeHistoryGuest(55, { blank: true });
+          guests.set(55, reopened.wc);
+          yield* manager.prepareWebview(reopened.wc);
+          yield* manager.registerWebview("tab_sleep", 55);
+          yield* Effect.yieldNow;
+          expect(reopened.restore).not.toHaveBeenCalled();
+        }),
+      ),
+  );
+
   effectIt.effect("captures final pixels after warmup fails and paint readiness settles", () =>
     withManager((manager) =>
       Effect.gen(function* () {

@@ -674,6 +674,11 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   const tabLifecycleGenerations = new Map<string, number>();
   // A guest can fail its first load before registerWebview installs its tab listeners.
   const guestLoadFailures = new Map<number, PreviewAutomationLoadError>();
+  // Back/forward history of sleeping tabs, kept in memory only until the woken guest registers.
+  const sleepHistories = new Map<
+    string,
+    { readonly entries: ReadonlyArray<Electron.NavigationEntry>; readonly index: number }
+  >();
 
   const attempt = <A>(errorContext: PreviewOperationContext, evaluate: () => A) =>
     Effect.try({
@@ -1957,6 +1962,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     if (!(yield* SynchronizedRef.get(tabsRef)).has(tabId)) return;
     clearPendingRecording(tabId);
     annotationSendEnabled.delete(tabId);
+    sleepHistories.delete(tabId);
     yield* Effect.all(
       [
         cancelPickElement(tabId),
@@ -2101,6 +2107,17 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       wc.setAudioMuted(isTabAudioMuted(currentTab)),
     );
     yield* attachListeners(tabId, wc);
+    // Any new guest takes the kept history, so a stale one never outlives the next registration.
+    const sleepHistory = sleepHistories.get(tabId);
+    sleepHistories.delete(tabId);
+    // A woken tab mounts on PREVIEW_RESTORE_HISTORY_SRC, so its guest has loaded nothing and loads
+    // nothing; Electron restores history only on such a guest. Other guests always load their src.
+    const guestUrl = yield* attempt(
+      { operation: "registerWebview.readBlank", tabId, webContentsId },
+      () => (wc.isLoading() ? null : wc.getURL()),
+    ).pipe(Effect.orElseSucceed(() => null));
+    const blankGuest =
+      guestUrl === "" || (sleepHistory !== undefined && guestUrl === "about:blank");
     const readAudible = attempt(
       { operation: "registerWebview.readAudible", tabId, webContentsId },
       () => wc.isCurrentlyAudible(),
@@ -2116,24 +2133,43 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           (yield* Ref.get(closingTabIdsRef)).has(tabId)
         ) {
           return [
-            Option.none<{ readonly state: PreviewTabState; readonly pendingUrl: string | null }>(),
+            Option.none<{
+              readonly state: PreviewTabState;
+              readonly pendingUrl: string | null;
+              readonly wakeUrl: string | null;
+            }>(),
             tabs,
           ] as const;
         }
-        const pendingUrl = current.navStatus.kind === "Loading" ? current.navStatus.url : null;
+        // The page a blank guest wakes on: the kept history's current entry, or the tab's last URL.
+        const wakeUrl = blankGuest
+          ? (sleepHistory?.entries[sleepHistory.index]?.url ??
+            (current.navStatus.kind === "Idle" ? null : current.navStatus.url))
+          : null;
+        const pendingUrl =
+          wakeUrl === null && current.navStatus.kind === "Loading" ? current.navStatus.url : null;
         const failure = guestLoadFailures.get(webContentsId);
         const { favicon: _favicon, ...currentWithoutFavicon } = current;
+        const restoring = wakeUrl !== null && sleepHistory !== undefined;
         const next: PreviewTabState = {
           ...currentWithoutFavicon,
           webContentsId,
           navStatus:
-            failure && (pendingUrl === null || pendingUrl === failure.url)
-              ? { kind: "LoadFailed", title: wc.getTitle(), ...failure }
-              : pendingUrl === null
-                ? computeNavStatus(wc)
-                : current.navStatus,
-          canGoBack: wc.navigationHistory.canGoBack(),
-          canGoForward: wc.navigationHistory.canGoForward(),
+            wakeUrl !== null
+              ? {
+                  kind: "Loading",
+                  url: wakeUrl,
+                  title: current.navStatus.kind === "Idle" ? "" : current.navStatus.title,
+                }
+              : failure && (pendingUrl === null || pendingUrl === failure.url)
+                ? { kind: "LoadFailed", title: wc.getTitle(), ...failure }
+                : pendingUrl === null
+                  ? computeNavStatus(wc)
+                  : current.navStatus,
+          canGoBack: restoring ? sleepHistory.index > 0 : wc.navigationHistory.canGoBack(),
+          canGoForward: restoring
+            ? sleepHistory.index < sleepHistory.entries.length - 1
+            : wc.navigationHistory.canGoForward(),
           audible: attachedAudible,
           // A new guest has no dialog yet; its control session reports any that opens.
           dialogOpen: false,
@@ -2143,6 +2179,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           Option.some({
             state: next,
             pendingUrl,
+            wakeUrl,
           }),
           replaceMap(tabs, (copy) => {
             copy.set(tabId, next);
@@ -2157,7 +2194,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       });
       return yield* new PreviewTabNotFoundError({ tabId });
     }
-    const { state: registered, pendingUrl } = registration.value;
+    const { state: registered, pendingUrl, wakeUrl } = registration.value;
     // Concurrent actions targeted the previous guest; reconcile this one with committed zoom and mute.
     yield* assertTabZoom(tabId);
     yield* assertTabAudioMuted(tabId).pipe(Effect.ignore);
@@ -2169,6 +2206,23 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       wc.send(ANNOTATION_THEME_CHANNEL, annotationTheme);
       wc.send(ANNOTATION_SEND_ENABLED_CHANNEL, annotationSendEnabled.get(tabId) === true);
     });
+    if (wakeUrl !== null) {
+      runFork(
+        (sleepHistory === undefined
+          ? attemptPromise({ operation: "registerWebview.loadWakeUrl", tabId, webContentsId }, () =>
+              wc.loadURL(wakeUrl),
+            )
+          : attemptPromise(
+              { operation: "registerWebview.restoreHistory", tabId, webContentsId },
+              () =>
+                wc.navigationHistory.restore({
+                  entries: [...sleepHistory.entries],
+                  index: sleepHistory.index,
+                }),
+            )
+        ).pipe(Effect.ignore),
+      );
+    }
     const latestNavStatus = (yield* SynchronizedRef.get(tabsRef)).get(tabId)?.navStatus;
     if (
       pendingUrl &&
@@ -2182,6 +2236,26 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         ).pipe(Effect.ignore),
       );
     }
+  });
+
+  /** Keeps the tab's back/forward history before its guest goes to sleep; false when there is none. */
+  const suspendTab = Effect.fn("PreviewManager.suspendTab")(function* (tabId: string) {
+    sleepHistories.delete(tabId);
+    const tab = (yield* SynchronizedRef.get(tabsRef)).get(tabId);
+    const wc = tab?.webContentsId == null ? null : webContents.fromId(tab.webContentsId);
+    if (!wc || wc.isDestroyed()) return false;
+    const history = yield* attempt(
+      { operation: "suspendTab.readHistory", tabId, webContentsId: wc.id },
+      () => ({
+        entries: wc.navigationHistory.getAllEntries(),
+        index: wc.navigationHistory.getActiveIndex(),
+      }),
+    ).pipe(Effect.option);
+    if (Option.isNone(history) || history.value.entries[history.value.index] === undefined) {
+      return false;
+    }
+    sleepHistories.set(tabId, history.value);
+    return true;
   });
 
   const registerWebview = Effect.fn("PreviewManager.registerWebview")(function* (
@@ -3983,6 +4057,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     refresh,
     stopLoading,
     registerWebview,
+    suspendTab,
     resetZoom: (tabId: string) => applyZoom(tabId, () => DEFAULT_ZOOM_FACTOR),
     setZoomFactor: (tabId: string, zoomFactor: number) =>
       applyZoom(tabId, () => normalizeZoomFactor(zoomFactor)),
@@ -4199,6 +4274,7 @@ export class PreviewManager extends Context.Service<
       tabId: string,
       webContentsId: number,
     ) => Effect.Effect<void, PreviewManagerError>;
+    readonly suspendTab: (tabId: string) => Effect.Effect<boolean>;
     readonly prepareWebview: (webContents: Electron.WebContents) => Effect.Effect<void>;
     readonly navigate: (tabId: string, url: string) => Effect.Effect<void, PreviewManagerError>;
     readonly goBack: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
@@ -4377,6 +4453,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     createTab: operations.createTab,
     closeTab: operations.closeTab,
     registerWebview: operations.registerWebview,
+    suspendTab: operations.suspendTab,
     prepareWebview: operations.prepareWebview,
     navigate: operations.navigate,
     goBack: operations.goBack,

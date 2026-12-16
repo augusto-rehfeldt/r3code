@@ -1,8 +1,9 @@
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
-import type {
-  DesktopPreviewColorScheme,
-  PreviewViewportSetting,
-  ScopedThreadRef,
+import {
+  type DesktopPreviewColorScheme,
+  PREVIEW_RESTORE_HISTORY_SRC,
+  type PreviewViewportSetting,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -178,9 +179,15 @@ export function HostedBrowserWebview(props: {
     serverDriven ? threadRef : null,
     (shell) => shell !== null && threadRuntimeIsActive(shell.runtime),
   );
+  // Whether the desktop kept the sleeping tab's back/forward history for its woken guest.
+  const [historyKept, setHistoryKept] = useState(false);
   const asleep = usePreviewTabAsleep({
     runtimeTabId,
     sleepAfterMinutes,
+    beforeSleep: async () => {
+      setHistoryKept(false);
+      setHistoryKept((await previewBridge?.suspendTab(runtimeTabId)) === true);
+    },
     needsLivePage: previewTabNeedsLivePage({
       shown,
       audible: overlay?.audible === true,
@@ -199,10 +206,13 @@ export function HostedBrowserWebview(props: {
     if (!asleep) {
       const lastNavStatus = overlay?.navStatus;
       setRecoverySrc(
-        lastNavStatus && lastNavStatus._tag !== "Idle"
-          ? lastNavStatus.url
-          : (initialUrl ?? initialSrc),
+        historyKept
+          ? PREVIEW_RESTORE_HISTORY_SRC
+          : lastNavStatus && lastNavStatus._tag !== "Idle"
+            ? lastNavStatus.url
+            : (initialUrl ?? initialSrc),
       );
+      setHistoryKept(false);
       setWebviewGeneration((generation) => generation + 1);
     }
   }

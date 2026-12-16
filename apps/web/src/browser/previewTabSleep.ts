@@ -80,8 +80,10 @@ export function usePreviewTabAsleep(input: {
   readonly runtimeTabId: string;
   readonly needsLivePage: boolean;
   readonly sleepAfterMinutes: number;
+  /** Runs before the tab sleeps, while its page is still live; a failure does not stop the sleep. */
+  readonly beforeSleep?: () => Promise<unknown>;
 }): boolean {
-  const { runtimeTabId, needsLivePage, sleepAfterMinutes } = input;
+  const { runtimeTabId, needsLivePage, sleepAfterMinutes, beforeSleep } = input;
   const wakeRequests = usePreviewTabSleepStore((state) => state.wakeRequests[runtimeTabId] ?? 0);
   const held = usePreviewTabSleepStore((state) => (state.awakeHolds[runtimeTabId] ?? 0) > 0);
   const keepLive = needsLivePage || held || sleepAfterMinutes <= 0;
@@ -92,12 +94,23 @@ export function usePreviewTabAsleep(input: {
   }
   const asleep = sleptAtRequest !== null && !keepLive && wakeRequests === sleptAtRequest;
 
-  const fallAsleep = useEffectEvent(() => setSleptAtRequest(wakeRequests));
+  const fallAsleep = useEffectEvent((stillIdle: () => boolean) => {
+    const sleptAt = wakeRequests;
+    void (beforeSleep?.() ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => {
+        if (stillIdle()) setSleptAtRequest(sleptAt);
+      });
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times how long nothing has needed the page; a wake restarts the timer
   useEffect(() => {
     if (keepLive || asleep) return;
-    const timer = window.setTimeout(fallAsleep, sleepAfterMinutes * 60_000);
-    return () => window.clearTimeout(timer);
+    let idle = true;
+    const timer = window.setTimeout(() => fallAsleep(() => idle), sleepAfterMinutes * 60_000);
+    return () => {
+      idle = false;
+      window.clearTimeout(timer);
+    };
   }, [
     asleep,
     keepLive,

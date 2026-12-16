@@ -16,6 +16,7 @@ import {
   type DatabaseMigrationProgress,
   type DesktopSnapShotEvent,
   DEFAULT_CLIENT_SETTINGS,
+  PREVIEW_RESTORE_HISTORY_SRC,
 } from "@t3tools/contracts";
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
@@ -669,6 +670,8 @@ export const make = Effect.gen(function* () {
         event.preventDefault();
         return;
       }
+      // A woken tab gets its kept history back, which Electron allows only before any load.
+      if (params.src === PREVIEW_RESTORE_HISTORY_SRC) params.src = "";
       // The guest always runs the app's own preload, whatever the element asked for.
       webPreferences.preload = environment.previewPickPreloadPath;
       webPreferences.sandbox = true;
