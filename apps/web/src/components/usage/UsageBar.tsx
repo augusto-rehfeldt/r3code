@@ -19,6 +19,7 @@ import {
   type LucideIcon,
   PercentIcon,
 } from "lucide-react";
+import type { WheelEvent } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { environmentPresentations } from "../../state/presentation";
@@ -157,6 +158,13 @@ function PoolWindows({
   ));
 }
 
+// The pills hide their scrollbar, so a plain mouse wheel must scroll them sideways.
+function scrollPillsWithWheel(event: WheelEvent<HTMLDivElement>) {
+  const pills = event.currentTarget;
+  const vertical = Math.abs(event.deltaY) > Math.abs(event.deltaX);
+  if (vertical && pills.scrollWidth > pills.clientWidth) pills.scrollLeft += event.deltaY;
+}
+
 export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool[] }) {
   const gt = useGT();
   const [legacyDriver] = useLocalStorage("usage-bar-provider", "", Schema.String);
@@ -245,7 +253,10 @@ export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool
               </SelectPopup>
             </Select>
             <span aria-hidden className="h-4 w-px shrink-0 bg-border/70" />
-            <div className="flex min-w-0 items-center gap-2 max-sm:shrink-0 sm:overflow-x-auto sm:[scrollbar-width:none] sm:[&::-webkit-scrollbar]:hidden">
+            <div
+              className="flex min-w-0 items-center gap-2 max-sm:shrink-0 sm:overflow-x-auto sm:[scrollbar-width:none] sm:[&::-webkit-scrollbar]:hidden"
+              onWheel={scrollPillsWithWheel}
+            >
               {compact ? (
                 selected.map((pool) => {
                   const label = providerLabel(pool.driver);
