@@ -17310,6 +17310,14 @@
   "3d0196e1070ccbe0": "Mostra a pré-visualização flutuante quando um agente abre um navegador ou dispositivo, a menos que o agente diga o contrário, e quando você fecha o painel direito.",
   "764b9b9c1633148c": "Redefinir \"Mostrar pré-visualização flutuante automaticamente\" para o padrão",
   "895464babf5c9670": "Mostrar pré-visualização flutuante automaticamente",
+  "c86574fb848e2e00": "Nunca",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " minuto"], "other": [["count"], " minutos"] }]
+  ],
+  "05feaddc4fb0051d": "Descarrega as abas do navegador que você não exibiu por esse tempo para liberar a memória delas. Nada que um agente, uma gravação ou o áudio ainda use é suspenso. Uma aba suspensa recarrega a página quando você a exibe ou um agente a usa.",
+  "3b76c7770ce81034": "Redefinir suspender abas ocultas para o padrão",
+  "f24548acc620d0c0": "Suspender abas ocultas",
+  "7dad19ecb5eea0ac": "navegador prévia memória descarregar descartar ociosas segundo plano abas renderizador",
   "b8de3609a7a4e82e": ["Não foi possível limpar os dados de ", ["name"]],
   "1374044e6d7d4c5a": "Você ainda não está conectado a um servidor.",
   "6e7dabc9f8ba117d": ["Cookies e cache de ", ["name"], " limpos"],
@@ -23671,13 +23679,5 @@
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
-  "c86574fb848e2e00": "Nunca",
-  "cf569fa5c17be3bc": [
-    ["count", "plural", { "one": [["count"], " minuto"], "other": [["count"], " minutos"] }]
-  ],
-  "05feaddc4fb0051d": "Descarrega as abas do navegador que você não exibiu por esse tempo para liberar a memória delas. Nada que um agente, uma gravação ou o áudio ainda use é suspenso. Uma aba suspensa recarrega a página quando você a exibe ou um agente a usa.",
-  "3b76c7770ce81034": "Redefinir suspender abas ocultas para o padrão",
-  "f24548acc620d0c0": "Suspender abas ocultas",
-  "7dad19ecb5eea0ac": "navegador prévia memória descarregar descartar ociosas segundo plano abas renderizador"
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
 }

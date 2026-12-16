@@ -18734,6 +18734,23 @@
   "3d0196e1070ccbe0": "Pokazuj pływający podgląd, gdy agent otwiera przeglądarkę lub urządzenie, chyba że agent wskaże inaczej, oraz gdy zamykasz prawy panel.",
   "764b9b9c1633148c": "Resetuj automatyczne pokazywanie pływającego podglądu do wartości domyślnej",
   "895464babf5c9670": "Automatyczne pokazywanie pływającego podglądu",
+  "c86574fb848e2e00": "Nigdy",
+  "cf569fa5c17be3bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " minuta"],
+        "few": [["count"], " minuty"],
+        "many": [["count"], " minut"],
+        "other": [["count"], " minuty"]
+      }
+    ]
+  ],
+  "05feaddc4fb0051d": "Zwalnia pamięć kart przeglądarki, których nie wyświetlano przez ten czas. Nic, czego wciąż używa agent, nagrywanie lub dźwięk, nie zostaje uśpione. Uśpiona karta ponownie wczytuje stronę, gdy ją wyświetlisz lub użyje jej agent.",
+  "3b76c7770ce81034": "Przywróć domyślne usypianie ukrytych kart",
+  "f24548acc620d0c0": "Usypiaj ukryte karty",
+  "7dad19ecb5eea0ac": "przeglądarka podgląd pamięć zwolnij odrzuć bezczynne karty w tle renderer",
   "b8de3609a7a4e82e": ["Nie udało się wyczyścić danych ", ["name"], "'s"],
   "1374044e6d7d4c5a": "Nie jesteś jeszcze połączony z żadnym serwerem.",
   "6e7dabc9f8ba117d": ["Wyczyszczono pliki cookies i cache ", ["name"], "'s"],
@@ -25363,22 +25380,5 @@
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
-  "c86574fb848e2e00": "Nigdy",
-  "cf569fa5c17be3bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " minuta"],
-        "few": [["count"], " minuty"],
-        "many": [["count"], " minut"],
-        "other": [["count"], " minuty"]
-      }
-    ]
-  ],
-  "05feaddc4fb0051d": "Zwalnia pamięć kart przeglądarki, których nie wyświetlano przez ten czas. Nic, czego wciąż używa agent, nagrywanie lub dźwięk, nie zostaje uśpione. Uśpiona karta ponownie wczytuje stronę, gdy ją wyświetlisz lub użyje jej agent.",
-  "3b76c7770ce81034": "Przywróć domyślne usypianie ukrytych kart",
-  "f24548acc620d0c0": "Usypiaj ukryte karty",
-  "7dad19ecb5eea0ac": "przeglądarka podgląd pamięć zwolnij odrzuć bezczynne karty w tle renderer"
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
 }

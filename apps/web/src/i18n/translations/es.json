@@ -17266,6 +17266,14 @@
   "3d0196e1070ccbe0": "Muestra la vista previa flotante cuando un agente abre un navegador o dispositivo, salvo que el agente indique lo contrario, y cuando cierras el panel derecho.",
   "764b9b9c1633148c": "Restablecer mostrar automáticamente la vista previa flotante al valor predeterminado",
   "895464babf5c9670": "Mostrar automáticamente la vista previa flotante",
+  "c86574fb848e2e00": "Nunca",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " minuto"], "other": [["count"], " minutos"] }]
+  ],
+  "05feaddc4fb0051d": "Descarga las pestañas del navegador que no has mostrado durante este tiempo para liberar su memoria. Nada que todavía use un agente, una grabación o el audio se suspende. Una pestaña suspendida recarga su página cuando la muestras o un agente la usa.",
+  "3b76c7770ce81034": "Restablecer suspender pestañas ocultas al valor predeterminado",
+  "f24548acc620d0c0": "Suspender pestañas ocultas",
+  "7dad19ecb5eea0ac": "navegador vista previa memoria descargar descartar inactivas segundo plano pestañas renderizador",
   "b8de3609a7a4e82e": ["No se pudieron borrar los datos de ", ["name"]],
   "1374044e6d7d4c5a": "Aún no estás conectado a un servidor.",
   "6e7dabc9f8ba117d": ["Se borraron las cookies y la caché de ", ["name"]],
@@ -23662,13 +23670,5 @@
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
-  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
-  "c86574fb848e2e00": "Nunca",
-  "cf569fa5c17be3bc": [
-    ["count", "plural", { "one": [["count"], " minuto"], "other": [["count"], " minutos"] }]
-  ],
-  "05feaddc4fb0051d": "Descarga las pestañas del navegador que no has mostrado durante este tiempo para liberar su memoria. Nada que todavía use un agente, una grabación o el audio se suspende. Una pestaña suspendida recarga su página cuando la muestras o un agente la usa.",
-  "3b76c7770ce81034": "Restablecer suspender pestañas ocultas al valor predeterminado",
-  "f24548acc620d0c0": "Suspender pestañas ocultas",
-  "7dad19ecb5eea0ac": "navegador vista previa memoria descargar descartar inactivas segundo plano pestañas renderizador"
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
 }

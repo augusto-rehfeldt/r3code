@@ -17071,6 +17071,14 @@
   "3d0196e1070ccbe0": "Show the floating preview when an agent opens a browser or device unless the agent says otherwise, and when you close the right panel.",
   "764b9b9c1633148c": "Reset auto-show floating preview to default",
   "895464babf5c9670": "Auto-show floating preview",
+  "c86574fb848e2e00": "Never",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " minute"], "other": [["count"], " minutes"] }]
+  ],
+  "05feaddc4fb0051d": "Unload browser tabs you have not shown for this long to free their memory. Nothing an agent, a recording or audio still uses sleeps. A sleeping tab reloads its page when you show it or an agent uses it.",
+  "3b76c7770ce81034": "Reset sleep hidden tabs to default",
+  "f24548acc620d0c0": "Sleep hidden tabs",
+  "7dad19ecb5eea0ac": "browser preview memory unload discard idle background tabs renderer",
   "b8de3609a7a4e82e": ["Could not clear ", ["name"], "'s data"],
   "1374044e6d7d4c5a": "You're not connected to a server yet.",
   "6e7dabc9f8ba117d": ["Cleared ", ["name"], "'s cookies and cache"],
@@ -23358,13 +23366,5 @@
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
-  "3f03e263cdc77407": "Send again once they appear in the draft.",
-  "c86574fb848e2e00": "Never",
-  "cf569fa5c17be3bc": [
-    ["count", "plural", { "one": [["count"], " minute"], "other": [["count"], " minutes"] }]
-  ],
-  "05feaddc4fb0051d": "Unload browser tabs you have not shown for this long to free their memory. Nothing an agent, a recording or audio still uses sleeps. A sleeping tab reloads its page when you show it or an agent uses it.",
-  "3b76c7770ce81034": "Reset sleep hidden tabs to default",
-  "f24548acc620d0c0": "Sleep hidden tabs",
-  "7dad19ecb5eea0ac": "browser preview memory unload discard idle background tabs renderer"
+  "3f03e263cdc77407": "Send again once they appear in the draft."
 }
