@@ -64,9 +64,10 @@ const ICOS = {
   "apps/web/public/favicon.ico": "assets/dev/blueprint-universal-1024.png",
 };
 const OUT = "branding/r3";
+// The dev channel's blueprint art, which apps/web/public also uses.
+const isBlueprint = (path) => path.startsWith("assets/dev/") || path.startsWith("apps/web/public/");
 
-const T_PATH =
-  "M15.5309 37H42.6C55.9 37 63.6 44.3 63.6 55.2C63.6 62.7 59.8 68.2 53.3 70.8L64.4 93H50.9L40.5 72.8H28.5V93H15.5309ZM28.5 47.4V62.6H41.9C47.6 62.6 50.5 59.9 50.5 55C50.5 50.1 47.6 47.4 41.9 47.4Z";
+const T_PATH = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
 const WORK = 1024;
 
 /** Coverage (0-255) of one glyph path drawn with the wordmark-to-pixel transform. */
@@ -135,7 +136,7 @@ function locateGlyphs(lum, size) {
  * background just above and below the glyphs, and the R is drawn in the T's own per-row color,
  * so the background art, the 3, the glyph shading and the icon's shape all stay as they were.
  */
-async function renderIcon(source) {
+async function renderIcon(source, textured) {
   const { width, height } = await sharp(source).metadata();
   const data = await sharp(source)
     .ensureAlpha()
@@ -157,7 +158,7 @@ async function renderIcon(source) {
   const k = WORK / small;
   const { s: scale, tx, ty } = refine(lum, rough.s * k, rough.cx * k, rough.cy * k);
   const transform = `translate(${tx} ${ty}) scale(${scale})`;
-  const erase = await coverage(T_PATH, transform, 3);
+  const erase = await coverage(T_PATH, transform, 5);
   const exact = await coverage(T_PATH, transform);
   const draw = await coverage(R_PATH, transform);
   const glyphColor = [];
@@ -173,27 +174,151 @@ async function renderIcon(source) {
     }
     glyphColor.push(n ? [r / n, g / n, b / n] : null);
   }
+  // The T's crossbar ends in a thin bevel that the R's bowl would inherit as a line across it.
+  // A running median over about three wordmark units of rows drops that edge and keeps the
+  // vertical shading gradient.
+  const half = Math.ceil(scale * 1.5);
+  const rowColor = glyphColor.map((color, y) => {
+    if (!color) return null;
+    const window = glyphColor.slice(Math.max(0, y - half), y + half + 1).filter(Boolean);
+    return [0, 1, 2].map((c) => {
+      const sorted = window.map((w) => w[c]).sort((p, q) => p - q);
+      return sorted[sorted.length >> 1];
+    });
+  });
   const pad = Math.ceil(scale * 3);
   const top = Math.max(0, Math.round(ty + GLYPHS.y * scale) - pad);
   const bottom = Math.min(WORK - 1, Math.round(ty + (GLYPHS.y + GLYPHS.h) * scale) + pad);
   const rightLimit = Math.round(tx + 64.9 * scale);
-  for (let x = Math.max(0, Math.round(tx + GLYPHS.x * scale) - pad); x < rightLimit; x += 1) {
-    const a = px(x, top);
-    const b = px(x, bottom);
-    for (let y = top + 1; y < bottom; y += 1) {
+  const left = Math.max(0, Math.round(tx + GLYPHS.x * scale) - pad);
+  // The T is erased by filling the pixels under it from the art around it. A per-column blend
+  // between the rows above and below the glyphs left a T-shaped gradient wherever the art
+  // changes across the T, such as the nightly icon's clouds.
+  const covered = (x, y) => erase[y * WORK + x] > 0;
+  const original = Buffer.from(data);
+  // Offset copy, for textured art (the blueprint grid): each covered pixel is copied from the
+  // art at an offset, one to the left and one to the right, under which the uncovered art around
+  // the T best matches itself. The search runs on the small luminance image. Pixels with no
+  // uncovered copy take the nearest uncovered pixel in each of the four directions, weighted by
+  // inverse distance.
+  const coveredSmall = (x, y) =>
+    covered(Math.min(WORK - 1, Math.round(x * k)), Math.min(WORK - 1, Math.round(y * k)));
+  const bestShift = (sign) => {
+    let best = { cost: Infinity, dx: 0, dy: 0 };
+    const [x0, x1, y0, y1] = [left / k, rightLimit / k, top / k, bottom / k].map(Math.round);
+    for (let dx = 2; dx < small * 0.35; dx += 1)
+      for (let dy = -Math.round(dx * 0.6); dy <= Math.round(dx * 0.6); dy += 1) {
+        let cost = 0;
+        let n = 0;
+        for (let y = y0; y <= y1; y += 1)
+          for (let x = x0; x < x1; x += 1) {
+            const [sx, sy] = [x - sign * dx, y - dy];
+            if (sx < 0 || sy < 0 || sx >= small || sy >= small) continue;
+            if (coveredSmall(x, y) || coveredSmall(sx, sy)) continue;
+            cost += Math.abs(lumSmall[y * small + x] - lumSmall[sy * small + sx]);
+            n += 1;
+          }
+        if (n > 200 && cost / n < best.cost) best = { cost: cost / n, dx: sign * dx, dy };
+      }
+    return [Math.round(best.dx * k), Math.round(best.dy * k)];
+  };
+  const shifts = [bestShift(1), bestShift(-1)];
+  /** Distance to the first uncovered pixel along the row, toward one side. */
+  const reach = (x, y, step) => {
+    let d = 0;
+    while (x + d * step >= 0 && x + d * step < WORK && covered(x + d * step, y)) d += 1;
+    return d;
+  };
+  const copyFilled = Buffer.from(original);
+  for (let y = top + 1; y < bottom; y += 1) {
+    for (let x = left; x < rightLimit; x += 1) {
       const e = erase[y * WORK + x] / 255;
       if (!e) continue;
-      const t = (y - top) / (bottom - top);
+      // The copy from the left counts more near the gap's left side, and the other near its right.
+      const weights = [1 / (reach(x, y, -1) + 1), 1 / (reach(x, y, 1) + 1)];
+      const copies = shifts
+        .map(([dx, dy], side) => [x - dx, y - dy, weights[side]])
+        .filter(([sx, sy]) => sx >= 0 && sy >= 0 && sx < WORK && sy < WORK && !covered(sx, sy));
+      if (copies.length) {
+        const i = px(x, y);
+        const total = copies.reduce((sum, [, , w]) => sum + w, 0);
+        for (let c = 0; c < 3; c += 1) {
+          const fill =
+            copies.reduce((sum, [sx, sy, w]) => sum + original[px(sx, sy) + c] * w, 0) / total;
+          copyFilled[i + c] = original[i + c] * (1 - e) + fill * e;
+        }
+        continue;
+      }
+      const sources = [];
+      for (const [dx, dy] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ]) {
+        let [sx, sy] = [x + dx, y + dy];
+        while (sx >= left && sx < rightLimit && sy >= top && sy <= bottom && covered(sx, sy)) {
+          sx += dx;
+          sy += dy;
+        }
+        if (sx < left || sx >= rightLimit || sy < top || sy > bottom) continue;
+        sources.push([px(sx, sy), 1 / (Math.abs(sx - x) + Math.abs(sy - y))]);
+      }
+      const total = sources.reduce((sum, [, w]) => sum + w, 0);
+      if (!total) continue;
       const i = px(x, y);
       for (let c = 0; c < 3; c += 1) {
-        const fill = data[a + c] * (1 - t) + data[b + c] * t;
-        data[i + c] = data[i + c] * (1 - e) + fill * e;
+        let fill = 0;
+        for (const [j, w] of sources) fill += original[j + c] * w;
+        copyFilled[i + c] = original[i + c] * (1 - e) + (fill / total) * e;
       }
     }
   }
+  // Edge-directed fill: interpolates along whichever direction has the most alike uncovered
+  // ends, so an edge in the art (a cloud's rim) continues through the gap at its own slope.
+  const lineFilled = Buffer.from(original);
+  const angles = Array.from({ length: 16 }, (_, n) => (n * Math.PI) / 16);
+  const march = (x, y, ux, uy) => {
+    for (let d = 1; d < WORK; d += 1) {
+      const sx = Math.round(x + ux * d);
+      const sy = Math.round(y + uy * d);
+      if (sx < left || sx >= rightLimit || sy < top || sy > bottom) return null;
+      if (!covered(sx, sy)) return [px(sx, sy), d];
+    }
+    return null;
+  };
+  for (let y = top + 1; y < bottom; y += 1)
+    for (let x = left; x < rightLimit; x += 1) {
+      const e = erase[y * WORK + x] / 255;
+      if (!e) continue;
+      let best = null;
+      for (const angle of angles) {
+        const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
+        const a = march(x, y, ux, uy);
+        const b = a && march(x, y, -ux, -uy);
+        if (!b) continue;
+        let diff = 0;
+        for (let c = 0; c < 3; c += 1) diff += Math.abs(original[a[0] + c] - original[b[0] + c]);
+        const cost = diff + (a[1] + b[1]) * 0.02;
+        if (!best || cost < best.cost) best = { cost, a, b };
+      }
+      if (!best) {
+        for (let c = 0; c < 3; c += 1) lineFilled[px(x, y) + c] = copyFilled[px(x, y) + c];
+        continue;
+      }
+      const [[ia, da], [ib, db]] = [best.a, best.b];
+      const i = px(x, y);
+      for (let c = 0; c < 3; c += 1) {
+        const fill = (original[ia + c] * db + original[ib + c] * da) / (da + db);
+        lineFilled[i + c] = original[i + c] * (1 - e) + fill * e;
+      }
+    }
+  // The blueprint grid is fine texture that only the offset copy carries through the gap; the
+  // smooth art of the other channels takes the edge-directed fill.
+  (textured ? copyFilled : lineFilled).copy(data);
   const nearestColor = (y) => {
     for (let d = 0; d < WORK; d += 1) {
-      const color = glyphColor[y - d] ?? glyphColor[y + d];
+      const color = rowColor[y - d] ?? rowColor[y + d];
       if (color) return color;
     }
     return [255, 255, 255];
@@ -257,9 +382,10 @@ function write(path, buffer) {
   NodeFS.writeFileSync(target, buffer);
 }
 
-for (const path of PNGS) write(path, await renderIcon(NodeFS.readFileSync(path)));
+for (const path of PNGS)
+  write(path, await renderIcon(NodeFS.readFileSync(path), isBlueprint(path)));
 for (const [path, source] of Object.entries(ICOS)) {
-  const master = await renderIcon(NodeFS.readFileSync(source));
+  const master = await renderIcon(NodeFS.readFileSync(source), isBlueprint(source));
   const pngs = await Promise.all(
     [16, 24, 32, 48, 64, 128, 256].map(async (size) => ({
       size,
