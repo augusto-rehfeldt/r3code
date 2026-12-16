@@ -8,7 +8,7 @@ import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
 
-import type { LinuxColorScheme } from "./LinuxColorScheme.ts";
+import { watchLinuxColorScheme, type LinuxColorScheme } from "./LinuxColorScheme.ts";
 
 export class ElectronThemeSetSourceError extends Schema.TaggedError<ElectronThemeSetSourceError>()(
   "ElectronThemeSetSourceError",
@@ -92,10 +92,7 @@ export const makeWith = Effect.fn("ElectronTheme.make")(function* (
 /** @public */
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
-  if (platform !== "linux") return yield* makeWith(undefined);
-  // dbus-next is Linux-only; loading it on demand keeps it out of startup elsewhere.
-  const { watchLinuxColorScheme } = yield* Effect.promise(() => import("./LinuxColorScheme.ts"));
-  return yield* makeWith(watchLinuxColorScheme);
+  return yield* makeWith(platform === "linux" ? watchLinuxColorScheme : undefined);
 });
 
 export const layer = Layer.effect(ElectronTheme, make);

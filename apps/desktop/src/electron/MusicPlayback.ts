@@ -1,4 +1,4 @@
-import type * as DBusNext from "dbus-next";
+import { Message, MessageFlag, MessageType, sessionBus, Variant } from "dbus-next";
 import * as Electron from "electron";
 
 const DBUS = "org.freedesktop.DBus";
@@ -8,10 +8,7 @@ const PLAYER = `${MPRIS}.Player`;
 const PATH = "/org/mpris/MediaPlayer2";
 const PROPERTIES = "org.freedesktop.DBus.Properties";
 
-function watchMpris(
-  { Message, MessageFlag, MessageType, sessionBus, Variant }: typeof DBusNext,
-  report: (playing: boolean) => void,
-) {
+function watchMpris(report: (playing: boolean) => void) {
   const bus = sessionBus();
   type Player = { owner: string | undefined; playing?: boolean };
   const players = new Map<string, Player>();
@@ -71,19 +68,12 @@ function watchMpris(
 
 export function watchMusicPlayback(platform: NodeJS.Platform, report: (playing: boolean) => void) {
   if (platform === "linux") {
-    let stopped = false;
-    let stop: (() => void) | undefined;
-    // dbus-next loads on demand so other platforms never evaluate it.
-    void import("dbus-next")
-      .then((dbus) => {
-        if (!stopped) stop = watchMpris(dbus, report);
-      })
+    try {
+      return watchMpris(report);
+    } catch {
       // A session bus is optional, e.g. on a minimal window manager.
-      .catch(() => undefined);
-    return () => {
-      stopped = true;
-      stop?.();
-    };
+      return;
+    }
   }
   if (platform !== "darwin") return;
   const playing = new Set<string>();
