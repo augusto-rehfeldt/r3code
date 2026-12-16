@@ -25,8 +25,9 @@ export function useNextScheduledRunAt(
   environmentId: EnvironmentId | null,
   threadId: ThreadId | null,
 ): string | null {
-  const runs = useAtomValue(
+  // Selects this thread's run, so a change to another thread's tasks does not re-render the row.
+  return useAtomValue(
     environmentId === null ? noRunsAtom : nextScheduledRunsAtom(environmentId),
+    (runs) => (threadId === null ? null : (runs.get(threadId) ?? null)),
   );
-  return threadId === null ? null : (runs.get(threadId) ?? null);
 }

@@ -858,6 +858,17 @@ export function resolveSidebarThreadStatus(
   return { status, topStatus, isWoke, isUnread };
 }
 
+/** Time left until a scheduled run, such as "in 18h"; nothing once the run is due. */
+function ScheduledInLabel(props: { value: string }) {
+  const nowMinute = useNowMinute();
+  if (Date.parse(props.value) <= Date.parse(`${nowMinute}:00.000Z`)) return null;
+  return (
+    <span aria-hidden className="tabular-nums">
+      <ScheduledRelativeLabel value={props.value} />
+    </span>
+  );
+}
+
 export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
   status: ThreadListStatus;
@@ -878,9 +889,7 @@ export function ThreadTopStatusLabel(props: {
           timeline speak status changes instead. */}
       {topStatus.label}
       {"scheduledAt" in topStatus ? (
-        <span aria-hidden className="tabular-nums">
-          <ScheduledRelativeLabel value={topStatus.scheduledAt} />
-        </span>
+        <ScheduledInLabel value={topStatus.scheduledAt} />
       ) : durationStart !== null ? (
         <span aria-hidden>
           <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
@@ -2055,6 +2064,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     >
                       <TopStatusIcon icon={topStatus.icon} />
                       {outline ? null : topStatus.label}
+                      {!outline && "scheduledAt" in topStatus ? (
+                        <ScheduledInLabel value={topStatus.scheduledAt} />
+                      ) : null}
                     </span>
                   ) : outline ? null : (
                     <span className="text-xs">
