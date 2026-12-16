@@ -9,17 +9,20 @@ import type {
 } from "@t3tools/contracts";
 import { formatPercent, formatUsd } from "@t3tools/shared/usageFormat";
 import { useGT } from "gt-react";
-import { BotIcon, CoinsIcon, LayersIcon, WorkflowIcon } from "lucide-react";
+import * as Schema from "effect/Schema";
+import { BotIcon, ChevronDownIcon, CoinsIcon, LayersIcon, WorkflowIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
-import { useQuietThreadProjection } from "../../state/entities";
+import { useQuietThreadProjection, useQuietThreadProjections } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { providerClients } from "../settings/providerDriverMeta";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
+import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ProviderInstanceIcon, providerLogoColor } from "./ProviderInstanceIcon";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -392,20 +395,75 @@ function sumTokens(rows: readonly TokenRowData[]): TokenTotals {
   );
 }
 
+interface ThreadTokenSummary {
+  readonly rows: readonly TokenRowData[];
+  readonly colors: readonly string[];
+  /** The thread's own tokens plus its app-owned subagent threads'. */
+  readonly total: number;
+  readonly cost: number | null;
+  readonly tokens: TokenTotals;
+  readonly turns: number;
+}
+
+/** A thread's token rows, its app-owned subagent threads included as one row each. */
+function useThreadTokenSummary(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): ThreadTokenSummary | null {
+  const gt = useGT();
+  const usage = useThreadTokenUsage(scopeThreadRef(environmentId, threadId));
+  const children = usage?.children ?? [];
+  const childUsages = useQuietThreadProjections(
+    children.map((child) => scopeThreadRef(environmentId, child.threadId)),
+  ).map((structure) =>
+    structure?.projection ? summarizeThreadTokenUsage(structure.projection) : null,
+  );
+  const models = [
+    ...new Set([usage, ...childUsages].flatMap((entry) => (entry ? threadTokenModels(entry) : []))),
+  ].toSorted();
+  const rates = useModelRates(environmentId, models);
+  if (usage === null) return null;
+  const labels = { mainAgent: gt`Main agent`, other: gt`Native subagents and compaction` };
+  const rows = [
+    ...tokenRows(usage, rates, labels),
+    ...children.flatMap((child, index): TokenRowData[] => {
+      const childUsage = childUsages[index];
+      if (!childUsage || childUsage.total === 0) return [];
+      const childRows = tokenRows(childUsage, rates, labels);
+      const main = childUsage.main[0] ?? null;
+      return [
+        {
+          key: child.threadId,
+          kind: "child",
+          label: child.title,
+          driver: main?.driver ?? null,
+          model: main?.model ?? null,
+          tokens: sumTokens(childRows),
+          total: childUsage.total,
+          turns: childRows.reduce((sum, entry) => sum + entry.turns, 0),
+          costUsd: sumCosts(childRows),
+        },
+      ];
+    }),
+  ];
+  return {
+    rows,
+    colors: rowColors(rows.map((row) => row.colorDriver ?? row.driver)),
+    total: rows.reduce((sum, row) => sum + row.total, 0),
+    cost: sumCosts(rows),
+    tokens: sumTokens(rows),
+    turns: rows.reduce((sum, row) => sum + row.turns, 0),
+  };
+}
+
 /** The thread's token total beside its title; the breadcrumb hides it until the thread used any. */
 export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const usage = useThreadTokenUsage(threadRef);
-  const rates = useModelRates(threadRef.environmentId, usage ? threadTokenModels(usage) : []);
-  if (usage === null || usage.total === 0) return null;
-  const rows = tokenRows(usage, rates, {
-    mainAgent: gt`Main agent`,
-    other: gt`Native subagents and compaction`,
-  });
-  const colors = rowColors(rows.map((row) => row.colorDriver ?? row.driver));
-  const cost = sumCosts(rows);
-  const total = formatContextWindowTokens(usage.total, locale);
+  const summary = useThreadTokenSummary(threadRef.environmentId, threadRef.threadId);
+  if (summary === null || summary.total === 0) return null;
+  const { rows, colors, cost } = summary;
+  const total = formatContextWindowTokens(summary.total, locale);
   return (
     <Tooltip>
       <TooltipTrigger
@@ -413,7 +471,7 @@ export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThrea
           <span
             tabIndex={0}
             aria-label={[
-              gt`Tokens this thread used: ${{ tokens: usage.total.toLocaleString(locale) }}`,
+              gt`Tokens this thread used: ${{ tokens: summary.total.toLocaleString(locale) }}`,
               ...(cost === null ? [] : [gt`Estimated cost ${{ cost: formatCost(cost, locale) }}`]),
             ].join(". ")}
             className="inline-flex shrink-0 items-center gap-1 rounded-md bg-foreground/[0.045] px-1.5 py-0.5 text-2xs font-medium text-muted-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -429,9 +487,9 @@ export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThrea
       <TooltipPopup side="bottom">
         <div className="flex min-w-48 flex-col gap-1 text-xs">
           <span className="text-foreground">
-            {gt`Tokens this thread used: ${{ tokens: usage.total.toLocaleString(locale) }}`}
+            {gt`Tokens this thread used: ${{ tokens: summary.total.toLocaleString(locale) }}`}
           </span>
-          <ShareBar rows={rows} colors={colors} total={usage.total} />
+          <ShareBar rows={rows} colors={colors} total={summary.total} />
           {rows
             .filter((row) => row.kind === "main")
             .map((row, index) => (
@@ -448,7 +506,7 @@ export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThrea
                 </span>
               </span>
             ))}
-          {rows.some((row) => row.kind !== "main") || usage.children.length > 0 ? (
+          {rows.some((row) => row.kind !== "main") ? (
             <span className="text-muted-foreground">
               {gt`Subagent details are in the thread details panel.`}
             </span>
@@ -487,45 +545,6 @@ function ShareBar({
   );
 }
 
-function ChildThreadTokensRow({
-  environmentId,
-  threadId,
-  title,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly title: string;
-}) {
-  const gt = useGT();
-  const usage = useThreadTokenUsage(scopeThreadRef(environmentId, threadId));
-  const rates = useModelRates(environmentId, usage ? threadTokenModels(usage) : []);
-  if (usage === null || usage.total === 0) return null;
-  const rows = tokenRows(usage, rates, {
-    mainAgent: gt`Main agent`,
-    other: gt`Native subagents and compaction`,
-  });
-  const main = usage.main[0] ?? null;
-  const row: TokenRowData = {
-    key: threadId,
-    kind: "child",
-    label: title,
-    driver: main?.driver ?? null,
-    model: main?.model ?? null,
-    tokens: sumTokens(rows),
-    total: usage.total,
-    turns: rows.reduce((sum, entry) => sum + entry.turns, 0),
-    costUsd: sumCosts(rows),
-  };
-  return (
-    <TokenRow
-      row={row}
-      color={rowColors([row.driver])[0]!}
-      share={null}
-      icon={<RowIcon driver={row.driver} kind="child" />}
-    />
-  );
-}
-
 export function ThreadDetailsTokens({
   environmentId,
   threadId,
@@ -535,62 +554,71 @@ export function ThreadDetailsTokens({
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const usage = useThreadTokenUsage(scopeThreadRef(environmentId, threadId));
-  const rates = useModelRates(environmentId, usage ? threadTokenModels(usage) : []);
-  if (usage === null) return null;
-  const rows = tokenRows(usage, rates, {
-    mainAgent: gt`Main agent`,
-    other: gt`Native subagents and compaction`,
-  });
-  if (rows.length === 0 && usage.children.length === 0) return null;
-  const colors = rowColors(rows.map((row) => row.colorDriver ?? row.driver));
-  const cost = sumCosts(rows);
-  const totals = sumTokens(rows);
-  const hit = cacheHitShare(totals);
-  const turns = rows.reduce((sum, row) => sum + row.turns, 0);
-  const share = (tokens: number) => (usage.total > 0 ? tokens / usage.total : 0);
-  const summary = [
+  const summary = useThreadTokenSummary(environmentId, threadId);
+  const [breakdown, setBreakdown] = useLocalStorage(
+    "t3code:thread-details:token-breakdown",
+    true,
+    Schema.Boolean,
+  );
+  if (summary === null || summary.rows.length === 0) return null;
+  const { rows, colors, cost, total } = summary;
+  const hit = cacheHitShare(summary.tokens);
+  const share = (tokens: number) => (total > 0 ? tokens / total : 0);
+  const footer = [
     ...(hit === null ? [] : [gt`${{ share: formatPercent(hit, 0, locale) }} cached`]),
-    ...(turns > 0 ? [gt`Turns: ${{ turns: turns.toLocaleString(locale) }}`] : []),
+    ...(summary.turns > 0 ? [gt`Turns: ${{ turns: summary.turns.toLocaleString(locale) }}`] : []),
     ...(cost === null ? [] : [gt`list-price estimate`]),
   ];
+  const totalLabel = (
+    <span className="text-2xs font-medium text-foreground/80 tabular-nums">
+      {formatContextWindowTokens(total, locale)}
+      {cost !== null ? (
+        <span className="text-muted-foreground"> · {formatCost(cost, locale)}</span>
+      ) : null}
+    </span>
+  );
   return (
     <ThreadDetailsSection
       headingId="thread-details-tokens-heading"
       title={gt`Thread tokens`}
       data-thread-details-compact-rows
       actions={
-        usage.total > 0 ? (
-          <span className="text-2xs font-medium text-foreground/80 tabular-nums">
-            {formatContextWindowTokens(usage.total, locale)}
-            {cost !== null ? (
-              <span className="text-muted-foreground"> · {formatCost(cost, locale)}</span>
+        total === 0 ? undefined : (
+          <>
+            {totalLabel}
+            {rows.length > 1 ? (
+              <Button
+                variant="ghost-muted"
+                size="icon-micro"
+                aria-expanded={breakdown}
+                aria-label={breakdown ? gt`Show the total only` : gt`Show tokens by agent`}
+                onClick={() => setBreakdown(!breakdown)}
+              >
+                <ChevronDownIcon
+                  aria-hidden
+                  className={cn("size-3 shrink-0 transition-transform", !breakdown && "-rotate-90")}
+                />
+              </Button>
             ) : null}
-          </span>
-        ) : undefined
+          </>
+        )
       }
     >
-      {usage.total > 0 ? (
+      {breakdown && total > 0 ? (
         <div className="mb-1.5 px-2.5">
-          <ShareBar rows={rows} colors={colors} total={usage.total} />
+          <ShareBar rows={rows} colors={colors} total={total} />
         </div>
       ) : null}
-      <div className="flex flex-col text-xs">
-        {rows.map((row, index) => (
-          <TokenRow key={row.key} row={row} color={colors[index]!} share={share(row.total)} />
-        ))}
-        {usage.children.map((child) => (
-          <ChildThreadTokensRow
-            key={child.threadId}
-            environmentId={environmentId}
-            threadId={child.threadId}
-            title={child.title}
-          />
-        ))}
-      </div>
-      {summary.length > 0 ? (
+      {breakdown ? (
+        <div className="flex flex-col text-xs">
+          {rows.map((row, index) => (
+            <TokenRow key={row.key} row={row} color={colors[index]!} share={share(row.total)} />
+          ))}
+        </div>
+      ) : null}
+      {footer.length > 0 ? (
         <p className="mt-1 px-2.5 text-2xs text-muted-foreground tabular-nums">
-          {summary.join(" · ")}
+          {footer.join(" · ")}
         </p>
       ) : null}
     </ThreadDetailsSection>

@@ -224,6 +224,24 @@ export function useQuietThreadProjection(
   );
 }
 
+const NO_THREAD_PROJECTIONS: ReadonlyArray<EnvironmentThreadStructure | null> = [];
+const EMPTY_THREAD_PROJECTIONS_ATOM = Atom.make(NO_THREAD_PROJECTIONS);
+const quietThreadProjectionsAtom = Atom.family((key: string) => {
+  const refs = JSON.parse(key) as ScopedThreadRef[];
+  return Atom.make((get) => refs.map((ref) => get(environmentThreadDetails.quietThreadAtom(ref))));
+});
+
+/** Several threads' structures, in the order of `refs`. */
+export function useQuietThreadProjections(
+  refs: ReadonlyArray<ScopedThreadRef>,
+): ReadonlyArray<EnvironmentThreadStructure | null> {
+  return useAtomValue(
+    refs.length === 0
+      ? EMPTY_THREAD_PROJECTIONS_ATOM
+      : quietThreadProjectionsAtom(JSON.stringify(refs)),
+  );
+}
+
 /** The detail's live visit mark, which the thread structure leaves out. */
 export function useThreadLastVisitedAt(ref: ScopedThreadRef | null): DateTime.Utc | null {
   return useAtomValue(
