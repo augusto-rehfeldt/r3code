@@ -14383,5 +14383,15 @@
     "Toque e segure um espaço vazio da tela inicial, toque em Widgets e adicione o Custom Widget do T3 Code. Depois, escolha “",
     ["title"],
     "”."
-  ]
+  ],
+  "0668127573310264": "Aguardando",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " thread aguardando"], "other": [["count"], " threads aguardando"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Recolhe as threads aguardando.",
+  "d5b7c7300bde3c23": "Expande as threads aguardando."
 }

@@ -1326,6 +1326,31 @@ describe("Working section beta", () => {
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
   });
+
+  it("shelves a thread blocked on a child in Waiting, after Working", () => {
+    const blocked = makeThread({
+      id: ThreadId.make("blocked"),
+      title: "blocked",
+      runtime: running,
+      blockedOnThreadWait: true,
+    });
+    const layout = build({ threads: [...threads, blocked], waitingShelfExpanded: true });
+    expect(layout.workingCount).toBe(1);
+    expect(layout.waitingCount).toBe(1);
+    expect(layout.waitingShelfHeaderIndex).toBe(4);
+    const rows = buildThreadListRowItems({
+      items: layout.items,
+      pendingTasks: [],
+      workingCount: layout.workingCount,
+      workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+      waitingCount: layout.waitingCount,
+      waitingShelfExpanded: true,
+      waitingShelfHeaderIndex: layout.waitingShelfHeaderIndex,
+    });
+    expect(
+      rows.slice(-3).map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type)),
+    ).toEqual(["list-working-shelf", "list-waiting-shelf", "blocked"]);
+  });
 });
 
 describe("thread list search filtering and multi-environment metadata", () => {

@@ -109,6 +109,27 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   return "ready";
 }
 
+export type ThreadWaitingInput = ThreadListStatusInput &
+  Pick<EnvironmentThreadShell, "latestRun"> & {
+    readonly limitRecovery?: EnvironmentThreadShell["limitRecovery"];
+  };
+
+/**
+ * Stalled rather than at work: blocked on another thread, held by background work it waits on,
+ * or out of usage until a reset it will resume at by itself.
+ */
+export function isThreadWaiting(thread: ThreadWaitingInput, now: string): boolean {
+  const status = resolveThreadListStatus(thread);
+  if (status === "waiting") return true;
+  if (status !== "limited") return false;
+  const recovery = thread.limitRecovery;
+  return (
+    recovery?.autoResume === true &&
+    recovery.runId === thread.latestRun?.runId &&
+    Date.parse(recovery.resetAt) > Date.parse(now)
+  );
+}
+
 /** Row status: a failure the user has already opened settles to ready, like Done. */
 export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
   const status = resolveThreadListStatus(thread);

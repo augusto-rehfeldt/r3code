@@ -43,6 +43,35 @@ it("keeps flat project-folder rows in send order when threads share a hidden gro
   expect(activeThreads.map((row) => row.id)).toEqual(["latest", "middle-grouped", "older-grouped"]);
 });
 
+it("files stalled threads under Waiting until an auto-resume reset passes", () => {
+  const runtime = { ...working!.runtime!, status: "running" as const };
+  const blocked = { ...working!, runtime, blockedOnThreadWait: true };
+  const limited = (id: string, resetAt: string) => ({
+    ...active!,
+    id: ThreadId.make(id),
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    pendingSubagentRequest: null,
+    pendingGuestMessageCount: 0,
+    runtime: { ...runtime, status: "failed" as const, lastErrorClass: "usage_limit" as const },
+    limitRecovery: { runId: active!.latestRun!.runId, resetAt, autoResume: true },
+  });
+  const { workingThreads, waitingThreads, activeThreads } = partitionThreadList({
+    threads: [
+      blocked,
+      limited("resumes-later", "2026-06-02T01:00:00.000Z"),
+      limited("reset-passed", "2026-06-01T23:00:00.000Z"),
+    ],
+    now: NOW,
+    workingShelfEnabled: true,
+  });
+  expect(workingThreads).toEqual([]);
+  expect(waitingThreads.map((row) => row.id).toSorted()).toEqual(
+    [blocked.id, "resumes-later"].toSorted(),
+  );
+  expect(activeThreads.map((row) => row.id)).toEqual(["reset-passed"]);
+});
+
 it("swaps Snooze into full swipe without promoting the second button when snooze is gated", () => {
   const swipes = changeThreadSwipe(DEFAULT_THREAD_SWIPES, "full", "snooze");
   expect(swipes).toEqual({ full: "snooze", secondary: "settle" });
