@@ -306,6 +306,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   },
   openSystemSettings: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL, pane),
+  writeHeapSnapshots: () => ipcRenderer.invoke(IpcChannels.WRITE_HEAP_SNAPSHOTS_CHANNEL, undefined),
+  revealHeapSnapshot: (path: string) =>
+    ipcRenderer.invoke(IpcChannels.REVEAL_HEAP_SNAPSHOT_CHANNEL, path),
   probeRemoteEditors: () => ipcRenderer.invoke(IpcChannels.PROBE_REMOTE_EDITORS_CHANNEL, undefined),
   pasteAsText: (threadPopoutName) =>
     ipcRenderer.invoke(IpcChannels.PASTE_AS_TEXT_CHANNEL, threadPopoutName),

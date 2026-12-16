@@ -23662,5 +23662,18 @@
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
-  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
+  "cb2a7b300a6ffe88": "¿Guardar instantáneas de memoria de la app de escritorio y de esta ventana? Cada proceso se congela unos segundos mientras escribe y necesita brevemente tanta memoria libre como la que ya usa. Los archivos pueden contener secretos como tokens de acceso.",
+  "be147be7a851ad01": "¿Guardar una instantánea de memoria del servidor? Se congela unos segundos mientras escribe y necesita brevemente tanta memoria libre como la que ya usa. El archivo puede contener secretos como tokens de acceso.",
+  "051d3fdbed1208a9": "¿Guardar instantáneas de memoria del servidor, la app de escritorio y esta ventana? Cada proceso se congela unos segundos mientras escribe y necesita brevemente tanta memoria libre como la que ya usa. Los archivos pueden contener secretos como tokens de acceso.",
+  "3f1405dfc0a94999": "No se pudo guardar la instantánea del servidor.",
+  "e69c36995d0f19d0": "Esta ventana",
+  "9c70134f0c48d7cf": "No se pudieron guardar las instantáneas del escritorio.",
+  "1810f0afcb95be63": "Instantáneas de memoria",
+  "11729c848d1f9935": ["Puede quedar un archivo parcial en ", ["path"], "."],
+  "443015dceebcf63e": "Mostrar en carpeta",
+  "d014908295f06746": "Guardando instantánea…",
+  "98aff8e94f115927": "Guardar instantánea de memoria",
+  "3c34fd67afa09c78": "Una instantánea de memoria registra lo que un proceso tiene en memoria, para averiguar por qué usa tanta. Cada proceso se congela unos segundos mientras escribe y necesita brevemente tanta memoria libre como la que ya usa. Las instantáneas se guardan en la carpeta de registros.",
+  "48d7b2d67735ea53": "Las instantáneas pueden contener secretos como tokens de acceso y texto de mensajes. Compártelas solo con personas a las que confiarías tu cuenta."
 }

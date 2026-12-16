@@ -23671,5 +23671,18 @@
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
+  "cb2a7b300a6ffe88": "Salvar snapshots de memória do app de desktop e desta janela? Cada processo congela por alguns segundos enquanto grava e precisa brevemente de tanta memória livre quanto já usa. Os arquivos podem conter segredos, como tokens de acesso.",
+  "be147be7a851ad01": "Salvar um snapshot de memória do servidor? Ele congela por alguns segundos enquanto grava e precisa brevemente de tanta memória livre quanto já usa. O arquivo pode conter segredos, como tokens de acesso.",
+  "051d3fdbed1208a9": "Salvar snapshots de memória do servidor, do app de desktop e desta janela? Cada processo congela por alguns segundos enquanto grava e precisa brevemente de tanta memória livre quanto já usa. Os arquivos podem conter segredos, como tokens de acesso.",
+  "3f1405dfc0a94999": "Não foi possível salvar o snapshot do servidor.",
+  "e69c36995d0f19d0": "Esta janela",
+  "9c70134f0c48d7cf": "Não foi possível salvar os snapshots do desktop.",
+  "1810f0afcb95be63": "Snapshots de memória",
+  "11729c848d1f9935": ["Um arquivo parcial pode ter ficado em ", ["path"], "."],
+  "443015dceebcf63e": "Mostrar na pasta",
+  "d014908295f06746": "Salvando snapshot…",
+  "98aff8e94f115927": "Salvar snapshot de memória",
+  "3c34fd67afa09c78": "Um snapshot de memória registra o que um processo mantém na memória, para descobrir por que ele usa tanto. Cada processo congela por alguns segundos enquanto grava e precisa brevemente de tanta memória livre quanto já usa. Os snapshots vão para a pasta de logs.",
+  "48d7b2d67735ea53": "Snapshots podem conter segredos, como tokens de acesso e texto de mensagens. Compartilhe-os apenas com pessoas a quem você confiaria sua conta."
 }

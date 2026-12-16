@@ -2619,6 +2619,11 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:signal-process",
       tag: WS_METHODS.serverSignalProcess,
     }),
+    writeHeapSnapshot: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:write-heap-snapshot",
+      tag: WS_METHODS.serverWriteHeapSnapshot,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
     upsertScheduledTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:upsert",
       tag: WS_METHODS.scheduledTasksUpsert,

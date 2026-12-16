@@ -23733,5 +23733,22 @@
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
-  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen."
+  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
+  "cb2a7b300a6ffe88": "Speicherabbilder der Desktop-App und dieses Fensters speichern? Jeder Prozess friert beim Schreiben einige Sekunden ein und braucht kurzzeitig etwa so viel freien Arbeitsspeicher, wie er bereits nutzt. Die Dateien können Geheimnisse wie Zugriffstoken enthalten.",
+  "be147be7a851ad01": "Ein Speicherabbild des Servers speichern? Er friert beim Schreiben einige Sekunden ein und braucht kurzzeitig etwa so viel freien Arbeitsspeicher, wie er bereits nutzt. Die Datei kann Geheimnisse wie Zugriffstoken enthalten.",
+  "051d3fdbed1208a9": "Speicherabbilder des Servers, der Desktop-App und dieses Fensters speichern? Jeder Prozess friert beim Schreiben einige Sekunden ein und braucht kurzzeitig etwa so viel freien Arbeitsspeicher, wie er bereits nutzt. Die Dateien können Geheimnisse wie Zugriffstoken enthalten.",
+  "3f1405dfc0a94999": "Das Speicherabbild des Servers konnte nicht gespeichert werden.",
+  "e69c36995d0f19d0": "Dieses Fenster",
+  "9c70134f0c48d7cf": "Die Speicherabbilder der Desktop-App konnten nicht gespeichert werden.",
+  "1810f0afcb95be63": "Speicherabbilder",
+  "11729c848d1f9935": [
+    "Möglicherweise bleibt eine unvollständige Datei unter ",
+    ["path"],
+    " zurück."
+  ],
+  "443015dceebcf63e": "Im Ordner zeigen",
+  "d014908295f06746": "Speicherabbild wird gespeichert…",
+  "98aff8e94f115927": "Speicherabbild speichern",
+  "3c34fd67afa09c78": "Ein Speicherabbild hält fest, was ein Prozess im Arbeitsspeicher hat, um herauszufinden, warum er so viel nutzt. Jeder Prozess friert beim Schreiben einige Sekunden ein und braucht kurzzeitig etwa so viel freien Arbeitsspeicher, wie er bereits nutzt. Abbilder landen im Log-Ordner.",
+  "48d7b2d67735ea53": "Speicherabbilder können Geheimnisse wie Zugriffstoken und Nachrichtentext enthalten. Teile sie nur mit Personen, denen du dein Konto anvertrauen würdest."
 }

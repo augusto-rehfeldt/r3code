@@ -25363,5 +25363,18 @@
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
+  "cb2a7b300a6ffe88": "Zapisać zrzuty pamięci aplikacji desktopowej i tego okna? Każdy proces zamarza na kilka sekund podczas zapisu i chwilowo potrzebuje tyle wolnej pamięci, ile już używa. Pliki mogą zawierać sekrety, takie jak tokeny dostępu.",
+  "be147be7a851ad01": "Zapisać zrzut pamięci serwera? Zamarza on na kilka sekund podczas zapisu i chwilowo potrzebuje tyle wolnej pamięci, ile już używa. Plik może zawierać sekrety, takie jak tokeny dostępu.",
+  "051d3fdbed1208a9": "Zapisać zrzuty pamięci serwera, aplikacji desktopowej i tego okna? Każdy proces zamarza na kilka sekund podczas zapisu i chwilowo potrzebuje tyle wolnej pamięci, ile już używa. Pliki mogą zawierać sekrety, takie jak tokeny dostępu.",
+  "3f1405dfc0a94999": "Nie udało się zapisać zrzutu serwera.",
+  "e69c36995d0f19d0": "To okno",
+  "9c70134f0c48d7cf": "Nie udało się zapisać zrzutów aplikacji desktopowej.",
+  "1810f0afcb95be63": "Zrzuty pamięci",
+  "11729c848d1f9935": ["Częściowy plik może pozostać w ", ["path"], "."],
+  "443015dceebcf63e": "Pokaż w folderze",
+  "d014908295f06746": "Zapisywanie zrzutu…",
+  "98aff8e94f115927": "Zapisz zrzut pamięci",
+  "3c34fd67afa09c78": "Zrzut pamięci zapisuje, co proces trzyma w pamięci, aby ustalić, dlaczego zużywa jej tak dużo. Każdy proces zamarza na kilka sekund podczas zapisu i chwilowo potrzebuje tyle wolnej pamięci, ile już używa. Zrzuty trafiają do folderu logów.",
+  "48d7b2d67735ea53": "Zrzuty mogą zawierać sekrety, takie jak tokeny dostępu i treść wiadomości. Udostępniaj je tylko osobom, którym powierzyłbyś swoje konto."
 }

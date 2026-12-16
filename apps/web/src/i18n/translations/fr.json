@@ -23770,5 +23770,18 @@
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
+  "cb2a7b300a6ffe88": "Enregistrer des instantanés mémoire de l’app de bureau et de cette fenêtre ? Chaque processus se fige quelques secondes pendant l’écriture et a brièvement besoin d’autant de mémoire libre qu’il en utilise déjà. Les fichiers peuvent contenir des secrets comme des jetons d’accès.",
+  "be147be7a851ad01": "Enregistrer un instantané mémoire du serveur ? Il se fige quelques secondes pendant l’écriture et a brièvement besoin d’autant de mémoire libre qu’il en utilise déjà. Le fichier peut contenir des secrets comme des jetons d’accès.",
+  "051d3fdbed1208a9": "Enregistrer des instantanés mémoire du serveur, de l’app de bureau et de cette fenêtre ? Chaque processus se fige quelques secondes pendant l’écriture et a brièvement besoin d’autant de mémoire libre qu’il en utilise déjà. Les fichiers peuvent contenir des secrets comme des jetons d’accès.",
+  "3f1405dfc0a94999": "Impossible d’enregistrer l’instantané du serveur.",
+  "e69c36995d0f19d0": "Cette fenêtre",
+  "9c70134f0c48d7cf": "Impossible d’enregistrer les instantanés de l’app de bureau.",
+  "1810f0afcb95be63": "Instantanés mémoire",
+  "11729c848d1f9935": ["Un fichier partiel peut rester à ", ["path"], "."],
+  "443015dceebcf63e": "Afficher dans le dossier",
+  "d014908295f06746": "Enregistrement de l’instantané…",
+  "98aff8e94f115927": "Enregistrer un instantané mémoire",
+  "3c34fd67afa09c78": "Un instantané mémoire enregistre ce qu’un processus garde en mémoire, pour comprendre pourquoi il en utilise autant. Chaque processus se fige quelques secondes pendant l’écriture et a brièvement besoin d’autant de mémoire libre qu’il en utilise déjà. Les instantanés vont dans le dossier des journaux.",
+  "48d7b2d67735ea53": "Les instantanés peuvent contenir des secrets comme des jetons d’accès et le texte des messages. Ne les partagez qu’avec des personnes à qui vous confieriez votre compte."
 }

@@ -23499,5 +23499,18 @@
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
-  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
+  "cb2a7b300a6ffe88": "Spara minnesögonblicksbilder av skrivbordsappen och det här fönstret? Varje process fryser några sekunder medan den skriver och behöver kort lika mycket ledigt minne som den redan använder. Filerna kan innehålla hemligheter som åtkomsttoken.",
+  "be147be7a851ad01": "Spara en minnesögonblicksbild av servern? Den fryser några sekunder medan den skriver och behöver kort lika mycket ledigt minne som den redan använder. Filen kan innehålla hemligheter som åtkomsttoken.",
+  "051d3fdbed1208a9": "Spara minnesögonblicksbilder av servern, skrivbordsappen och det här fönstret? Varje process fryser några sekunder medan den skriver och behöver kort lika mycket ledigt minne som den redan använder. Filerna kan innehålla hemligheter som åtkomsttoken.",
+  "3f1405dfc0a94999": "Det gick inte att spara serverns ögonblicksbild.",
+  "e69c36995d0f19d0": "Det här fönstret",
+  "9c70134f0c48d7cf": "Det gick inte att spara skrivbordsappens ögonblicksbilder.",
+  "1810f0afcb95be63": "Minnesögonblicksbilder",
+  "11729c848d1f9935": ["En ofullständig fil kan finnas kvar på ", ["path"], "."],
+  "443015dceebcf63e": "Visa i mapp",
+  "d014908295f06746": "Sparar ögonblicksbild…",
+  "98aff8e94f115927": "Spara minnesögonblicksbild",
+  "3c34fd67afa09c78": "En minnesögonblicksbild visar vad en process håller i minnet, för att ta reda på varför den använder så mycket. Varje process fryser några sekunder medan den skriver och behöver kort lika mycket ledigt minne som den redan använder. Ögonblicksbilderna hamnar i loggmappen.",
+  "48d7b2d67735ea53": "Ögonblicksbilder kan innehålla hemligheter som åtkomsttoken och meddelandetext. Dela dem bara med personer du skulle anförtro ditt konto."
 }
