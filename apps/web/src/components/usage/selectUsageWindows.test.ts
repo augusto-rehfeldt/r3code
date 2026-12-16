@@ -6,7 +6,7 @@ it("shows exactly the chosen window kinds, including none", () => {
   const weekly = { kind: "weekly" } as const;
   const monthly = { kind: "monthly" } as const;
   const all = [session, weekly, weekly, monthly];
-  expect(selectUsageWindows(all, ["session", "weekly", "monthly", "other"])).toEqual(all);
+  expect(selectUsageWindows(all, ["session", "weekly", "monthly"])).toEqual(all);
   expect(selectUsageWindows(all, ["weekly"])).toEqual([weekly, weekly]);
   expect(selectUsageWindows(all, ["session", "monthly"])).toEqual([session, monthly]);
   expect(selectUsageWindows(all, [])).toEqual([]);

@@ -148,7 +148,6 @@ it("switches providers with icons, shows Antigravity, and filters and inverts us
   await expect.element(screen.getByText("70%")).not.toBeInTheDocument();
 
   await windows.getByRole("button", { name: "Weekly" }).click();
-  await windows.getByRole("button", { name: "Other" }).click();
   await expect.element(screen.getByText("95%")).not.toBeInTheDocument();
   await expect.element(screen.getByText("Unavailable")).not.toBeInTheDocument();
   expect(localStorage.getItem("usage-bar-windows")).toBe("[]");

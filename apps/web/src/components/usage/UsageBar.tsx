@@ -40,7 +40,8 @@ import { usageLevelColor } from "./usageProviders";
 
 const MAX_PROVIDERS = 4;
 const Period = Schema.Literals(["both", "session", "weekly"]);
-const WindowKinds = Schema.Array(Schema.Literals(USAGE_WINDOW_KINDS));
+// Older saves may still list "other", which the bar no longer offers.
+const WindowKinds = Schema.Array(Schema.Literals([...USAGE_WINDOW_KINDS, "other"]));
 const Drivers = Schema.Array(Schema.String);
 
 const poolsAtom = Atom.make((get) =>
@@ -187,11 +188,12 @@ export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool
   const [legacyDriver] = useLocalStorage("usage-bar-provider", "", Schema.String);
   const [drivers, setDrivers] = useLocalStorage("usage-bar-providers", [], Drivers);
   const [legacyPeriod] = useLocalStorage("usage-bar-period", "both", Period);
-  const [kinds, setKinds] = useLocalStorage(
+  const [savedKinds, setKinds] = useLocalStorage(
     "usage-bar-windows",
     legacyPeriod === "both" ? USAGE_WINDOW_KINDS : [legacyPeriod],
     WindowKinds,
   );
+  const kinds = USAGE_WINDOW_KINDS.filter((kind) => savedKinds.includes(kind));
   const [numbersOnly, setNumbersOnly] = useLocalStorage(
     "usage-bar-numbers-only",
     true,
@@ -324,9 +326,6 @@ export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool
               <Toggle value="session">{gt({ context: "five-hour usage limit" })`5h`}</Toggle>
               <Toggle value="weekly">{gt({ context: "weekly usage limit" })`Weekly`}</Toggle>
               <Toggle value="monthly">{gt({ context: "monthly usage limit" })`Monthly`}</Toggle>
-              <Toggle value="other">
-                {gt({ context: "usage limits that are not 5-hour, weekly or monthly" })`Other`}
-              </Toggle>
             </ToggleGroup>
             <ToggleGroup
               aria-label={gt`Usage percentage`}
