@@ -1089,6 +1089,8 @@ function SubagentsStrip(props: {
   const gt = useGT();
   const expanded = useChatTabsStore((state) => state.subagentStripExpanded);
   const toggle = () => useChatTabsStore.getState().setSubagentStripExpanded(!expanded);
+  // With both kinds running, each gets a small heading and a rule between them.
+  const grouped = props.rows.length > 0 && props.work.length > 0;
   const commands = props.work.filter((item) => item.kind === "command").length;
   const otherWork = props.work.length - commands;
   const workSummary = [
@@ -1147,9 +1149,15 @@ function SubagentsStrip(props: {
         <div className="border-t border-border/60">
           <ScrollArea scrollFade className="max-h-64">
             <ul aria-label={gt`Background work`} className="m-0 flex list-none flex-col p-1.5">
+              {grouped ? <StripGroupHeading>{gt`Subagents`}</StripGroupHeading> : null}
               {props.rows.map((row) => (
                 <SubagentRowItem key={row.key} row={row} />
               ))}
+              {grouped ? (
+                <StripGroupHeading separated>
+                  {gt({ context: "heading: running background shell commands" })`Commands`}
+                </StripGroupHeading>
+              ) : null}
               {props.work.map((item) => (
                 <li
                   key={item.taskId}
@@ -1174,5 +1182,19 @@ function SubagentsStrip(props: {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function StripGroupHeading(props: { readonly separated?: boolean; readonly children: ReactNode }) {
+  return (
+    <li
+      aria-hidden
+      className={cn(
+        "px-2 pt-1 pb-0.5 text-2xs font-medium text-muted-foreground select-none",
+        props.separated && "mt-1 border-t border-border/60 pt-1.5",
+      )}
+    >
+      {props.children}
+    </li>
   );
 }
