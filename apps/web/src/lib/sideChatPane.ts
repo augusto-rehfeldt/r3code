@@ -13,10 +13,12 @@ import type { ToolCallDiffTarget } from "../diffPanelStore";
 import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
 import type { useNavigate } from "@tanstack/react-router";
 
+import { resolveChatTabHost, useChatTabsStore } from "../chatTabsStore";
 import { getClientSettings } from "../hooks/useSettings";
 import { linkedThreadRouteParams } from "../linkedThreadSurface";
 import { isElementOfAnyWindow } from "./ownerWindow";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
+import { readThreadShell } from "../state/entities";
 import { isThreadPoppedOut } from "../threadPopoutStore";
 
 /** Whether an event started in the side chat pane (`data-side-chat-pane`), which the main chat ignores. */
@@ -76,8 +78,24 @@ function canOpenThreadInPanel(
 }
 
 /**
- * Opens a side chat or subagent where the click asked: as a tab beside `panelRef`, the thread the
- * click happened in, or on the main screen through `navigate`. Returns where it went.
+ * Opens a subagent as a chat tab to the right of the thread that started it, then shows it. A
+ * subagent opened from another tab joins that tab's row.
+ */
+export function openSubagentTab(input: {
+  readonly threadRef: ScopedThreadRef;
+  readonly panelRef: ScopedThreadRef;
+  readonly navigate: (threadRef: ScopedThreadRef) => void;
+}) {
+  const tabs = useChatTabsStore.getState();
+  const host = resolveChatTabHost(tabs.tabsByHostKey, rightPanelHostRef(input.panelRef));
+  tabs.openTab(host, input.threadRef.threadId);
+  input.navigate(input.threadRef);
+}
+
+/**
+ * Opens a side chat or subagent where the click asked: beside `panelRef`, the thread the click
+ * happened in, or on the main screen through `navigate`. A side chat goes to the right panel; a
+ * subagent goes to a chat tab and the main screen. Returns where it went.
  */
 export function openSideThread(input: {
   readonly threadRef: ScopedThreadRef;
@@ -91,6 +109,15 @@ export function openSideThread(input: {
     intent: input.intent,
     panelAvailable: canOpenThreadInPanel(threadRef, panelRef),
   });
+  // Idle subagents can be missing from the loaded shells, so only a known side chat keeps the panel.
+  if (
+    target === "panel" &&
+    panelRef !== null &&
+    readThreadShell(threadRef)?.lineage.sideChat !== true
+  ) {
+    openSubagentTab({ ...input, panelRef });
+    return "main";
+  }
   if (target === "panel" && panelRef !== null) {
     useRightPanelStore.getState().openThread(panelRef, threadRef.threadId);
   } else {

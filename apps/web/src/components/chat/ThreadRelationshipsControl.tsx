@@ -1,3 +1,4 @@
+import { useChatTabsStore } from "../../chatTabsStore";
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -93,14 +94,7 @@ import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useOwnerWindow } from "../../lib/ownerWindow";
-import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
-import {
-  rightPanelHostRef,
-  selectThreadRightPanelState,
-  useRightPanelStore,
-  withoutConversationSurfaces,
-} from "../../rightPanelStore";
 
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
@@ -566,28 +560,9 @@ export function ThreadRelationshipsPanel(props: {
   const parentProjection = useQuietThreadProjection(parentRef)?.projection;
   const navigate = useNavigate();
   const view = useOwnerWindow();
-  const subagentsOpen = useRightPanelStore((state) => {
-    const stored = selectThreadRightPanelState(state.byThreadKey, rightPanelHostRef(ref));
-    const panel = view !== window ? withoutConversationSurfaces(stored) : stored;
-    return panel.isOpen && panel.activeSurfaceId === "subagents";
-  });
-  const toggleSubagents = () => {
-    const panels = useRightPanelStore.getState();
-    if (subagentsOpen) {
-      panels.setMaximized(rightPanelHostRef(ref), false);
-      panels.close(ref);
-      // Closing the panel can remount this button in the inline details card.
-      requestWorkspaceFocus(
-        {
-          area: "details",
-          selector: '[data-thread-details-panel="inline"] [data-lineage-subagents]',
-        },
-        view.document,
-      );
-    } else {
-      panels.open(ref, "subagents");
-    }
-  };
+  const subagentsOpen = useChatTabsStore((state) => state.subagentStripExpanded);
+  const toggleSubagents = () =>
+    useChatTabsStore.getState().setSubagentStripExpanded(!subagentsOpen);
   const onToggleSubagents = useStableCallback(toggleSubagents);
   const trigger = useSideThreadTrigger();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack);

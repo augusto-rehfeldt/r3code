@@ -367,6 +367,8 @@ import type {
 import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
+import { ChatThreadTabs } from "./chat/ChatThreadTabs";
+import { ThreadSubagentsPanel } from "./chat/ThreadSubagentsPanel";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
@@ -2504,7 +2506,6 @@ export default function ChatView(props: ChatViewProps) {
   useProactivePanels({
     threadRef: isServerThread && !embedded ? activeThreadRef : null,
     enabled: settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet && !embedded,
-    poppedOut,
     settingsHydrated: clientSettingsHydrated,
     threadDetailLoading,
     runningTurnId: activeRunningTurnId,
@@ -2520,7 +2521,6 @@ export default function ChatView(props: ChatViewProps) {
     pullRequestsSurfaceAvailable,
     visiblePullRequestCount,
     subagentsKey: proactiveSubagents.key,
-    activeSubagentsKey: proactiveSubagents.activeKey,
     hasActiveSubagents,
     onDiffPanelOpen,
   });
@@ -4132,6 +4132,7 @@ export default function ChatView(props: ChatViewProps) {
             />
           </header>
         )}
+        {poppedOut || embedded ? null : <ChatThreadTabs activeRef={activeThreadRef} />}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
@@ -4361,6 +4362,9 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {activeThreadRef === null || isDraftHeroState || embedded ? null : (
+                      <ThreadSubagentsPanel threadRef={activeThreadRef} variant="strip" />
+                    )}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>

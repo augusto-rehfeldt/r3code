@@ -23501,5 +23501,8 @@
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
-  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
+  "67beaee3e0d2bddd": "Väntar",
+  "9de2b94a5f70750e": "Trådflikar",
+  "79017253e4362596": ["Stäng ", ["_gt_1"]]
 }
