@@ -9,15 +9,15 @@ totals.
 A running R3 Code is six or seven processes. Private MB, sampled every minute for 17 minutes
 while agents were working:
 
-| Process                           | Private MB | Notes                                                        |
-| --------------------------------- | ---------- | ------------------------------------------------------------ |
-| Backend server (Node, in Electron) | 460–660    | Rises and falls with agent activity; garbage collection, not a leak. |
-| GPU process                       | 400–620    | Compositing for every window and preview.                    |
-| Renderer (main window)            | 300–360    | The web app.                                                 |
-| Second renderer                   | 500–630    | Only while a popout or preview window is open.               |
-| Main process                      | 155        | The Electron main bundle (6.3 MB of JavaScript).             |
-| Network service                   | 20–25      |                                                              |
-| Audio service                     | ~60 (116 MB working set) | Starts with the first notification sound, then stays.   |
+| Process                            | Private MB               | Notes                                                                |
+| ---------------------------------- | ------------------------ | -------------------------------------------------------------------- |
+| Backend server (Node, in Electron) | 460–660                  | Rises and falls with agent activity; garbage collection, not a leak. |
+| GPU process                        | 400–620                  | Compositing for every window and preview.                            |
+| Renderer (main window)             | 300–360                  | The web app.                                                         |
+| Second renderer                    | 500–630                  | Only while a popout or preview window is open.                       |
+| Main process                       | 155                      | The Electron main bundle (6.3 MB of JavaScript).                     |
+| Network service                    | 20–25                    |                                                                      |
+| Audio service                      | ~60 (116 MB working set) | Starts with the first notification sound, then stays.                |
 
 Total: about 1.4 GB private with one window, about 2 GB with a popout open.
 
@@ -28,10 +28,10 @@ starts the same browser, GPU, network and renderer processes Electron does.
 
 Two minimal shells loading the same page, hidden, four runs each:
 
-| Shell                          | Processes | Private MB | Working set MB |
-| ------------------------------ | --------- | ---------- | -------------- |
-| Electron 44 (`BrowserWindow`)  | 4         | 220–235    | 375–383        |
-| wry 0.53 + WebView2 (Tauri's engine) | 7–8 | 204–220    | 418–447        |
+| Shell                                | Processes | Private MB | Working set MB |
+| ------------------------------------ | --------- | ---------- | -------------- |
+| Electron 44 (`BrowserWindow`)        | 4         | 220–235    | 375–383        |
+| wry 0.53 + WebView2 (Tauri's engine) | 7–8       | 204–220    | 418–447        |
 
 WebView2 is about 14 MB lighter in private memory and about 55 MB heavier in working set.
 

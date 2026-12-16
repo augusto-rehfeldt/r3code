@@ -14,6 +14,10 @@
   <a href="./docs/README.md">Docs</a>
 </p>
 
+<p align="center">
+  <img src="./.github/readme/r3/subagents.webp" width="100%" alt="R3 Code with a thread whose three subagents are running, listed above the composer, the Waiting shelf in the sidebar and the usage bar at the bottom" />
+</p>
+
 > [!IMPORTANT]
 > R3 Code is **not** affiliated with, endorsed by, or maintained by T3 Tools, Inc. It is built
 > from the MIT-licensed [T3 Code](https://github.com/pingdotgg/t3code) source code with a few
@@ -30,12 +34,45 @@ build is current upstream plus the branches below.
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `feat/provider-usage-bar` | Shows each provider's usage limits (for example Claude's 5-hour window) in a compact bar below the chat, colored green to red, up to four providers. |
 | `feat/waiting-shelf`      | A Waiting shelf for stalled threads, and the working subagents listed above the composer, each opening as a chat tab.                                |
+| `feat/r3-thread-usage`    | A token count beside each thread's title, and a breakdown in thread details by main model, subagents, compaction and workflows.                      |
+| `feat/r3-settle-guard`    | Asks before settling a thread that is still working or waiting, since its agent keeps running.                                                       |
 | `feat/r3-update-guard`    | Holds a desktop update until running tasks finish, so an install never cuts off an agent mid-task.                                                   |
 | `feat/r3-branding`        | The R3 Code name and icons, as the T3 Code trademark policy asks of published forks.                                                                 |
 | `feat/r3-packaging`       | Its own app id, install folder and installer, so R3 Code never installs over T3 Code.                                                                |
-| `feat/r3-cli-release`     | The `t3` command line downloads its releases from this repository.                                                                                  |
+| `feat/r3-cli-release`     | The `t3` command line downloads its releases from this repository.                                                                                   |
 
 [`.github/r3-branches.txt`](./.github/r3-branches.txt) lists the branches every build carries.
+
+## What it looks like
+
+All screenshots use invented projects and threads.
+
+**Usage bar.** Each provider's remaining session and weekly limits, below the chat.
+
+<img src="./.github/readme/r3/usage-bar.webp" width="100%" alt="The usage bar below the composer showing Claude at 66% and 19% left and Codex at 88% and 43% left" />
+
+**Working and Waiting shelves.** Threads that are running sit under Working. Threads that need
+something sit under Waiting: out of usage (Limited), a background command, or another thread.
+
+<img src="./.github/readme/r3/waiting-shelf.webp" width="300" alt="The sidebar with a Working shelf holding one thread with three subagents and a Waiting shelf holding three threads" />
+
+**Subagents above the composer.** The subagents a thread started, with their status and run
+time. Clicking one opens it as a chat tab next to its parent.
+
+<img src="./.github/readme/r3/subagents.webp" width="100%" alt="Three running subagents listed above the composer and in the thread's lineage card" />
+
+**Thread tokens.** The thread's total beside its title, and where the tokens went.
+
+<img src="./.github/readme/r3/thread-tokens.webp" width="100%" alt="A 467k token chip beside the thread title and a Thread tokens breakdown in thread details" />
+
+**Settle guard.** Settling a thread that is still working or waiting asks first.
+
+<img src="./.github/readme/r3/settle-confirm.webp" width="70%" alt="A dialog asking whether to settle a thread that is still working or waiting" />
+
+**Update guard.** A downloaded update waits until running tasks finish. You can still install it
+right away.
+
+<img src="./.github/readme/r3/update-guard.webp" width="80%" alt="Settings, About: Update will install when tasks finish, with an Install now anyway button" />
 
 ## Install
 
