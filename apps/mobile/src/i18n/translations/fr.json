@@ -14444,5 +14444,15 @@
     "Maintenez le doigt sur un espace vide de l’écran d’accueil, touchez Widgets et ajoutez Custom Widget de T3 Code. Choisissez ensuite « ",
     ["title"],
     " »."
-  ]
+  ],
+  "0668127573310264": "En attente",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " fil en attente"], "other": [["count"], " fils en attente"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Réduit les fils en attente.",
+  "d5b7c7300bde3c23": "Développe les fils en attente."
 }

@@ -14436,5 +14436,15 @@
     "Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von T3 Code hinzu. Wähle dann „",
     ["title"],
     "“."
-  ]
+  ],
+  "0668127573310264": "Wartend",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " wartender Thread"], "other": [["count"], " wartende Threads"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Klappt die wartenden Threads ein.",
+  "d5b7c7300bde3c23": "Klappt die wartenden Threads aus."
 }

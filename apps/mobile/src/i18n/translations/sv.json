@@ -14252,5 +14252,15 @@
     "Håll fingret på en tom plats på hemskärmen, tryck på Widgetar och lägg till Custom Widget från T3 Code. Välj sedan ”",
     ["title"],
     "”."
-  ]
+  ],
+  "0668127573310264": "Väntar",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " väntande tråd"], "other": [["count"], " väntande trådar"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Fäller ihop de väntande trådarna.",
+  "d5b7c7300bde3c23": "Fäller ut de väntande trådarna."
 }
