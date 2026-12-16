@@ -111,27 +111,6 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   return "ready";
 }
 
-/**
- * Each thread's earliest upcoming scheduled run, from the tasks that post into it.
- * Paused and policy-blocked tasks, and tasks with no next run (webhooks), are left out.
- */
-export function nextScheduledRunByThread(
-  tasks: ReadonlyArray<
-    Pick<ScheduledTask, "threadId" | "enabled" | "nextRunAt" | "blockedByPolicy">
-  >,
-): ReadonlyMap<ThreadId, string> {
-  const next = new Map<ThreadId, string>();
-  for (const task of tasks) {
-    if (task.threadId === null || task.nextRunAt === null) continue;
-    if (!task.enabled || task.blockedByPolicy !== undefined) continue;
-    const current = next.get(task.threadId);
-    if (current === undefined || Date.parse(task.nextRunAt) < Date.parse(current)) {
-      next.set(task.threadId, task.nextRunAt);
-    }
-  }
-  return next;
-}
-
 /** Row status: a failure the user has already opened settles to ready, like Done. */
 export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
   const status = resolveThreadListStatus(thread);
@@ -164,4 +143,25 @@ export function shouldRecedeThreadListRow(input: {
     return !input.isUnread && !input.isWoke;
   }
   return false;
+}
+
+/**
+ * Each thread's earliest upcoming scheduled run, from the tasks that post into it.
+ * Paused and policy-blocked tasks, and tasks with no next run (webhooks), are left out.
+ */
+export function nextScheduledRunByThread(
+  tasks: ReadonlyArray<
+    Pick<ScheduledTask, "threadId" | "enabled" | "nextRunAt" | "blockedByPolicy">
+  >,
+): ReadonlyMap<ThreadId, string> {
+  const next = new Map<ThreadId, string>();
+  for (const task of tasks) {
+    if (task.threadId === null || task.nextRunAt === null) continue;
+    if (!task.enabled || task.blockedByPolicy !== undefined) continue;
+    const current = next.get(task.threadId);
+    if (current === undefined || Date.parse(task.nextRunAt) < Date.parse(current)) {
+      next.set(task.threadId, task.nextRunAt);
+    }
+  }
+  return next;
 }
