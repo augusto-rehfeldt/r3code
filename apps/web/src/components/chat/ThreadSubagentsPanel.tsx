@@ -86,6 +86,7 @@ import { AgentElapsed, WorkflowMemberElapsed } from "./AgentElapsed";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { phaseElapsed } from "./ThreadLineageWorkflowRow";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
+import { SubagentTokensLabel, useSubagentNonCachedTokens } from "./ThreadTokenUsage";
 import { EnvironmentSubagentAvatar } from "./V2LifecycleRow";
 import {
   resolvePanelSubagentStopTarget,
@@ -447,6 +448,11 @@ function SubagentRowItem(props: {
     workflowGroup !== null && row.subtreeActive,
   );
   const [phaseOpen, setPhaseOpen] = useState<ReadonlyMap<number, boolean>>(() => new Map());
+  const nonCachedTokens = useSubagentNonCachedTokens(
+    ctx.threadRef.environmentId,
+    childThreadId,
+    rawSubagent ?? subagent,
+  );
 
   if (subagent?.remoteChild !== undefined) {
     return (
@@ -665,9 +671,10 @@ function SubagentRowItem(props: {
           />
         }
         meta={
-          modelLabel || branchLabel || preview ? (
+          modelLabel || branchLabel || preview || nonCachedTokens !== null ? (
             <>
               {modelLabel ? <span className="shrink-0">{modelLabel}</span> : null}
+              {nonCachedTokens !== null ? <SubagentTokensLabel tokens={nonCachedTokens} /> : null}
               {branchLabel ? (
                 <span className="inline-flex min-w-0 max-w-28 shrink-0 items-center gap-0.5 font-mono">
                   <GitBranchIcon aria-hidden className="size-2.5 shrink-0" />
@@ -681,7 +688,7 @@ function SubagentRowItem(props: {
                     failed ? "text-destructive/90" : "text-muted-foreground/85",
                   )}
                 >
-                  {modelLabel || branchLabel ? `· ${preview}` : preview}
+                  {modelLabel || branchLabel || nonCachedTokens !== null ? `· ${preview}` : preview}
                 </span>
               ) : null}
             </>

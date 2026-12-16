@@ -1194,6 +1194,14 @@ export const OrchestrationV2Subagent = Schema.Struct({
   parked: Schema.optional(Schema.Literal(true)),
   progress: Schema.optional(Schema.String),
   workflow: Schema.optional(OrchestrationV2SubagentWorkflow),
+  /** Tokens a provider-native agent reported when it ended; input includes cache reads and writes. */
+  usage: Schema.optional(
+    Schema.Struct({
+      inputTokens: NonNegativeInt,
+      cachedInputTokens: NonNegativeInt,
+      outputTokens: NonNegativeInt,
+    }),
+  ),
   result: Schema.NullOr(Schema.String),
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),

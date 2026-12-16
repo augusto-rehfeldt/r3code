@@ -47,6 +47,20 @@ export function tokenTotal(tokens: TokenTotals): number {
   return tokens.input + tokens.output;
 }
 
+export function nonCachedTokens(tokens: TokenTotals): number {
+  return tokens.input - tokens.cachedInput + tokens.output;
+}
+
+/** Every token the thread's own turns sent or received outside the prompt cache; workflows report no split. */
+export function threadNonCachedTokens(usage: ThreadTokenUsage): number {
+  return (
+    [...usage.main, ...usage.nativeSubagents].reduce(
+      (sum, row) => sum + nonCachedTokens(row.tokens),
+      0,
+    ) + (usage.other ? nonCachedTokens(usage.other) : 0)
+  );
+}
+
 export function summarizeThreadTokenUsage(
   projection: Pick<
     ThreadStructure,
@@ -94,6 +108,36 @@ export function summarizeThreadTokenUsage(
       title: nativeTitle ?? "",
     });
   }
+
+  // Agents that reported their own usage at the end; a provider's lump sum already counts them.
+  const rolledBack = new Set(
+    projection.runs.filter((run) => run.status === "rolled_back").map((run) => run.id),
+  );
+  let reported = EMPTY;
+  for (const subagent of projection.subagents) {
+    const usage = subagent.usage;
+    if (usage === undefined || subagent.workflow) continue;
+    if (subagent.runId !== null && rolledBack.has(subagent.runId)) continue;
+    if (subagent.providerThreadId !== null && native.has(subagent.providerThreadId)) continue;
+    const tokens = {
+      input: usage.inputTokens,
+      cachedInput: usage.cachedInputTokens,
+      output: usage.outputTokens,
+    };
+    reported = add(reported, tokens);
+    native.set(subagent.id, {
+      key: subagent.id,
+      driver: subagent.driver,
+      model: subagent.model,
+      tokens,
+      title: subagent.title ?? subagent.prompt.slice(0, 80),
+    });
+  }
+  other = {
+    input: Math.max(0, other.input - reported.input),
+    cachedInput: 0,
+    output: Math.max(0, other.output - reported.output),
+  };
 
   const workflows = projection.subagents.flatMap((subagent) =>
     subagent.workflow?.totalTokens

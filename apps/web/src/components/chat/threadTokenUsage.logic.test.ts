@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { summarizeThreadTokenUsage } from "./threadTokenUsage.logic";
+import { summarizeThreadTokenUsage, threadNonCachedTokens } from "./threadTokenUsage.logic";
 
 type Projection = Parameters<typeof summarizeThreadTokenUsage>[0];
 
@@ -30,7 +30,7 @@ describe("summarizeThreadTokenUsage", () => {
       ],
       providerTurns: [
         turn("t1", "main", 1000, 200, { otherUsage: { inputTokens: 50, outputTokens: 5 } }),
-        turn("t2", "main", 3000, 100),
+        turn("t2", "main", 3000, 100, { cachedInputTokens: 2500 }),
         turn("t3", "native", 400, 40),
         turn("t4", "main", 9, 9, { localCommand: true }),
       ],
@@ -52,6 +52,18 @@ describe("summarizeThreadTokenUsage", () => {
           prompt: "",
         },
         {
+          id: "s4",
+          origin: "provider_native",
+          providerThreadId: null,
+          childThreadId: "mirror",
+          runId: null,
+          driver: "claudeAgent",
+          model: "claude-haiku-5-5",
+          title: "Search",
+          prompt: "",
+          usage: { inputTokens: 30, cachedInputTokens: 20, outputTokens: 2 },
+        },
+        {
           id: "s3",
           origin: "app_owned",
           providerThreadId: null,
@@ -69,15 +81,20 @@ describe("summarizeThreadTokenUsage", () => {
       expect.objectContaining({
         driver: "claudeAgent",
         model: "claude-opus-5-5",
-        tokens: { input: 4000, cachedInput: 0, output: 300 },
+        tokens: { input: 4000, cachedInput: 2500, output: 300 },
       }),
     ]);
     expect(usage.nativeSubagents).toEqual([
       expect.objectContaining({ title: "Explore", driver: "codex" }),
+      expect.objectContaining({
+        title: "Search",
+        tokens: { input: 30, cachedInput: 20, output: 2 },
+      }),
     ]);
-    expect(usage.other).toEqual({ input: 50, cachedInput: 0, output: 5 });
+    expect(usage.other).toEqual({ input: 20, cachedInput: 0, output: 3 });
     expect(usage.workflows).toEqual([{ key: "s3", title: "Audit", totalTokens: 700 }]);
     expect(usage.children).toEqual([{ threadId: "child", title: "Review" }]);
-    expect(usage.total).toBe(4300 + 440 + 55 + 700);
+    expect(usage.total).toBe(4300 + 440 + 32 + 23 + 700);
+    expect(threadNonCachedTokens(usage)).toBe(1800 + 440 + 12 + 23);
   });
 });

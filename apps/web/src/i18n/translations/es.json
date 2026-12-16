@@ -11843,6 +11843,7 @@
   "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " tokens"],
   "4f73bb754f116319": "Agente principal",
   "37e444f8d00ef5ab": "Subagentes nativos y compactación",
+  "684ca2f67242d56f": "tokens no almacenados en caché",
   "f5dfd8cd69fc27fd": "Se revocará el acceso a T3 Connect, se quitará cualquier túnel gestionado y quedará disponible una plaza de host. Las conexiones locales de tus dispositivos no cambian.",
   "7364ee75aca1673d": "Mejora en T3 Chat",
   "aba7671e39196e96": "No se pudieron cargar los entornos de T3 Connect",

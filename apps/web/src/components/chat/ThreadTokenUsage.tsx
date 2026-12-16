@@ -1,5 +1,10 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationV2Subagent,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CoinsIcon } from "lucide-react";
 
@@ -11,7 +16,9 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { UsageRow } from "./ThreadDetailsUsage";
 import {
+  nonCachedTokens,
   summarizeThreadTokenUsage,
+  threadNonCachedTokens,
   tokenTotal,
   type ThreadTokenUsage,
   type TokenTotals,
@@ -20,6 +27,57 @@ import {
 function useThreadTokenUsage(threadRef: ScopedThreadRef): ThreadTokenUsage | null {
   const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
   return projection === null ? null : summarizeThreadTokenUsage(projection);
+}
+
+/**
+ * Non-cached tokens of one subagent row: what the agent reported at its end, else its own thread's
+ * turns, else its provider-native turns on the parent. Null for workflows, which report no cache split, and before any usage.
+ */
+export function useSubagentNonCachedTokens(
+  environmentId: EnvironmentId,
+  childThreadId: ThreadId | null,
+  subagent: Pick<
+    OrchestrationV2Subagent,
+    "threadId" | "providerThreadId" | "workflow" | "usage"
+  > | null,
+): number | null {
+  const reported = subagent?.usage;
+  const native = childThreadId === null ? (subagent?.providerThreadId ?? null) : null;
+  const sourceThreadId =
+    subagent?.workflow || reported
+      ? null
+      : (childThreadId ?? (native !== null ? (subagent?.threadId ?? null) : null));
+  const projection =
+    useQuietThreadProjection(
+      sourceThreadId === null ? null : scopeThreadRef(environmentId, sourceThreadId),
+    )?.projection ?? null;
+  if (reported) {
+    const tokens = nonCachedTokens({
+      input: reported.inputTokens,
+      cachedInput: reported.cachedInputTokens,
+      output: reported.outputTokens,
+    });
+    return tokens > 0 ? tokens : null;
+  }
+  if (projection === null) return null;
+  const usage = summarizeThreadTokenUsage(projection);
+  const row = native === null ? null : usage.nativeSubagents.find((entry) => entry.key === native);
+  const tokens =
+    native === null ? threadNonCachedTokens(usage) : row ? nonCachedTokens(row.tokens) : 0;
+  return tokens > 0 ? tokens : null;
+}
+
+/** A subagent row's non-cached token count, for its meta line. */
+export function SubagentTokensLabel({ tokens }: { readonly tokens: number }) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  return (
+    <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
+      <CoinsIcon aria-hidden className="size-2.5" />
+      {formatContextWindowTokens(tokens, locale)}
+      <span className="sr-only">{gt`non-cached tokens`}</span>
+    </span>
+  );
 }
 
 function TokenBreakdown({ tokens }: { readonly tokens: TokenTotals }) {

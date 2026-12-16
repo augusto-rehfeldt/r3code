@@ -4707,6 +4707,30 @@ const CLAUDE_USAGE_TRAILER = /(?:^|\n)<usage>[^<]*<\/usage>\s*$/;
 const CLAUDE_AGENT_ID_TRAILER =
   /(?:^|\n)agentId: ([\w-]+) \(use SendMessage with to: '\1'[^\n]*\)\s*$/;
 
+// The Agent tool's structured result carries the agent's own API usage.
+function claudeSubagentUsage(
+  output: ClaudeNativeToolOutput,
+): OrchestrationV2Subagent["usage"] | undefined {
+  const value = claudeNativeToolOutputValue(output);
+  const usage =
+    typeof value === "object" && value !== null && !Array.isArray(value)
+      ? Reflect.get(value, "usage")
+      : undefined;
+  if (typeof usage !== "object" || usage === null) return undefined;
+  const count = (key: string) => {
+    const tokens = Reflect.get(usage, key);
+    return typeof tokens === "number" && Number.isFinite(tokens) && tokens > 0
+      ? Math.trunc(tokens)
+      : 0;
+  };
+  const cacheRead = count("cache_read_input_tokens");
+  const inputTokens = count("input_tokens") + count("cache_creation_input_tokens") + cacheRead;
+  const outputTokens = count("output_tokens");
+  return inputTokens + outputTokens === 0
+    ? undefined
+    : { inputTokens, cachedInputTokens: cacheRead, outputTokens };
+}
+
 function claudeSubagentResultText(output: ClaudeNativeToolOutput): string {
   const unwrapped = claudeSubagentRawResultText(output)
     .replace(CLAUDE_TOOLS_USED_NOTE, "")
@@ -9403,6 +9427,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly workflowName?: string;
           readonly workflowRunHandles?: OrchestrationV2WorkflowRunHandles;
           readonly result?: string | undefined;
+          readonly usage?: OrchestrationV2Subagent["usage"];
           readonly status: Extract<
             OrchestrationV2ExecutionNode["status"],
             "running" | "completed" | "failed" | "cancelled"
@@ -9558,6 +9583,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(input.progress === undefined ? {} : { progress: input.progress }),
             ...(workflowWithThreads === undefined ? {} : { workflow: workflowWithThreads }),
             ...(input.result === undefined ? {} : { result: input.result }),
+            ...(input.usage === undefined ? {} : { usage: input.usage }),
             ...(isReopen ? { startedAt: now } : {}),
             completedAt: input.status === "running" ? null : (priorTask?.completedAt ?? now),
             updatedAt: now,
@@ -13697,11 +13723,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ) {
               if (!claudeToolResultSettlesSubagent(toolResult, output)) continue;
               const result = claudeSubagentResultText(output);
+              const usage = claudeSubagentUsage(output);
               yield* updateClaudeSubagentNode({
                 context,
                 taskId: subagent.task.nativeTaskRef?.nativeId ?? String(subagent.task.id),
                 toolUseId: toolResult.tool_use_id,
                 ...(result.length === 0 ? {} : { result }),
+                ...(usage === undefined ? {} : { usage }),
                 status: isClaudeToolResultError(toolResult) ? "failed" : "completed",
               });
               continue;
