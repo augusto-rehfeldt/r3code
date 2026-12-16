@@ -602,13 +602,7 @@ export function ThreadDetailsTokens({
   );
   if (summary === null || summary.rows.length === 0) return null;
   const { rows, colors, cost, total } = summary;
-  const hit = cacheHitShare(summary.tokens);
   const share = (tokens: number) => (total > 0 ? tokens / total : 0);
-  const footer = [
-    ...(hit === null ? [] : [gt`${{ share: formatPercent(hit, 0, locale) }} cached`]),
-    ...(summary.turns > 0 ? [gt`Turns: ${{ turns: summary.turns.toLocaleString(locale) }}`] : []),
-    ...(cost === null ? [] : [gt`list-price estimate`]),
-  ];
   const drivers = [...new Set(rows.flatMap((row) => (row.driver === null ? [] : [row.driver])))];
   const totalLabel = (
     <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground tabular-nums">
@@ -634,28 +628,28 @@ export function ThreadDetailsTokens({
       headingId="thread-details-tokens-heading"
       title={gt`Thread tokens`}
       data-thread-details-compact-rows
-      actions={
-        total === 0 ? undefined : (
-          <>
-            {totalLabel}
-            {rows.length > 1 ? (
-              <Button
-                variant="ghost-muted"
-                size="icon-micro"
-                aria-expanded={breakdown}
-                aria-label={breakdown ? gt`Show the total only` : gt`Show tokens by agent`}
-                onClick={() => setBreakdown(!breakdown)}
-              >
-                <ChevronDownIcon
-                  aria-hidden
-                  className={cn("size-3 shrink-0 transition-transform", !breakdown && "-rotate-90")}
-                />
-              </Button>
-            ) : null}
-          </>
-        )
-      }
+      // The total speaks for itself; the title stays for screen readers only.
+      showHeading={false}
     >
+      {total > 0 ? (
+        <div className="mb-1 flex min-h-8 min-w-0 items-center justify-between gap-2 px-2.5">
+          {totalLabel}
+          {rows.length > 1 ? (
+            <Button
+              variant="ghost-muted"
+              size="icon-micro"
+              aria-expanded={breakdown}
+              aria-label={breakdown ? gt`Show the total only` : gt`Show tokens by agent`}
+              onClick={() => setBreakdown(!breakdown)}
+            >
+              <ChevronDownIcon
+                aria-hidden
+                className={cn("size-3 shrink-0 transition-transform", !breakdown && "-rotate-90")}
+              />
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {total > 0 && breakdown ? (
         <div className="mb-1.5 px-2.5">
           <ShareBar rows={rows} colors={colors} total={total} />
@@ -688,11 +682,6 @@ export function ThreadDetailsTokens({
             <TokenRow key={row.key} row={row} color={colors[index]!} share={share(row.total)} />
           ))}
         </div>
-      ) : null}
-      {footer.length > 0 ? (
-        <p className="mt-1 px-2.5 text-xs text-muted-foreground tabular-nums">
-          {footer.join(" · ")}
-        </p>
       ) : null}
     </ThreadDetailsSection>
   );
