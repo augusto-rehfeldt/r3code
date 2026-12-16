@@ -65,11 +65,6 @@ export function threadNonCachedTokens(usage: ThreadTokenUsage): number {
   );
 }
 
-/** Cached input tokens over all input tokens, or null before any input. */
-export function cacheHitShare(tokens: TokenTotals): number | null {
-  return tokens.input > 0 ? tokens.cachedInput / tokens.input : null;
-}
-
 /** List-price estimate in USD, or null when the model has no rate. */
 export function estimateCostUsd(
   tokens: TokenTotals,

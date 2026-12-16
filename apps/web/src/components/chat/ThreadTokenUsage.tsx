@@ -7,7 +7,8 @@ import type {
   ThreadId,
   UsageModelRate,
 } from "@t3tools/contracts";
-import { formatPercent, formatUsd } from "@t3tools/shared/usageFormat";
+import { formatModelSlugName } from "@t3tools/shared/model";
+import { formatUsd } from "@t3tools/shared/usageFormat";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import { BotIcon, ChevronDownIcon, CoinsIcon, LayersIcon, WorkflowIcon } from "lucide-react";
@@ -27,7 +28,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ProviderInstanceIcon, providerLogoColor } from "./ProviderInstanceIcon";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
-  cacheHitShare,
   estimateCostUsd,
   nonCachedTokens,
   summarizeThreadTokenUsage,
@@ -133,6 +133,11 @@ function useModelRates(environmentId: EnvironmentId, models: readonly string[]) 
   return rates === null ? null : new Map(rates.rates.map((rate) => [rate.model, rate]));
 }
 
+/** "claude-opus-5-5" as "Opus 5.5": the row's icon already names the provider. */
+function shortModelName(model: string | null): string | null {
+  return model === null ? null : formatModelSlugName(model).replace(/^Claude /, "");
+}
+
 function formatCost(value: number, locale: string | undefined) {
   return value > 0 && value < 0.01 ? `<${formatUsd(0.01, locale)}` : formatUsd(value, locale);
 }
@@ -172,90 +177,6 @@ interface TokenRowData {
   readonly colorDriver?: ProviderDriverKind | null;
 }
 
-function TokenDetails({
-  row,
-  color,
-  share,
-}: {
-  readonly row: TokenRowData;
-  readonly color: string;
-  readonly share: number | null;
-}) {
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  const hit = row.tokens ? cacheHitShare(row.tokens) : null;
-  const provider = driverLabel(row.driver);
-  return (
-    <div className="flex min-w-44 flex-col gap-0.5 text-xs">
-      <span className="flex items-center gap-1.5 text-foreground">
-        <span aria-hidden className="size-2 shrink-0 rounded-xs" style={{ background: color }} />
-        <span className="truncate">{row.label}</span>
-      </span>
-      {row.model !== null && row.model !== row.label ? (
-        <span className="text-muted-foreground">
-          {provider ? `${provider} · ${row.model}` : row.model}
-        </span>
-      ) : provider && row.kind === "main" ? (
-        <span className="text-muted-foreground">{provider}</span>
-      ) : null}
-      {row.tokens ? (
-        <>
-          <DetailLine label={gt`Input`} value={row.tokens.input.toLocaleString(locale)} />
-          {row.tokens.cachedInput > 0 ? (
-            <DetailLine
-              label={gt`Cached input`}
-              value={`${row.tokens.cachedInput.toLocaleString(locale)}${hit === null ? "" : ` · ${formatPercent(hit, 0, locale)}`}`}
-            />
-          ) : null}
-          <DetailLine label={gt`Output`} value={row.tokens.output.toLocaleString(locale)} />
-        </>
-      ) : (
-        <DetailLine label={gt`Tokens`} value={row.total.toLocaleString(locale)} />
-      )}
-      {row.turns > 0 ? (
-        <DetailLine label={gt`Turns`} value={row.turns.toLocaleString(locale)} />
-      ) : null}
-      {share !== null ? (
-        <DetailLine label={gt`Share of thread`} value={formatPercent(share, 0, locale)} />
-      ) : null}
-      {row.costUsd !== null ? (
-        <DetailLine label={gt`Estimated cost`} value={formatCost(row.costUsd, locale)} strong />
-      ) : row.tokens && row.kind !== "child" ? (
-        <span className="text-muted-foreground">{gt`No list price for this model.`}</span>
-      ) : null}
-      {row.cacheEstimated ? (
-        <span className="text-muted-foreground">
-          {gt`Cached share estimated from the main agent.`}
-        </span>
-      ) : null}
-      {row.pricedAs && row.costUsd !== null ? (
-        <span className="text-muted-foreground">
-          {gt`Priced at ${{ model: row.pricedAs }} rates.`}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function DetailLine({
-  label,
-  value,
-  strong = false,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly strong?: boolean;
-}) {
-  return (
-    <span className="flex justify-between gap-4">
-      <span className="text-muted-foreground">{label}</span>
-      <span className={cn("tabular-nums", strong ? "text-foreground" : "text-foreground/80")}>
-        {value}
-      </span>
-    </span>
-  );
-}
-
 function TokenRow({
   row,
   color,
@@ -271,44 +192,35 @@ function TokenRow({
   const locale = useFormattingLocale();
   const cost = row.costUsd === null ? null : formatCost(row.costUsd, locale);
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <div
-            tabIndex={0}
-            aria-label={[
-              gt`${{ label: row.label }}: ${{ tokens: row.total.toLocaleString(locale) }} tokens`,
-              ...(cost === null ? [] : [gt`Estimated cost ${{ cost }}`]),
-            ].join(". ")}
-            className="flex cursor-default flex-col gap-1 rounded-lg px-2.5 py-1.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
-          />
-        }
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
-          {icon ?? <RowIcon driver={row.driver} kind={row.kind} />}
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.label}</span>
-          <span className="shrink-0 whitespace-nowrap tabular-nums">
-            <span className="font-medium text-foreground/80">
-              <TokenCount nonCached={rowNonCached(row)} total={row.total} />
-            </span>
-            {cost !== null ? <span className="text-muted-foreground"> · {cost}</span> : null}
-          </span>
+    <div
+      role="group"
+      aria-label={[
+        gt`${{ label: row.label }}: ${{ tokens: row.total.toLocaleString(locale) }} tokens`,
+        ...(cost === null ? [] : [gt`Estimated cost ${{ cost }}`]),
+      ].join(". ")}
+      className="flex flex-col gap-1 px-2 py-1"
+    >
+      <span className="flex min-w-0 items-center gap-1.5">
+        {icon ?? <RowIcon driver={row.driver} kind={row.kind} />}
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.label}</span>
+        <span className="shrink-0 font-medium whitespace-nowrap text-foreground/80 tabular-nums">
+          <TokenCount nonCached={rowNonCached(row)} total={row.total} />
         </span>
-        {share !== null ? (
-          <span className="relative ms-[1.125rem] h-[3px] rounded-full bg-muted-foreground/20 forced-colors:outline">
-            {share > 0 ? (
-              <span
-                className="absolute inset-y-0 left-0 rounded-full forced-colors:bg-[Highlight]"
-                style={{ width: `max(${share * 100}%, 6px)`, background: color }}
-              />
-            ) : null}
-          </span>
+        {cost !== null ? (
+          <span className="w-12 shrink-0 text-end text-muted-foreground tabular-nums">{cost}</span>
         ) : null}
-      </TooltipTrigger>
-      <TooltipPopup side="left" sideOffset={16}>
-        <TokenDetails row={row} color={color} share={share} />
-      </TooltipPopup>
-    </Tooltip>
+      </span>
+      {share !== null ? (
+        <span className="relative ms-[1.125rem] h-[3px] rounded-full bg-muted-foreground/20 forced-colors:outline">
+          {share > 0 ? (
+            <span
+              className="absolute inset-y-0 left-0 rounded-full forced-colors:bg-[Highlight]"
+              style={{ width: `max(${share * 100}%, 6px)`, background: color }}
+            />
+          ) : null}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -326,7 +238,7 @@ function tokenRows(
     ...usage.main.map((row) => ({
       key: row.key,
       kind: "main" as const,
-      label: row.model ?? driverLabel(row.driver) ?? labels.mainAgent,
+      label: shortModelName(row.model) ?? driverLabel(row.driver) ?? labels.mainAgent,
       driver: row.driver,
       model: row.model,
       tokens: row.tokens,
@@ -447,7 +359,8 @@ function useThreadTokenSummary(
   ].toSorted();
   const rates = useModelRates(environmentId, models);
   if (usage === null) return null;
-  const labels = { mainAgent: gt`Main agent`, other: gt`Native subagents and compaction` };
+  // Native subagents and compaction, lumped: short, so the row keeps its numbers in view.
+  const labels = { mainAgent: gt`Main agent`, other: gt`Subagents` };
   const rows = [
     ...tokenRows(usage, rates, labels),
     ...children.flatMap((child, index): TokenRowData[] => {
@@ -605,7 +518,7 @@ export function ThreadDetailsTokens({
   const share = (tokens: number) => (total > 0 ? tokens / total : 0);
   const drivers = [...new Set(rows.flatMap((row) => (row.driver === null ? [] : [row.driver])))];
   const totalLabel = (
-    <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground tabular-nums">
+    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold text-foreground tabular-nums">
       {drivers.map((driver) => (
         <ProviderInstanceIcon
           key={driver}
@@ -615,12 +528,14 @@ export function ThreadDetailsTokens({
           iconClassName="size-3.5"
         />
       ))}
-      <span>
+      <span className="min-w-0 flex-1 truncate">
         <TokenCount nonCached={summary.nonCached} total={total} />
-        {cost !== null ? (
-          <span className="font-medium text-muted-foreground"> · {formatCost(cost, locale)}</span>
-        ) : null}
       </span>
+      {cost !== null ? (
+        <span className="shrink-0 font-medium text-muted-foreground">
+          {formatCost(cost, locale)}
+        </span>
+      ) : null}
     </span>
   );
   return (
@@ -632,7 +547,7 @@ export function ThreadDetailsTokens({
       showHeading={false}
     >
       {total > 0 ? (
-        <div className="mb-1 flex min-h-8 min-w-0 items-center justify-between gap-2 px-2.5">
+        <div className="flex min-h-7 min-w-0 items-center gap-2 px-2">
           {totalLabel}
           {rows.length > 1 ? (
             <Button
@@ -650,31 +565,10 @@ export function ThreadDetailsTokens({
           ) : null}
         </div>
       ) : null}
-      {total > 0 && breakdown ? (
-        <div className="mb-1.5 px-2.5">
+      {total > 0 ? (
+        <div className="mb-1 px-2">
           <ShareBar rows={rows} colors={colors} total={total} />
         </div>
-      ) : total > 0 ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <div
-                tabIndex={0}
-                aria-label={rows
-                  .map((row) => `${row.label}: ${formatContextWindowTokens(row.total, locale)}`)
-                  .join(", ")}
-                className="mb-1.5 cursor-default rounded-full px-2.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              />
-            }
-          >
-            <ShareBar rows={rows} colors={colors} total={total} />
-          </TooltipTrigger>
-          <TooltipPopup side="left" sideOffset={16}>
-            <div className="flex min-w-48 flex-col gap-1 text-xs">
-              <TokenLegend rows={rows} colors={colors} />
-            </div>
-          </TooltipPopup>
-        </Tooltip>
       ) : null}
       {breakdown ? (
         <div className="flex flex-col text-xs">
