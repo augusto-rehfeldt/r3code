@@ -14439,5 +14439,15 @@
     "“."
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "0668127573310264": "Wartend",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " wartender Thread"], "other": [["count"], " wartende Threads"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Klappt die wartenden Threads ein.",
+  "d5b7c7300bde3c23": "Klappt die wartenden Threads aus."
 }

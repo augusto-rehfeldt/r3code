@@ -14169,5 +14169,15 @@
     "”."
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
-  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill."
+  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+  "0668127573310264": "Waiting",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " waiting thread"], "other": [["count"], " waiting threads"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Collapses the waiting threads.",
+  "d5b7c7300bde3c23": "Expands the waiting threads."
 }
