@@ -1212,6 +1212,7 @@ export function buildThreadListItems(input: {
   readonly settledShelfExpanded?: boolean;
   readonly selectedThreadKey?: string | null;
   readonly queuedThreadKeys?: ReadonlySet<string>;
+  readonly scheduledThreadKeys?: ReadonlySet<string>;
   /** Whether the shelf may list a settled row yet; older settled rows load in pages. */
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
@@ -1244,6 +1245,7 @@ export function buildThreadListItems(input: {
     scopedProjectKeys,
     delegatedUnderParent: input.delegatedUnderParent,
     queuedThreadKeys: input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined,
+    scheduledThreadKeys: input.scheduledThreadKeys?.size ? input.scheduledThreadKeys : undefined,
     workingShelfEnabled,
     sortActiveBySend: projectFolders !== null,
     isWorking: input.isWorking,

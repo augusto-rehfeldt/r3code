@@ -2,7 +2,11 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type ScopedProjectRef,
+  scheduledTaskThreadMode,
+} from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   dropThreadContext,
@@ -13,7 +17,7 @@ import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import {
   DndContext,
@@ -166,7 +170,8 @@ import {
   readEnvironmentThreadGroupsEnabled,
 } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
-import { primaryServerKeybindingsAtom } from "../state/server";
+import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
+import { environmentAtomList, environmentIdsKey } from "../state/environmentAtomList";
 import { environmentProjects } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
@@ -437,6 +442,8 @@ interface SidebarThreadPartitionInput {
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly workingShelfEnabled: boolean;
+  /** Threads an enabled scheduled task continues; they wait in Waiting between runs. */
+  readonly scheduledThreadKeys: ReadonlySet<string>;
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
   // Snooze wakes and the Working shelf's exit grace depend on the clock, so the
@@ -511,6 +518,36 @@ function resolveDraggedSettledOrder(
   ]).map(threadShellKey);
 }
 
+const sidebarScheduledTasksAtom = environmentAtomList(
+  "web-sidebar-scheduled-tasks",
+  (environmentId) => serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+);
+
+const NO_SCHEDULED_THREADS: ReadonlySet<string> = new Set();
+
+/** Threads that wait for a scheduled run: an enabled task continuing them, or a run in flight. */
+function useScheduledThreadKeys(environmentIds: readonly EnvironmentId[]): ReadonlySet<string> {
+  const queries = useAtomValue(sidebarScheduledTasksAtom(environmentIdsKey(environmentIds)));
+  const keys = new Set<string>();
+  queries.forEach((query, index) => {
+    const environmentId = environmentIds[index];
+    const data = AsyncResult.getOrElse(query, () => null);
+    if (environmentId === undefined || data === null) return;
+    for (const task of data.tasks) {
+      if (task.threadId === null) continue;
+      const upcoming =
+        task.enabled &&
+        task.nextRunAt !== null &&
+        task.blockedByPolicy === undefined &&
+        scheduledTaskThreadMode(task) === "continue";
+      if (upcoming || task.lastRunInProgress === true || task.lastRunQueued === true) {
+        keys.add(scopedThreadKey(scopeThreadRef(environmentId, task.threadId)));
+      }
+    }
+  });
+  return keys.size === 0 ? NO_SCHEDULED_THREADS : keys;
+}
+
 function routeThreadOnly(
   threads: readonly EnvironmentThreadShell[],
   routeThreadKey: string | null,
@@ -550,6 +587,7 @@ function useSidebarThreads(input: {
     keepEmptyFolders: keepEmpty,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
+  const scheduledThreadKeys = useScheduledThreadKeys(connectedEnvironmentIds);
   // Folders already separate the work, so boring mode has no Working shelf.
   const workingShelfEnabled =
     useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
@@ -603,6 +641,7 @@ function useSidebarThreads(input: {
     connectedEnvironmentIds,
     optimisticDrop,
     workingShelfEnabled,
+    scheduledThreadKeys,
     sortActiveBySend: folderGroups !== null,
     clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
@@ -765,6 +804,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     serverConfigs,
     optimisticDrop,
     workingShelfEnabled,
+    scheduledThreadKeys,
     sortActiveBySend,
   } = input;
   const preciseNow = new Date().toISOString();
@@ -776,6 +816,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     scopedProjectKeys,
     delegatedUnderParent,
     workingShelfEnabled,
+    scheduledThreadKeys,
     sortActiveBySend,
     isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
@@ -814,7 +855,11 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
                 ? "pinned"
                 : optimisticDrop.section === "settled"
                   ? "settled"
-                  : shelvable && isThreadWaiting(projected, preciseNow)
+                  : shelvable &&
+                      isThreadWaiting(
+                        { ...projected, hasScheduledRun: scheduledThreadKeys.has(threadKey) },
+                        preciseNow,
+                      )
                     ? "waiting"
                     : shelvable && isThreadWorking(projected)
                       ? "working"

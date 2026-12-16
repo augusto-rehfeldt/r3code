@@ -167,10 +167,18 @@ export type PartitionableThread = Pick<
   Partial<
     Pick<
       EnvironmentThreadShell,
-      "blockedOnThreadWait" | "connectionPhase" | "limitRecovery" | "pendingBackgroundTasks"
+      | "blockedOnThreadWait"
+      | "connectionPhase"
+      | "limitRecovery"
+      | "pendingBackgroundTasks"
+      | "runningSubagentCount"
+      | "lastVisitedAt"
     >
   > & {
-    readonly source?: Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest">;
+    readonly source?: Pick<
+      EnvironmentThreadShell["source"],
+      "pendingRuntimeRequest" | "latestRunQuiet"
+    >;
   };
 
 export interface PartitionThreadListInput<T extends PartitionableThread> {
@@ -181,6 +189,8 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
   readonly delegatedUnderParent?: ReadonlySet<string> | undefined;
   /** Settled threads with queued offline outbox messages stay out of Settled. */
   readonly queuedThreadKeys?: ReadonlySet<string> | undefined;
+  /** Threads an enabled scheduled task continues, which wait for it between runs. */
+  readonly scheduledThreadKeys?: ReadonlySet<string> | undefined;
   readonly workingShelfEnabled?: boolean | undefined;
   /** Boring mode: sort active threads by user's latest message instead of order key. */
   readonly sortActiveBySend?: boolean | undefined;
@@ -243,7 +253,14 @@ export function partitionThreadList<T extends PartitionableThread>(
       settled: isSettled,
       pinned: isPinned,
       working: shelvable && checkWorking(thread),
-      waiting: shelvable && isThreadWaiting(thread, input.now),
+      waiting:
+        shelvable &&
+        isThreadWaiting(
+          input.scheduledThreadKeys?.has(key) === true
+            ? { ...thread, hasScheduledRun: true }
+            : thread,
+          input.now,
+        ),
     });
     sections[section].push(thread);
   }

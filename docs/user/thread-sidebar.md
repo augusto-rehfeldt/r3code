@@ -41,7 +41,7 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running collapse into a **Working** section below Active. Threads that are stalled rather than running go to a **Waiting** section below it: those waiting on another thread, on watched PRs or monitors, or on a usage limit they will resume after by themselves. Both return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
+Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running collapse into a **Working** section below Active. Threads that are stalled rather than running go to a **Waiting** section below it: those waiting on another thread, on subagents (running or queued), on watched PRs, monitors or background shells such as a dev server, on a scheduled task that continues the thread, or on a usage limit they will resume after by themselves. A finished thread whose result you have not opened yet stays in Active until you do. Both return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
 
 On web and desktop, drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 
