@@ -171,13 +171,11 @@ interface TokenRowData {
   readonly total: number;
   readonly turns: number;
   readonly costUsd: number | null;
-  /** The model whose rate priced a row that names none, such as a lump sum. */
-  readonly pricedAs?: string | null;
-  readonly cacheEstimated?: boolean;
   /** Whose color a row without a provider of its own takes. */
   readonly colorDriver?: ProviderDriverKind | null;
 }
 
+/** A row's hover card: its name, then four figures. */
 function TokenDetails({
   row,
   color,
@@ -190,54 +188,21 @@ function TokenDetails({
   const gt = useGT();
   const locale = useFormattingLocale();
   const hit = row.tokens ? cacheHitShare(row.tokens) : null;
-  const provider = driverLabel(row.driver);
   return (
-    <div className="flex min-w-44 flex-col gap-0.5 text-xs">
+    <div className="flex min-w-40 flex-col gap-0.5 text-xs">
       <span className="flex items-center gap-1.5 text-foreground">
         <span aria-hidden className="size-2 shrink-0 rounded-xs" style={{ background: color }} />
         <span className="truncate">{row.label}</span>
       </span>
-      {row.model !== null && shortModelName(row.model) !== row.label ? (
-        <span className="text-muted-foreground">
-          {provider ? `${provider} · ${shortModelName(row.model)}` : shortModelName(row.model)}
-        </span>
-      ) : provider && row.kind === "main" ? (
-        <span className="text-muted-foreground">{provider}</span>
-      ) : null}
-      {row.tokens ? (
-        <>
-          <DetailLine label={gt`Input`} value={row.tokens.input.toLocaleString(locale)} />
-          {row.tokens.cachedInput > 0 ? (
-            <DetailLine
-              label={gt`Cached input`}
-              value={`${row.tokens.cachedInput.toLocaleString(locale)}${hit === null ? "" : ` · ${formatPercent(hit, 0, locale)}`}`}
-            />
-          ) : null}
-          <DetailLine label={gt`Output`} value={row.tokens.output.toLocaleString(locale)} />
-        </>
-      ) : (
-        <DetailLine label={gt`Tokens`} value={row.total.toLocaleString(locale)} />
-      )}
-      {row.turns > 0 ? (
-        <DetailLine label={gt`Turns`} value={row.turns.toLocaleString(locale)} />
+      <DetailLine label={gt`Tokens`} value={formatContextWindowTokens(row.total, locale)} />
+      {hit !== null ? (
+        <DetailLine label={gt`Cached input`} value={formatPercent(hit, 0, locale)} />
       ) : null}
       {share !== null ? (
         <DetailLine label={gt`Share of thread`} value={formatPercent(share, 0, locale)} />
       ) : null}
       {row.costUsd !== null ? (
         <DetailLine label={gt`Estimated cost`} value={formatCost(row.costUsd, locale)} strong />
-      ) : row.tokens && row.kind !== "child" ? (
-        <span className="text-muted-foreground">{gt`No list price for this model.`}</span>
-      ) : null}
-      {row.cacheEstimated ? (
-        <span className="text-muted-foreground">
-          {gt`Cached share estimated from the main agent.`}
-        </span>
-      ) : null}
-      {row.pricedAs && row.costUsd !== null ? (
-        <span className="text-muted-foreground">
-          {gt`Priced at ${{ model: shortModelName(row.pricedAs) ?? row.pricedAs }} rates.`}
-        </span>
       ) : null}
     </div>
   );
@@ -279,6 +244,7 @@ function TokenRow({
   return (
     <Tooltip>
       <TooltipTrigger
+        delay={150}
         render={
           <div
             tabIndex={0}
@@ -335,12 +301,7 @@ function tokenRows(
     rates === null || model === null ? null : estimateCostUsd(tokens, rates.get(model));
   // Lump sums name no model; the thread's main model is the best guess at their rate.
   const lumpModel = usage.main[0]?.model ?? null;
-  const lumpRow = (
-    key: string,
-    label: string,
-    tokens: TokenTotals | null,
-    cacheEstimated: boolean,
-  ): TokenRowData[] =>
+  const lumpRow = (key: string, label: string, tokens: TokenTotals | null): TokenRowData[] =>
     tokens === null
       ? []
       : [
@@ -354,8 +315,6 @@ function tokenRows(
             total: tokenTotal(tokens),
             turns: 0,
             costUsd: price(lumpModel, tokens),
-            pricedAs: lumpModel,
-            cacheEstimated,
             colorDriver: usage.main[0]?.driver ?? null,
           },
         ];
@@ -395,8 +354,8 @@ function tokenRows(
       costUsd: price(row.model, row.tokens),
       colorDriver: usage.main[0]?.driver ?? null,
     })),
-    ...lumpRow("compaction", labels.compaction, usage.compaction, false),
-    ...lumpRow("other", labels.other, usage.other, usage.otherCacheEstimated),
+    ...lumpRow("compaction", labels.compaction, usage.compaction),
+    ...lumpRow("other", labels.other, usage.other),
     ...usage.workflows.map((workflow) => ({
       key: workflow.key,
       kind: "workflow" as const,
@@ -638,6 +597,7 @@ function ShareBar({
         row.total > 0 ? (
           <Tooltip key={row.key}>
             <TooltipTrigger
+              delay={150}
               render={
                 <span
                   aria-label={row.label}
