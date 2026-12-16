@@ -399,6 +399,51 @@ function TokenCount({ nonCached, total }: { readonly nonCached: number; readonly
   );
 }
 
+/**
+ * One row per subagent model: provider-native subagents, delegated threads and lump shares on
+ * the same model add up. A merged row takes the place of its first member.
+ */
+function mergeSubagentsByModel(
+  rows: readonly TokenRowData[],
+  labelFor: (model: string) => string,
+  unknownModelLabel: string,
+): TokenRowData[] {
+  const groups = new Map<string, TokenRowData[]>();
+  for (const row of rows) {
+    if (row.kind !== "subagent" && row.kind !== "child") continue;
+    const key = row.model ?? "";
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  const merged: TokenRowData[] = [];
+  const placed = new Set<string>();
+  for (const row of rows) {
+    if (row.kind !== "subagent" && row.kind !== "child") {
+      merged.push(row);
+      continue;
+    }
+    const key = row.model ?? "";
+    if (placed.has(key)) continue;
+    placed.add(key);
+    const members = groups.get(key)!;
+    const colored = members.find((member) => (member.colorDriver ?? member.driver) !== null);
+    merged.push({
+      key: `subagents:${key}`,
+      kind: "subagent",
+      label:
+        row.model === null ? unknownModelLabel : labelFor(shortModelName(row.model) ?? row.model),
+      // The bot icon tells it apart from the main agent's row; the color still follows the provider.
+      driver: null,
+      model: row.model,
+      tokens: sumTokens(members),
+      total: members.reduce((sum, member) => sum + member.total, 0),
+      turns: members.reduce((sum, member) => sum + member.turns, 0),
+      costUsd: sumCosts(members),
+      colorDriver: colored ? (colored.colorDriver ?? colored.driver) : null,
+    });
+  }
+  return merged;
+}
+
 function sumCosts(rows: readonly TokenRowData[]): number | null {
   const priced = rows.filter((row) => row.costUsd !== null);
   return priced.length === 0 ? null : priced.reduce((sum, row) => sum + row.costUsd!, 0);
@@ -458,28 +503,32 @@ function useThreadTokenSummary(
     subagentsOf: (model: string) =>
       gt({ context: "token row: subagents that ran on this model" })`${{ model }} subagents`,
   };
-  const rows = [
-    ...tokenRows(usage, rates, labels),
-    ...children.flatMap((child, index): TokenRowData[] => {
-      const childUsage = childUsages[index];
-      if (!childUsage || childUsage.total === 0) return [];
-      const childRows = tokenRows(childUsage, rates, labels);
-      const main = childUsage.main[0] ?? null;
-      return [
-        {
-          key: child.threadId,
-          kind: "child",
-          label: child.title,
-          driver: main?.driver ?? null,
-          model: main?.model ?? null,
-          tokens: sumTokens(childRows),
-          total: childUsage.total,
-          turns: childRows.reduce((sum, entry) => sum + entry.turns, 0),
-          costUsd: sumCosts(childRows),
-        },
-      ];
-    }),
-  ];
+  const rows = mergeSubagentsByModel(
+    [
+      ...tokenRows(usage, rates, labels),
+      ...children.flatMap((child, index): TokenRowData[] => {
+        const childUsage = childUsages[index];
+        if (!childUsage || childUsage.total === 0) return [];
+        const childRows = tokenRows(childUsage, rates, labels);
+        const main = childUsage.main[0] ?? null;
+        return [
+          {
+            key: child.threadId,
+            kind: "child",
+            label: child.title,
+            driver: main?.driver ?? null,
+            model: main?.model ?? null,
+            tokens: sumTokens(childRows),
+            total: childUsage.total,
+            turns: childRows.reduce((sum, entry) => sum + entry.turns, 0),
+            costUsd: sumCosts(childRows),
+          },
+        ];
+      }),
+    ],
+    labels.subagentsOf,
+    gt`Subagents`,
+  );
   return {
     rows,
     colors: rowColors(rows.map((row) => row.colorDriver ?? row.driver)),
