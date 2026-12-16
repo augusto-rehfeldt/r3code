@@ -269,7 +269,6 @@ function TokenRow({
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const tokens = formatContextWindowTokens(row.total, locale);
   const cost = row.costUsd === null ? null : formatCost(row.costUsd, locale);
   return (
     <Tooltip>
@@ -289,7 +288,9 @@ function TokenRow({
           {icon ?? <RowIcon driver={row.driver} kind={row.kind} />}
           <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.label}</span>
           <span className="shrink-0 whitespace-nowrap tabular-nums">
-            <span className="font-medium text-foreground/80">{tokens}</span>
+            <span className="font-medium text-foreground/80">
+              <TokenCount nonCached={rowNonCached(row)} total={row.total} />
+            </span>
             {cost !== null ? <span className="text-muted-foreground"> · {cost}</span> : null}
           </span>
         </span>
@@ -376,6 +377,27 @@ function tokenRows(
   ];
 }
 
+/** Tokens outside the prompt cache; workflows report a total only. */
+function rowNonCached(row: TokenRowData): number {
+  return row.tokens === null ? row.total : nonCachedTokens(row.tokens);
+}
+
+/** Non-cached tokens, then the full count dimmed when the cache made it larger. */
+function TokenCount({ nonCached, total }: { readonly nonCached: number; readonly total: number }) {
+  const locale = useFormattingLocale();
+  return (
+    <>
+      {formatContextWindowTokens(nonCached, locale)}
+      {total > nonCached ? (
+        <span className="font-normal text-muted-foreground/60">
+          {" / "}
+          {formatContextWindowTokens(total, locale)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function sumCosts(rows: readonly TokenRowData[]): number | null {
   const priced = rows.filter((row) => row.costUsd !== null);
   return priced.length === 0 ? null : priced.reduce((sum, row) => sum + row.costUsd!, 0);
@@ -400,6 +422,8 @@ interface ThreadTokenSummary {
   readonly colors: readonly string[];
   /** The thread's own tokens plus its app-owned subagent threads'. */
   readonly total: number;
+  /** The part of `total` sent or received outside the prompt cache. */
+  readonly nonCached: number;
   readonly cost: number | null;
   readonly tokens: TokenTotals;
   readonly turns: number;
@@ -450,6 +474,7 @@ function useThreadTokenSummary(
     rows,
     colors: rowColors(rows.map((row) => row.colorDriver ?? row.driver)),
     total: rows.reduce((sum, row) => sum + row.total, 0),
+    nonCached: rows.reduce((sum, row) => sum + rowNonCached(row), 0),
     cost: sumCosts(rows),
     tokens: sumTokens(rows),
     turns: rows.reduce((sum, row) => sum + row.turns, 0),
@@ -463,7 +488,6 @@ export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThrea
   const summary = useThreadTokenSummary(threadRef.environmentId, threadRef.threadId);
   if (summary === null || summary.total === 0) return null;
   const { rows, colors, cost } = summary;
-  const total = formatContextWindowTokens(summary.total, locale);
   return (
     <Tooltip>
       <TooltipTrigger
@@ -479,7 +503,9 @@ export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThrea
         }
       >
         <CoinsIcon aria-hidden className="size-3" />
-        {total}
+        <span>
+          <TokenCount nonCached={summary.nonCached} total={summary.total} />
+        </span>
         {cost !== null ? (
           <span className="text-muted-foreground/80">· {formatCost(cost, locale)}</span>
         ) : null}
@@ -490,22 +516,7 @@ export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThrea
             {gt`Tokens this thread used: ${{ tokens: summary.total.toLocaleString(locale) }}`}
           </span>
           <ShareBar rows={rows} colors={colors} total={summary.total} />
-          {rows
-            .filter((row) => row.kind === "main")
-            .map((row, index) => (
-              <span key={row.key} className="flex items-center gap-1.5 tabular-nums">
-                <span
-                  aria-hidden
-                  className="size-2 shrink-0 rounded-xs"
-                  style={{ background: colors[index] }}
-                />
-                <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.label}</span>
-                <span className="text-foreground/80">
-                  {formatContextWindowTokens(row.total, locale)}
-                  {row.costUsd !== null ? ` · ${formatCost(row.costUsd, locale)}` : ""}
-                </span>
-              </span>
-            ))}
+          <TokenLegend rows={rows} colors={colors} only="main" />
           {rows.some((row) => row.kind !== "main") ? (
             <span className="text-muted-foreground">
               {gt`Subagent details are in the thread details panel.`}
@@ -517,6 +528,35 @@ export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThrea
         </div>
       </TooltipPopup>
     </Tooltip>
+  );
+}
+
+/** One line per row: its color, label, tokens and cost. */
+function TokenLegend({
+  rows,
+  colors,
+  only,
+}: {
+  readonly rows: readonly TokenRowData[];
+  readonly colors: readonly string[];
+  readonly only?: TokenRowKind;
+}) {
+  const locale = useFormattingLocale();
+  return rows.map((row, index) =>
+    only !== undefined && row.kind !== only ? null : (
+      <span key={row.key} className="flex items-center gap-1.5 tabular-nums">
+        <span
+          aria-hidden
+          className="size-2 shrink-0 rounded-xs"
+          style={{ background: colors[index] }}
+        />
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.label}</span>
+        <span className="text-foreground/80">
+          <TokenCount nonCached={rowNonCached(row)} total={row.total} />
+          {row.costUsd !== null ? ` · ${formatCost(row.costUsd, locale)}` : ""}
+        </span>
+      </span>
+    ),
   );
 }
 
@@ -569,12 +609,24 @@ export function ThreadDetailsTokens({
     ...(summary.turns > 0 ? [gt`Turns: ${{ turns: summary.turns.toLocaleString(locale) }}`] : []),
     ...(cost === null ? [] : [gt`list-price estimate`]),
   ];
+  const drivers = [...new Set(rows.flatMap((row) => (row.driver === null ? [] : [row.driver])))];
   const totalLabel = (
-    <span className="text-sm font-semibold text-foreground tabular-nums">
-      {formatContextWindowTokens(total, locale)}
-      {cost !== null ? (
-        <span className="font-medium text-muted-foreground"> · {formatCost(cost, locale)}</span>
-      ) : null}
+    <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground tabular-nums">
+      {drivers.map((driver) => (
+        <ProviderInstanceIcon
+          key={driver}
+          driverKind={driver}
+          displayName={driverLabel(driver) ?? driver}
+          size="compact"
+          iconClassName="size-3.5"
+        />
+      ))}
+      <span>
+        <TokenCount nonCached={summary.nonCached} total={total} />
+        {cost !== null ? (
+          <span className="font-medium text-muted-foreground"> · {formatCost(cost, locale)}</span>
+        ) : null}
+      </span>
     </span>
   );
   return (
@@ -604,10 +656,31 @@ export function ThreadDetailsTokens({
         )
       }
     >
-      {total > 0 ? (
+      {total > 0 && breakdown ? (
         <div className="mb-1.5 px-2.5">
           <ShareBar rows={rows} colors={colors} total={total} />
         </div>
+      ) : total > 0 ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <div
+                tabIndex={0}
+                aria-label={rows
+                  .map((row) => `${row.label}: ${formatContextWindowTokens(row.total, locale)}`)
+                  .join(", ")}
+                className="mb-1.5 cursor-default rounded-full px-2.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              />
+            }
+          >
+            <ShareBar rows={rows} colors={colors} total={total} />
+          </TooltipTrigger>
+          <TooltipPopup side="left" sideOffset={16}>
+            <div className="flex min-w-48 flex-col gap-1 text-xs">
+              <TokenLegend rows={rows} colors={colors} />
+            </div>
+          </TooltipPopup>
+        </Tooltip>
       ) : null}
       {breakdown ? (
         <div className="flex flex-col text-xs">
