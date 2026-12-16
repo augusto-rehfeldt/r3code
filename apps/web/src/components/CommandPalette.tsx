@@ -1,3 +1,4 @@
+import { useChatTabsStore } from "../chatTabsStore";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -1815,7 +1816,6 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (activeThread != null) {
-    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
     const hasSubagents =
       activeThread.pendingBackgroundTasks.some((task) => task.kind === "subagent") ||
       (activeThread.runningSubagentCount ?? 0) > 0 ||
@@ -1832,7 +1832,7 @@ function OpenCommandPaletteDialog(props: {
       disabled: !hasSubagents,
       icon: <BotIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        useRightPanelStore.getState().open(threadRef, "subagents");
+        useChatTabsStore.getState().setSubagentStripExpanded(true);
       },
     });
   }

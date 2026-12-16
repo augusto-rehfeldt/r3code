@@ -1,6 +1,5 @@
 import type { RunId, ScopedThreadRef, ThreadLinkedPullRequest } from "@t3tools/contracts";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useEffect, useRef } from "react";
 import { useDiffPanelStore } from "../diffPanelStore";
 import {
@@ -9,12 +8,9 @@ import {
   useRightPanelStore,
   withPullRequestUrlHost,
 } from "../rightPanelStore";
-import { readThreadShell } from "../state/entities";
-import { isThreadPoppedOut } from "../threadPopoutStore";
 import type { TurnDiffSummary } from "../types";
 import {
   observeProactivePanelUserChoice,
-  resolveProactiveSubagentsOfferRevision,
   resolveProactiveTurnDiffAction,
   shouldOpenProactivePullRequest,
   shouldOpenProactiveSubagents,
@@ -36,7 +32,6 @@ export function useProactivePanels(input: {
   readonly threadRef: ScopedThreadRef | null;
   readonly enabled: boolean;
   /** The thread is in its own window, which shows no side chat or subagent tabs. */
-  readonly poppedOut: boolean;
   readonly settingsHydrated: boolean;
   readonly threadDetailLoading: boolean;
   readonly runningTurnId: RunId | null;
@@ -52,14 +47,12 @@ export function useProactivePanels(input: {
   readonly pullRequestsSurfaceAvailable: boolean;
   readonly visiblePullRequestCount: number;
   readonly subagentsKey: string | null;
-  readonly activeSubagentsKey: string | null;
   readonly hasActiveSubagents: boolean;
   readonly onDiffPanelOpen: (() => void) | undefined;
 }) {
   const {
     threadRef,
     enabled: proactivePanelsEnabledSetting,
-    poppedOut,
     settingsHydrated: clientSettingsHydrated,
     threadDetailLoading,
     runningTurnId: activeRunningTurnId,
@@ -75,7 +68,6 @@ export function useProactivePanels(input: {
     pullRequestsSurfaceAvailable,
     visiblePullRequestCount,
     subagentsKey: proactiveSubagentsKey,
-    activeSubagentsKey: proactiveActiveSubagentsKey,
     hasActiveSubagents,
     onDiffPanelOpen,
   } = input;
@@ -153,43 +145,7 @@ export function useProactivePanels(input: {
       subagentsKey: shouldDeferSubagents ? previousSubagentsKey : proactiveSubagentsKey,
     };
     let openedProactive = false;
-    const openSubagentsFirst =
-      eligibleSubagents &&
-      proactiveSubagentsKey !== null &&
-      !shouldDeferSubagents &&
-      (hasActiveSubagents || !hasSupportedPullRequest);
-    if (openSubagentsFirst) {
-      // A newly spawned active subagent reopens a closed panel mid-turn without stealing focus from an open tab.
-      const subagentsOfferRevision = resolveProactiveSubagentsOfferRevision({
-        previousSubagentsKey,
-        nextSubagentsKey: proactiveSubagentsKey,
-        activeSubagentsKey: proactiveActiveSubagentsKey,
-        panelIsOpen: openSurface !== null,
-        observedUserActionRevision: userActionRevision,
-        currentUserActionRevision: panels.getUserActionRevision(threadRef),
-      });
-      const activeChildRef =
-        openSurface?.kind === "thread"
-          ? scopeThreadRef(threadRef.environmentId, openSurface.threadId)
-          : null;
-      const activeThreadKind =
-        activeChildRef === null
-          ? null
-          : sideThreadKindOf(readThreadShell(activeChildRef)?.source ?? null);
-      openedProactive = panels.openProactive(
-        threadRef,
-        {
-          kind: "subagents",
-          key: proactiveSubagentsKey,
-          // A pop-out shows no conversation tabs, and a child in its own window leaves a placeholder here.
-          activeThreadYields:
-            poppedOut ||
-            (activeChildRef !== null && isThreadPoppedOut(activeChildRef)) ||
-            (activeThreadKind !== null && sideThreadComposer(activeThreadKind) === "read-only"),
-        },
-        subagentsOfferRevision,
-      );
-    }
+    // Subagents list above the composer and open as chat tabs, so they never take the panel.
     if (!openedProactive && eligibleLink && !shouldDeferLink && pullRequestsCapabilityKnown) {
       if (
         !followSelectedPullRequest &&
@@ -278,10 +234,8 @@ export function useProactivePanels(input: {
     latestRunSettled,
     linkedThreadPullRequest,
     onDiffPanelOpen,
-    poppedOut,
     proactivePanelsEnabledSetting,
     proactivePullRequestsKey,
-    proactiveActiveSubagentsKey,
     proactiveSubagentsKey,
     pullRequestsCapabilityKnown,
     pullRequestsSurfaceAvailable,

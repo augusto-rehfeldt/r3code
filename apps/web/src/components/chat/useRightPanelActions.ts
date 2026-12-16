@@ -1,3 +1,4 @@
+import { useChatTabsStore } from "../../chatTabsStore";
 import { useMessages, msg } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -193,7 +194,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const addPullRequestsSurfaceStable = useStableCallback(addPullRequestsSurface);
   const addSubagentsSurface = () => {
     if (!activeThreadRef || !subagentsSurfaceAvailable) return;
-    useRightPanelStore.getState().open(activeThreadRef, "subagents");
+    useChatTabsStore.getState().setSubagentStripExpanded(true);
   };
   const addSubagentsSurfaceStable = useStableCallback(addSubagentsSurface);
   const addDeviceSurface = () => {
