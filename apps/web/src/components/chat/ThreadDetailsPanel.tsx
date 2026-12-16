@@ -47,7 +47,9 @@ import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { cn } from "../../lib/utils";
-import { SlidersHorizontalIcon } from "lucide-react";
+import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
+import * as Schema from "effect/Schema";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsTokens } from "./ThreadTokenUsage";
 import {
@@ -106,6 +108,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
+  // Everything but Thread tokens folds under "More details" until opened.
+  const [moreOpen, setMoreOpen] = useLocalStorage(
+    "t3code:thread-details-more-open",
+    false,
+    Schema.Boolean,
+  );
   const t3File = useT3ProjectFileState(
     props.environmentId,
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
@@ -341,10 +349,43 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
         };
+        const foldable =
+          blocks.tokens !== null &&
+          Object.entries(blocks).some(([id, node]) => id !== "tokens" && node !== null);
+        const shownBlocks =
+          foldable && !moreOpen
+            ? (Object.fromEntries(
+                Object.entries(blocks).map(([id, node]) => [id, id === "tokens" ? node : null]),
+              ) as typeof blocks)
+            : blocks;
         return (
           <>
             <div className="group/details-items">
-              <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
+              <ThreadDetailsBlocks order={order} blocks={shownBlocks} density={density} />
+              {foldable ? (
+                <div className="border-t border-border/65 px-1.5 py-1">
+                  <ThreadDetailsControl
+                    size="xs"
+                    variant="ghost"
+                    part="row"
+                    panel
+                    aria-expanded={moreOpen}
+                    onClick={() => setMoreOpen(!moreOpen)}
+                  >
+                    <ChevronDownIcon
+                      aria-hidden
+                      className={cn(
+                        THREAD_DETAILS_PANEL_ICON_CLASS,
+                        "transition-transform",
+                        moreOpen && "rotate-180",
+                      )}
+                    />
+                    <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+                      {moreOpen ? <T>Fewer details</T> : <T>More details</T>}
+                    </span>
+                  </ThreadDetailsControl>
+                </div>
+              ) : null}
 
               {/* Shown only when no section above has content, so an emptied card can be refilled. */}
               <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">

@@ -17,6 +17,8 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 const decodeIssueLink = Schema.decodeUnknownSync(ThreadIssueLink);
+// R3 folds everything but Thread tokens under "More details"; these tests cover the rows inside.
+window.localStorage.setItem("t3code:thread-details-more-open", "true");
 const SCRATCH_ROOT = "/home/user/.t3/scratch";
 
 const state = vi.hoisted(() => ({
@@ -36,28 +38,6 @@ const t3File = vi.hoisted(() => ({
   cached: "",
   listeners: new Set<() => void>(),
 }));
-
-// R3 shows only Thread tokens by default; these tests cover the rows upstream shows.
-vi.mock(import("~/hooks/useSettings"), async (importOriginal) => {
-  const actual = await importOriginal();
-  const { THREAD_DETAILS_ITEMS } = await import("./threadDetailsItems");
-  const allItems = Object.fromEntries(
-    THREAD_DETAILS_ITEMS.filter(
-      (item) => !["tasks", "usage", "context", "machineLoad"].includes(item.id),
-    ).map((item) => [item.id, true]),
-  );
-  return {
-    ...actual,
-    useClientSettings: ((selector?: (settings: never) => unknown) =>
-      actual.useClientSettings((settings) => {
-        const shown = {
-          ...settings,
-          threadDetailsItems: { ...allItems, ...settings.threadDetailsItems },
-        };
-        return selector ? selector(shown as never) : shown;
-      })) as typeof actual.useClientSettings,
-  };
-});
 
 vi.mock(import("~/components/files/projectFilesQueryState"), async (importOriginal) => {
   const actual = await importOriginal();

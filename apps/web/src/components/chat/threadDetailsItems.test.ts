@@ -15,7 +15,7 @@ describe("thread details items", () => {
       items: { usage: false, repositories: false },
       usage: false,
       context: true,
-      gitActions: false,
+      gitActions: true,
     },
     {
       legacy: false,
@@ -31,8 +31,7 @@ describe("thread details items", () => {
     });
     expect(visibility.usage).toBe(row.usage);
     expect(visibility.context).toBe(row.context);
-    expect(visibility.servers).toBe(false);
-    expect(visibility.tokens).toBe(true);
+    expect(visibility.servers).toBe(true);
     expect(visibility.gitActions).toBe(row.gitActions);
     expect(visibility.repositories).toBe(false);
   });
@@ -58,9 +57,9 @@ describe("thread details items", () => {
         threadDetailsOrder: ["relationships", "retired", "environment", "branch", "relationships"],
       }),
     ).toEqual([
+      "tokens",
       "relationships",
       "tasks",
-      "tokens",
       "usage",
       "context",
       "machineLoad",
@@ -79,15 +78,15 @@ describe("thread details items", () => {
   it("saves an order equal to the default as empty", () => {
     const order = resolveThreadDetailsOrder({ threadDetailsOrder: [] });
     const moved = moveThreadDetailsBlock(order, "usage", "environment");
-    expect(moved[0]).toBe("usage");
+    expect(moved[1]).toBe("usage");
     expect(
       moveThreadDetailsBlock(
         resolveThreadDetailsOrder({ threadDetailsOrder: moved }),
         "usage",
-        "tokens",
+        "tasks",
       ),
     ).toEqual([]);
-    expect(moveThreadDetailsBlock(order, "environment", "workspace").slice(0, 2)).toEqual([
+    expect(moveThreadDetailsBlock(order, "environment", "workspace").slice(1, 3)).toEqual([
       "workspace",
       "environment",
     ]);

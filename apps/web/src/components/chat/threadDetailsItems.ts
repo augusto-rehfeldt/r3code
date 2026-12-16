@@ -4,30 +4,30 @@ import { msg } from "gt-react";
 
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
-  { id: "environment", label: msg("Environment"), defaultVisible: false },
-  { id: "workspace", label: msg("Local checkout or worktree"), defaultVisible: false },
-  { id: "openIn", label: msg("Open in editor"), defaultVisible: false },
-  { id: "scripts", label: msg("Project scripts"), defaultVisible: false },
-  { id: "branch", label: msg("Branch and pull request"), defaultVisible: false },
-  { id: "gitActions", label: msg("Git actions"), defaultVisible: false },
-  { id: "repositories", label: msg("Repositories"), defaultVisible: false },
+  { id: "environment", label: msg("Environment"), defaultVisible: true },
+  { id: "workspace", label: msg("Local checkout or worktree"), defaultVisible: true },
+  { id: "openIn", label: msg("Open in editor"), defaultVisible: true },
+  { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
+  { id: "branch", label: msg("Branch and pull request"), defaultVisible: true },
+  { id: "gitActions", label: msg("Git actions"), defaultVisible: true },
+  { id: "repositories", label: msg("Repositories"), defaultVisible: true },
   {
     id: "changes",
     label: msg({ context: "thread details item: version control changes" })`Changes`,
-    defaultVisible: false,
+    defaultVisible: true,
   },
   {
     id: "servers",
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
-    defaultVisible: false,
+    defaultVisible: true,
   },
-  { id: "automations", label: msg("Automations"), defaultVisible: false },
+  { id: "automations", label: msg("Automations"), defaultVisible: true },
   {
     id: "lineage",
     label: msg({ context: "thread details item: parent and child agents" })`Lineage`,
-    defaultVisible: false,
+    defaultVisible: true,
   },
-  { id: "sideChats", label: msg("Side chats"), defaultVisible: false },
+  { id: "sideChats", label: msg("Side chats"), defaultVisible: true },
   { id: "tasks", label: msg("Agent tasks"), defaultVisible: false },
   { id: "tokens", label: msg("Thread tokens"), defaultVisible: true },
   { id: "usage", label: msg("Usage limits"), defaultVisible: false },
@@ -55,7 +55,7 @@ const SPLIT_FROM = { repositories: "gitActions", workspace: "environment" } as c
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
   if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
   if (item.id === "repositories" || item.id === "workspace")
-    return settings.threadDetailsItems[SPLIT_FROM[item.id]] ?? false;
+    return settings.threadDetailsItems[SPLIT_FROM[item.id]] ?? true;
   return item.defaultVisible;
 }
 
@@ -81,7 +81,7 @@ export function setThreadDetailsItem(
   // Changing the older item would otherwise change the split one's default with it.
   const split = Object.entries(SPLIT_FROM).find(([, from]) => from === item.id)?.[0];
   return split !== undefined && rest[split] === undefined
-    ? { ...next, [split]: settings.threadDetailsItems[item.id] ?? false }
+    ? { ...next, [split]: settings.threadDetailsItems[item.id] ?? true }
     : next;
 }
 
@@ -92,6 +92,7 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_BLOCKS = [
+  { id: "tokens", group: null, label: msg("Thread tokens") },
   { id: "environment", group: "workspace", label: msg("Environment") },
   { id: "workspace", group: "workspace", label: msg("Local checkout or worktree") },
   { id: "openIn", group: "workspace", label: msg("Open in editor") },
@@ -107,7 +108,6 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
-  { id: "tokens", group: null, label: msg("Thread tokens") },
   { id: "usage", group: null, label: msg("Usage limits") },
   { id: "context", group: null, label: msg("Context window") },
   {
