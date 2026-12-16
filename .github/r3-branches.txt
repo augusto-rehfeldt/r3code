@@ -12,3 +12,4 @@ feat/r3-update-guard
 feat/r3-thread-usage
 feat/r3-settle-guard
 feat/r3-preview-sleep
+feat/r3-heap-snapshot
