@@ -32,7 +32,7 @@ const KEEP_FILES = new Set([
   "apps/desktop/src/app/DesktopLegacyLocalStorage.ts",
   "packages/shared/src/cliRelease.ts",
 ]);
-const PRODUCT = /T3 Code(?! \((?:Alpha|Beta|Dev)\))/g;
+const PRODUCT = /T3 Code(?! \(Alpha\))/g;
 const CATALOG_APPS = ["apps/web", "apps/mobile", "apps/desktop"];
 
 const T_PATH = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
@@ -76,6 +76,15 @@ function renameProduct(): number {
     if (rewrite(path, (text) => text.replace(PRODUCT, "R3 Code"))) changed += 1;
   }
   return changed;
+}
+
+// The copy lint knows the product name as a proper noun; teach it the new one.
+function teachCopyLint(): boolean {
+  return rewrite("oxlint-plugin-t3code/rules/no-untranslated-copy.ts", (text) =>
+    text.includes(`"R3 Code",`)
+      ? text
+      : text.replace(`  "T3 Code",\n`, `  "T3 Code",\n  "R3 Code",\n`),
+  );
 }
 
 function swapWordmark(): number {
@@ -172,6 +181,7 @@ function copyBranding(): number {
 
 try {
   console.log(`r3-rebrand: renamed the product in ${renameProduct()} files`);
+  if (teachCopyLint()) console.log("r3-rebrand: added R3 Code to the copy lint's proper nouns");
   console.log(`r3-rebrand: swapped the wordmark in ${swapWordmark()} files`);
   for (const app of CATALOG_APPS) {
     console.log(`r3-rebrand: moved ${remapCatalogs(app)} catalog keys in ${app}`);

@@ -65,7 +65,8 @@ const ICOS = {
 };
 const OUT = "branding/r3";
 
-const T_PATH = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
+const T_PATH =
+  "M15.5309 37H42.6C55.9 37 63.6 44.3 63.6 55.2C63.6 62.7 59.8 68.2 53.3 70.8L64.4 93H50.9L40.5 72.8H28.5V93H15.5309ZM28.5 47.4V62.6H41.9C47.6 62.6 50.5 59.9 50.5 55C50.5 50.1 47.6 47.4 41.9 47.4Z";
 const WORK = 1024;
 
 /** Coverage (0-255) of one glyph path drawn with the wordmark-to-pixel transform. */
