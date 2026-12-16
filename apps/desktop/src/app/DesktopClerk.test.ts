@@ -154,7 +154,7 @@ describe("DesktopClerk", () => {
     },
   ])(
     "creates the bridge before startup can yield to the event loop ($name)",
-    ({ isDevelopment, platform, userData }) => {
+    async ({ isDevelopment, platform, userData }) => {
       const events: string[] = [];
       storageMock.mockReturnValue(storageAdapter);
       createClerkBridgeMock.mockImplementation(() => {
@@ -177,10 +177,15 @@ describe("DesktopClerk", () => {
         "on:open-url",
         "createClerkBridge",
       ]);
+      assert.equal(storageMock.mock.calls.length, 0);
+      storageAdapter.getItem.mockResolvedValue("token");
+      const bridgeStorage = createClerkBridgeMock.mock.calls[0]?.[0]?.storage;
+      assert.equal(await bridgeStorage.getItem("session"), "token");
       assert.deepEqual(storageMock.mock.calls, [
-        [{ path: NodePath.join(NodePath.resolve(clerkStateDir), "clerk") }],
+        // The layer under test resolves with Effect's POSIX path, also on Windows.
+        [{ path: NodePath.posix.resolve(clerkStateDir, "clerk") }],
       ]);
-      assert.strictEqual(createClerkBridgeMock.mock.calls[0]?.[0]?.storage, storageAdapter);
+      assert.deepEqual(storageAdapter.getItem.mock.calls.at(-1), ["session"]);
     },
   );
 

@@ -3,8 +3,6 @@
 // environment's /api/preview/tunnel. The page keeps its localhost origin. Forwarded ports take
 // the same route from a plain listener, for any client on this machine.
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
-import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
-import * as NodeWS from "@effect/platform-node/NodeWS";
 import type {
   DesktopPortForward,
   DesktopPreviewTunnelAccessRequest,
@@ -143,6 +141,10 @@ const isTunnelEndpoint = (tunnelUrl: string, port: number) => {
 /** Set by the environment's /api/preview/tunnel when it reached the port and nothing listens. */
 const PORT_REFUSED_HEADER = "x-t3-tunnel-port-refused";
 
+// `ws` backs both modules; tunnels are rare, so it loads on first use instead of at launch.
+const loadNodeSocketServer = Effect.promise(() => import("@effect/platform-node/NodeSocketServer"));
+const loadNodeWS = Effect.promise(() => import("@effect/platform-node/NodeWS"));
+
 const dialDestination = Effect.fn("LoopbackTunnel.dialDestination")(function* (
   tunnelUrl: string,
   port: number,
@@ -157,6 +159,7 @@ const dialDestination = Effect.fn("LoopbackTunnel.dialDestination")(function* (
   }
   const url = new URL(tunnelUrl);
   url.searchParams.set("port", String(port));
+  const NodeWS = yield* loadNodeWS;
   const tunnel = yield* Effect.acquireRelease(
     Effect.sync(() => {
       // Closing before the handshake finishes emits an error after Socket's listeners are gone.
@@ -501,7 +504,9 @@ const make = Effect.gen(function* () {
       const unavailable = new LoopbackTunnelUnavailableError({ environmentId });
       const nonce = new TextEncoder().encode(yield* random.uuidV4());
       const arrived = yield* Deferred.make<void>();
-      const probe = yield* NodeSocketServer.make({ port: 0, host: "127.0.0.1" });
+      const probe = yield* Effect.flatMap(loadNodeSocketServer, (NodeSocketServer) =>
+        NodeSocketServer.make({ port: 0, host: "127.0.0.1" }),
+      );
       yield* probe
         .run(
           Effect.fnUntraced(
@@ -577,7 +582,9 @@ const make = Effect.gen(function* () {
       }
       const scope = yield* Scope.fork(listenerScope);
       const bind = (port: number, target: Scope.Scope = scope) =>
-        NodeSocketServer.make({ port, host: "127.0.0.1" }).pipe(Scope.provide(target));
+        Effect.flatMap(loadNodeSocketServer, (NodeSocketServer) =>
+          NodeSocketServer.make({ port, host: "127.0.0.1" }),
+        ).pipe(Scope.provide(target));
       // An ephemeral 127.0.0.1 port can be one an IPv6 server here already answers `localhost`
       // on. Rejected binds stay open until one is kept so the kernel cannot hand them back.
       // Only ::1 is probed: a dual-stack :: probe collides with this very 127.0.0.1 bind.
@@ -642,7 +649,9 @@ const make = Effect.gen(function* () {
     const existing = listenerPorts.get(environmentId);
     if (existing !== undefined) return existing;
     // Listeners live as long as the app: a session can be routed back through at any time.
-    const server = yield* NodeSocketServer.make({ port: 0, host: "127.0.0.1" }).pipe(
+    const server = yield* Effect.flatMap(loadNodeSocketServer, (NodeSocketServer) =>
+      NodeSocketServer.make({ port: 0, host: "127.0.0.1" }),
+    ).pipe(
       Scope.provide(listenerScope),
       Effect.mapError((cause) => new LoopbackTunnelRouteError({ environmentId, cause })),
     );
