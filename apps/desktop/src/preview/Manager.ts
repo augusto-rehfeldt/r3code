@@ -2185,8 +2185,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             if (current?.webContentsId !== webContentsId) {
               return [Option.none<PreviewTabState>(), tabs] as const;
             }
-            const { favicon: _favicon, ...currentWithoutFavicon } = current;
-            const next: PreviewTabState = { ...currentWithoutFavicon, webContentsId: null };
+            // The favicon stays: the tab keeps its page's URL, and a sleeping tab still lists it.
+            const next: PreviewTabState = { ...current, webContentsId: null };
             return [
               Option.some(next),
               replaceMap(tabs, (copy) => {

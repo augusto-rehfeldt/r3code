@@ -25363,5 +25363,22 @@
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
+  "c86574fb848e2e00": "Nigdy",
+  "cf569fa5c17be3bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " minuta"],
+        "few": [["count"], " minuty"],
+        "many": [["count"], " minut"],
+        "other": [["count"], " minuty"]
+      }
+    ]
+  ],
+  "05feaddc4fb0051d": "Zwalnia pamięć kart przeglądarki, których nie wyświetlano przez ten czas. Nic, czego wciąż używa agent, nagrywanie lub dźwięk, nie zostaje uśpione. Uśpiona karta ponownie wczytuje stronę, gdy ją wyświetlisz lub użyje jej agent.",
+  "3b76c7770ce81034": "Przywróć domyślne usypianie ukrytych kart",
+  "f24548acc620d0c0": "Usypiaj ukryte karty",
+  "7dad19ecb5eea0ac": "przeglądarka podgląd pamięć zwolnij odrzuć bezczynne karty w tle renderer"
 }

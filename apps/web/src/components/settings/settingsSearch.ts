@@ -1418,6 +1418,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "browser-sleep-after",
+    title: msg("Sleep hidden tabs"),
+    to: "/settings/browser",
+    searchTerms: [msg("browser preview memory unload discard idle background tabs renderer")],
+  },
+  {
     id: "browser-auto-show-floating-preview",
     title: msg("Auto-show floating preview"),
     to: "/settings/browser",

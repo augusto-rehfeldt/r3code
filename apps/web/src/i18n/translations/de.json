@@ -23733,5 +23733,13 @@
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
-  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen."
+  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
+  "c86574fb848e2e00": "Nie",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " Minute"], "other": [["count"], " Minuten"] }]
+  ],
+  "05feaddc4fb0051d": "Entlädt Browser-Tabs, die du so lange nicht angezeigt hast, um ihren Speicher freizugeben. Nichts, was ein Agent, eine Aufnahme oder Audio noch nutzt, schläft. Ein schlafender Tab lädt seine Seite neu, wenn du ihn anzeigst oder ein Agent ihn nutzt.",
+  "3b76c7770ce81034": "Ruhezustand für versteckte Tabs auf Standard zurücksetzen",
+  "f24548acc620d0c0": "Versteckte Tabs schlafen legen",
+  "7dad19ecb5eea0ac": "Browser Vorschau Speicher entladen verwerfen inaktiv Hintergrund Tabs Renderer"
 }

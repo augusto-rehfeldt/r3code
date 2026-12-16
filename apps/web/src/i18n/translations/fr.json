@@ -23770,5 +23770,13 @@
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
+  "c86574fb848e2e00": "Jamais",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " minute"], "other": [["count"], " minutes"] }]
+  ],
+  "05feaddc4fb0051d": "Décharge les onglets du navigateur que vous n’avez pas affichés depuis ce délai pour libérer leur mémoire. Rien de ce qu’un agent, un enregistrement ou l’audio utilise encore ne se met en veille. Un onglet en veille recharge sa page quand vous l’affichez ou qu’un agent l’utilise.",
+  "3b76c7770ce81034": "Réinitialiser la mise en veille des onglets masqués",
+  "f24548acc620d0c0": "Mettre en veille les onglets masqués",
+  "7dad19ecb5eea0ac": "navigateur aperçu mémoire décharger supprimer inactifs arrière-plan onglets moteur de rendu"
 }

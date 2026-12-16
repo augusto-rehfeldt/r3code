@@ -3404,6 +3404,67 @@ it.effect("the tab the desktop shows is visible and picked for agents without a 
   ).pipe(Effect.provide(layer)),
 );
 
+it.effect("a desktop tab put to sleep stays listed and wakes for the agent that reaches it", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const broker = yield* Broker.PreviewAutomationBroker;
+      const manager = yield* Manager.PreviewManager;
+      yield* ServerBrowser.ServerBrowser;
+      yield* Effect.yieldNow;
+      desktopRendersNext = true;
+      const opened = yield* manager.open({
+        threadId: scope.thread.threadId,
+        url: "http://localhost:5173/asleep",
+        runtime: "server",
+      });
+      const tabId = PreviewTabId.make(opened.tabId);
+      yield* broker.invoke({ scope, tabId, operation: "status", input: {} });
+      yield* Effect.promise(() => desktopDetachReady.promise);
+      // The desktop unmounts a sleeping tab's webview, which detaches the page.
+      desktopDetaches.emit("detach", { threadId: scope.thread.threadId, tabId });
+      yield* Effect.promise(() => desktopReleased.promise);
+      const connections = desktopConnections.length;
+
+      // Without a tabId the agent reaches the only tab, which wakes.
+      const woken = yield* broker.invoke<PreviewAutomationStatus>({
+        scope: asSession("agent-b"),
+        operation: "status",
+        input: {},
+      });
+      expect(woken).toMatchObject({ tabId, tabs: [expect.objectContaining({ tabId })] });
+      expect(desktopConnections.length).toBe(connections + 1);
+
+      // Beside a live tab, a sleeping one is listed but left asleep until named.
+      desktopReleased = Promise.withResolvers<void>();
+      desktopDetaches.emit("detach", { threadId: scope.thread.threadId, tabId });
+      yield* Effect.promise(() => desktopReleased.promise);
+      const live = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "open",
+        input: { reuseExistingTab: false, show: false },
+      });
+      const listed = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "status",
+        input: {},
+      });
+      expect(listed).toMatchObject({ tabId: live.tabId });
+      expect(listed.tabs).toEqual([
+        expect.objectContaining({ tabId: live.tabId }),
+        expect.objectContaining({ tabId, url: "http://localhost:5173/asleep", visible: false }),
+      ]);
+      const named = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        tabId,
+        operation: "status",
+        input: {},
+      });
+      expect(named).toMatchObject({ tabId });
+      expect(desktopConnections.length).toBe(connections + 2);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
 it.effect(
   "agents read a human's tab with no arguments and act on it only while nobody drives",
   () =>

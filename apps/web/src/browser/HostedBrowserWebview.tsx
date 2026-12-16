@@ -1,3 +1,4 @@
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import type {
   DesktopPreviewColorScheme,
   PreviewViewportSetting,
@@ -13,10 +14,11 @@ import {
 } from "~/components/preview/thumbButtons";
 import { usePreviewBridge } from "~/components/preview/usePreviewBridge";
 import { useThreadPreviewState } from "~/previewStateStore";
-import { useClientSettingsHydrated } from "~/hooks/useSettings";
+import { useClientSettings, useClientSettingsHydrated } from "~/hooks/useSettings";
 import { useViewportSize } from "~/hooks/useViewportSize";
 import { setMediaAudible } from "~/lib/documentActivity";
 import { cn } from "~/lib/utils";
+import { useQuietThreadShellSelector } from "~/state/entities";
 
 import {
   browserSurfaceElementId,
@@ -37,6 +39,7 @@ import { lockedViewportAspectRatio } from "./browserDeviceToolbarState";
 import { BrowserViewportResizeHandles } from "./BrowserViewportResizeHandles";
 import { acquireDesktopTab, type AcquiredDesktopTab, withDesktopTab } from "./desktopTabLifetime";
 import { resolveHostedBrowserWebviewWrapperStyle } from "./hostedBrowserWebviewStyle";
+import { previewTabNeedsLivePage, usePreviewTabAsleep } from "./previewTabSleep";
 import { usePreviewWebviewConfig } from "./previewWebviewConfigState";
 import { useBrowserLayoutZoomFactor } from "./useBrowserLayoutZoomFactor";
 import { useBrowserViewportResize } from "./useBrowserViewportResize";
@@ -169,6 +172,38 @@ export function HostedBrowserWebview(props: {
     setWebviewGeneration((generation) => generation + 1);
   });
 
+  const sleepAfterMinutes = useClientSettings((settings) => settings.browserSleepAfterMinutes);
+  // Agents act on server tabs only during their thread's turn; a reload mid-turn would lose their page.
+  const agentActive = useQuietThreadShellSelector(
+    serverDriven ? threadRef : null,
+    (shell) => shell !== null && threadRuntimeIsActive(shell.runtime),
+  );
+  const asleep = usePreviewTabAsleep({
+    runtimeTabId,
+    sleepAfterMinutes,
+    needsLivePage: previewTabNeedsLivePage({
+      shown,
+      audible: overlay?.audible === true,
+      capturing: backgroundActivity || recordingActive || (overlay?.viewerSize ?? null) !== null,
+      controlled: (overlay?.controller ?? "none") !== "none",
+      agentActive,
+    }),
+  });
+  // Waking loads the tab's last page in a new guest, as after a crash.
+  const [webviewAsleep, setWebviewAsleep] = useState(false);
+  if (asleep !== webviewAsleep) {
+    setWebviewAsleep(asleep);
+    if (!asleep) {
+      const lastNavStatus = overlay?.navStatus;
+      setRecoverySrc(
+        lastNavStatus && lastNavStatus._tag !== "Idle"
+          ? lastNavStatus.url
+          : (initialUrl ?? initialSrc),
+      );
+      setWebviewGeneration((generation) => generation + 1);
+    }
+  }
+
   const setWebviewRef = (node: HTMLElement | null) => {
     webviewRef.current = node as ElectronWebview | null;
   };
@@ -250,6 +285,7 @@ export function HostedBrowserWebview(props: {
     runtimeTabId,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A crash recovery remounts the webview under a new key, so the listeners attach to the new element.
     webviewGeneration,
+    asleep,
   ]);
 
   const lastRect = presentation.rect;
@@ -362,6 +398,7 @@ export function HostedBrowserWebview(props: {
     config,
     active,
     webviewGeneration,
+    asleep,
   ]);
 
   // Captures copy the guest's raster, which a scaled guest only keeps at full detail on request.
@@ -443,44 +480,46 @@ export function HostedBrowserWebview(props: {
             transformStyle: viewportTransform && fullDetail ? "preserve-3d" : undefined,
           }}
         >
-          <webview
-            ref={setWebviewRef}
-            // Electron needs allowpopups at attachment. React drops boolean values for unknown attributes.
-            {...({ allowpopups: "true" } as unknown as { readonly allowpopups?: boolean })}
-            src={webviewGeneration === 0 ? initialSrc : recoverySrc}
-            partition={config.partition}
-            webpreferences={config.webPreferences}
-            {...(config.preloadUrl ? { preload: config.preloadUrl } : {})}
-            data-preview-tab={runtimeTabId}
-            data-preview-server-tab={tabId}
-            data-preview-viewport-mode={effectiveViewport._tag}
-            data-preview-viewport-key={browserViewportSettingKey(effectiveViewport)}
-            data-preview-css-width={
-              fittedSourceViewport
-                ? fittedSourceViewport.width
-                : effectiveViewport._tag === "fill"
-                  ? Math.max(1, Math.round(layout.viewportWidth / layoutZoomFactor))
-                  : effectiveViewport.width
-            }
-            data-preview-css-height={
-              fittedSourceViewport
-                ? fittedSourceViewport.height
-                : effectiveViewport._tag === "fill"
-                  ? Math.max(1, Math.round(layout.viewportHeight / layoutZoomFactor))
-                  : effectiveViewport.height
-            }
-            aria-hidden={active ? undefined : true}
-            className={cn(
-              "absolute top-0 left-0 flex overflow-hidden bg-white",
-              active && !layout.fillsPanel && "ring-1 ring-border/70 shadow-sm",
-            )}
-            style={{
-              width: layout.viewportWidth / layout.viewportScale,
-              height: layout.viewportHeight / layout.viewportScale,
-              transform: viewportTransform,
-              transformOrigin: "top left",
-            }}
-          />
+          {asleep ? null : (
+            <webview
+              ref={setWebviewRef}
+              // Electron needs allowpopups at attachment. React drops boolean values for unknown attributes.
+              {...({ allowpopups: "true" } as unknown as { readonly allowpopups?: boolean })}
+              src={webviewGeneration === 0 ? initialSrc : recoverySrc}
+              partition={config.partition}
+              webpreferences={config.webPreferences}
+              {...(config.preloadUrl ? { preload: config.preloadUrl } : {})}
+              data-preview-tab={runtimeTabId}
+              data-preview-server-tab={tabId}
+              data-preview-viewport-mode={effectiveViewport._tag}
+              data-preview-viewport-key={browserViewportSettingKey(effectiveViewport)}
+              data-preview-css-width={
+                fittedSourceViewport
+                  ? fittedSourceViewport.width
+                  : effectiveViewport._tag === "fill"
+                    ? Math.max(1, Math.round(layout.viewportWidth / layoutZoomFactor))
+                    : effectiveViewport.width
+              }
+              data-preview-css-height={
+                fittedSourceViewport
+                  ? fittedSourceViewport.height
+                  : effectiveViewport._tag === "fill"
+                    ? Math.max(1, Math.round(layout.viewportHeight / layoutZoomFactor))
+                    : effectiveViewport.height
+              }
+              aria-hidden={active ? undefined : true}
+              className={cn(
+                "absolute top-0 left-0 flex overflow-hidden bg-white",
+                active && !layout.fillsPanel && "ring-1 ring-border/70 shadow-sm",
+              )}
+              style={{
+                width: layout.viewportWidth / layout.viewportScale,
+                height: layout.viewportHeight / layout.viewportScale,
+                transform: viewportTransform,
+                transformOrigin: "top left",
+              }}
+            />
+          )}
         </div>
         {active && effectiveViewport._tag !== "fill" && !fittedSourceViewport ? (
           <>

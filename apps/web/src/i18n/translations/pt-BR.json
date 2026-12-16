@@ -23671,5 +23671,13 @@
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
+  "c86574fb848e2e00": "Nunca",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " minuto"], "other": [["count"], " minutos"] }]
+  ],
+  "05feaddc4fb0051d": "Descarrega as abas do navegador que você não exibiu por esse tempo para liberar a memória delas. Nada que um agente, uma gravação ou o áudio ainda use é suspenso. Uma aba suspensa recarrega a página quando você a exibe ou um agente a usa.",
+  "3b76c7770ce81034": "Redefinir suspender abas ocultas para o padrão",
+  "f24548acc620d0c0": "Suspender abas ocultas",
+  "7dad19ecb5eea0ac": "navegador prévia memória descarregar descartar ociosas segundo plano abas renderizador"
 }

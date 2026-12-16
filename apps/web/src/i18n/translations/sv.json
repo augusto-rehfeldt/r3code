@@ -23499,5 +23499,13 @@
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
-  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
+  "c86574fb848e2e00": "Aldrig",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " minut"], "other": [["count"], " minuter"] }]
+  ],
+  "05feaddc4fb0051d": "Laddar ur webbläsarflikar som du inte har visat på så här länge för att frigöra deras minne. Inget som en agent, en inspelning eller ljud fortfarande använder somnar. En sovande flik laddar om sin sida när du visar den eller en agent använder den.",
+  "3b76c7770ce81034": "Återställ vila för dolda flikar till standard",
+  "f24548acc620d0c0": "Låt dolda flikar vila",
+  "7dad19ecb5eea0ac": "webbläsare förhandsvisning minne ladda ur kasta inaktiva bakgrund flikar renderare"
 }

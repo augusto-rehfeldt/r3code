@@ -56,9 +56,15 @@ import {
   __resetClientSettingsPersistenceForTests,
   ensureClientSettingsHydrated,
 } from "~/hooks/useSettings";
-import { reconcilePreviewServerSessions, resetPreviewStateForTests } from "~/previewStateStore";
+import {
+  applyPreviewServerEvent,
+  reconcilePreviewServerSessions,
+  resetPreviewStateForTests,
+} from "~/previewStateStore";
 import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
+import { useBrowserSurfaceStore } from "./browserSurfaceStore";
 import { ElectronBrowserHost } from "./ElectronBrowserHost";
+import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 const threadRef = scopeThreadRef(
   EnvironmentId.make("host-webview-order"),
@@ -74,9 +80,11 @@ const snapshot = (tabId: string, updatedAt: string): PreviewSessionSnapshot => (
   updatedAt,
 });
 
-function setup(): Disposable {
+function setup(settings: Partial<ClientSettings> = {}): Disposable {
   __resetClientSettingsPersistenceForTests();
-  mocks.getClientSettings.mockReset().mockResolvedValue(DEFAULT_CLIENT_SETTINGS);
+  mocks.getClientSettings
+    .mockReset()
+    .mockResolvedValue({ ...DEFAULT_CLIENT_SETTINGS, ...settings });
   mocks.setClientSettings.mockReset().mockResolvedValue(undefined);
   mocks.createTab.mockReset().mockResolvedValue(undefined);
   mocks.closeTab.mockReset().mockResolvedValue(undefined);
@@ -160,5 +168,64 @@ describe("ElectronBrowserHost", () => {
     const after = webviews();
     expect(after).toHaveLength(2);
     expect(after.every((node, index) => node.isSameNode(before[index]!))).toBe(true);
+  });
+
+  it("puts hidden idle tabs to sleep in place and wakes them for the server or when shown", async () => {
+    using _state = setup({ browserSleepAfterMinutes: 5 });
+    using _timers = fakeTimers();
+    reconcilePreviewServerSessions(threadRef, {
+      sessions: [
+        snapshot("tab_7", "2026-01-01T00:00:01.000Z"),
+        snapshot("tab_8", "2026-01-01T00:00:02.000Z"),
+      ],
+      serverEpoch: "server-a",
+      revision: 1,
+    });
+    await using screen = await renderHost();
+    const host = screen.container.querySelector("[data-electron-browser-host]")!;
+    const wrappers = [...host.children];
+    const webviewTabs = () =>
+      [...host.querySelectorAll("webview")].map((node) =>
+        node.getAttribute("data-preview-server-tab"),
+      );
+    expect(webviewTabs()).toEqual(["tab_7", "tab_8"]);
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 - 1));
+    expect(webviewTabs()).toEqual(["tab_7", "tab_8"]);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(webviewTabs()).toEqual([]);
+    // Sleeping is not closing: the desktop tab and every wrapper stay where they were.
+    expect(mocks.closeTab).not.toHaveBeenCalled();
+    expect([...host.children].every((node, index) => node.isSameNode(wrappers[index]!))).toBe(true);
+
+    // The server announces a tab it needs, as before an agent command.
+    await act(async () => {
+      applyPreviewServerEvent(threadRef, {
+        type: "resized",
+        threadId: threadRef.threadId,
+        tabId: "tab_7",
+        createdAt: "2026-01-01T00:00:04.000Z",
+        serverEpoch: "server-a",
+        revision: 2,
+        snapshot: snapshot("tab_7", "2026-01-01T00:00:01.000Z"),
+      });
+    });
+    expect(webviewTabs()).toEqual(["tab_7"]);
+    expect(host.querySelector("webview")!.getAttribute("src")).toBe("https://example.com/tab_7");
+
+    // Showing a tab wakes it, and a shown tab never sleeps.
+    const owner = Symbol("panel");
+    const shownTabId = previewRuntimeTabId(threadRef, "server-a", "tab_8");
+    await act(async () => {
+      useBrowserSurfaceStore.getState().claim(shownTabId, owner, false);
+      useBrowserSurfaceStore
+        .getState()
+        .present(shownTabId, owner, { x: 0, y: 0, width: 400, height: 300 }, true, 0, 30);
+    });
+    expect(webviewTabs()).toEqual(["tab_7", "tab_8"]);
+    await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+    expect(webviewTabs()).toEqual(["tab_8"]);
+    expect([...host.children].every((node, index) => node.isSameNode(wrappers[index]!))).toBe(true);
+    await act(async () => useBrowserSurfaceStore.getState().release(shownTabId, owner));
   });
 });

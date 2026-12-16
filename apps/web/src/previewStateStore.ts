@@ -10,6 +10,8 @@ import {
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
+import { requestPreviewTabWake } from "./browser/previewTabSleep";
+import { previewRuntimeTabId } from "./browser/previewRuntimeTabId";
 import { PREVIEW_RECENT_URL_LIMIT } from "./components/preview/previewConstants";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 
@@ -186,6 +188,10 @@ export function readThreadPreviewState(ref: ScopedThreadRef): ThreadPreviewState
 }
 
 export function applyPreviewServerEvent(ref: ScopedThreadRef, event: PreviewEvent): void {
+  // The server announces a tab it needs, such as for an agent command, so a sleeping one wakes.
+  if (event.type !== "closed") {
+    requestPreviewTabWake(previewRuntimeTabId(ref, event.serverEpoch, event.tabId));
+  }
   updateThreadPreviewState(ref, (current) => {
     if (current.serverEpoch !== null && event.serverEpoch !== current.serverEpoch) return current;
     if (event.revision < current.serverRevision) return current;
