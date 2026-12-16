@@ -48,7 +48,9 @@ export function holdPreviewTabAwake(runtimeTabId: string): () => void {
 /** What keeps a tab's page live; any one of them holds it awake. */
 export interface PreviewTabLiveSignals {
   readonly shown: boolean;
+  /** Chromium keeps reporting playback on a muted tab, so `audioMuted` tells the two apart. */
   readonly audible: boolean;
+  readonly audioMuted: boolean;
   /** A recording, screenshot, screencast or viewer stream draws from the page. */
   readonly capturing: boolean;
   /** Someone drives the page now, or an element pick or annotation is open on it. */
@@ -60,7 +62,7 @@ export interface PreviewTabLiveSignals {
 export function previewTabNeedsLivePage(signals: PreviewTabLiveSignals): boolean {
   return (
     signals.shown ||
-    signals.audible ||
+    (signals.audible && !signals.audioMuted) ||
     signals.capturing ||
     signals.controlled ||
     signals.agentActive

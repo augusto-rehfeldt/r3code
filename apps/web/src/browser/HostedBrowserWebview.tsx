@@ -184,6 +184,8 @@ export function HostedBrowserWebview(props: {
     needsLivePage: previewTabNeedsLivePage({
       shown,
       audible: overlay?.audible === true,
+      // Hidden server tabs are muted by PreviewManager too, so nobody hears them either.
+      audioMuted: overlay?.audioMuted === true || (serverDriven && !shown),
       capturing: backgroundActivity || recordingActive || (overlay?.viewerSize ?? null) !== null,
       controlled: (overlay?.controller ?? "none") !== "none",
       agentActive,
