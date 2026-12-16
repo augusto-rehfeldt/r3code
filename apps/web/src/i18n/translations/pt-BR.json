@@ -1,10 +1,4 @@
 {
-  "84a4496679775a4b": "Tokens da conversa",
-  "91dcd49a5c7b5ad6": ["Tokens usados por esta conversa: ", ["tokens"]],
-  "a94dd613148e249f": "Os detalhes dos subagentes estão no painel de detalhes da conversa.",
-  "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " tokens"],
-  "4f73bb754f116319": "Agente principal",
-  "37e444f8d00ef5ab": "Subagentes nativos e compactação",
   "a412efdadf33bfca": "Este modelo aceita áudio. Você pode ativar o áudio original nas configurações de voz.",
   "86e2b95d33827ca8": "Configurações de voz",
   "fb3692e31c480e22": "Gravar áudio",
@@ -11847,6 +11841,12 @@
     " ",
     "para ter mais túneis"
   ],
+  "84a4496679775a4b": "Tokens da conversa",
+  "91dcd49a5c7b5ad6": ["Tokens usados por esta conversa: ", ["tokens"]],
+  "a94dd613148e249f": "Os detalhes dos subagentes estão no painel de detalhes da conversa.",
+  "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " tokens"],
+  "4f73bb754f116319": "Agente principal",
+  "37e444f8d00ef5ab": "Subagentes nativos e compactação",
   "c62b030942233a2e": "Não foi possível carregar o vínculo com o T3 Chat",
   "2b1386a3500f4e07": "Este servidor do T3 Connect não permite vincular o T3 Chat.",
   "ac298836b1483a1a": [

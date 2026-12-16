@@ -1,10 +1,4 @@
 {
-  "84a4496679775a4b": "Thread-Tokens",
-  "91dcd49a5c7b5ad6": ["Von diesem Thread verbrauchte Tokens: ", ["tokens"]],
-  "a94dd613148e249f": "Details zu Subagenten stehen im Thread-Detailbereich.",
-  "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " Tokens"],
-  "4f73bb754f116319": "Hauptagent",
-  "37e444f8d00ef5ab": "Native Subagenten und Komprimierung",
   "a412efdadf33bfca": "Dieses Modell unterstützt Audio. Du kannst Originalaudio in den Spracheinstellungen aktivieren.",
   "86e2b95d33827ca8": "Spracheinstellungen",
   "fb3692e31c480e22": "Audio aufnehmen",
@@ -11873,6 +11867,12 @@
     " von diesem Gerät entfernen?"
   ],
   "e4881cc289fa945c": "Dadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen.",
+  "84a4496679775a4b": "Thread-Tokens",
+  "91dcd49a5c7b5ad6": ["Von diesem Thread verbrauchte Tokens: ", ["tokens"]],
+  "a94dd613148e249f": "Details zu Subagenten stehen im Thread-Detailbereich.",
+  "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " Tokens"],
+  "4f73bb754f116319": "Hauptagent",
+  "37e444f8d00ef5ab": "Native Subagenten und Komprimierung",
   "eb464eca3db75e1b": [
     "Es bleibt in deinem T3-Connect-Konto und belegt weiter seinen Host-Platz. Melde es unter",
     " ",

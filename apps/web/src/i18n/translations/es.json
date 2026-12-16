@@ -1,10 +1,4 @@
 {
-  "84a4496679775a4b": "Tokens del hilo",
-  "91dcd49a5c7b5ad6": ["Tokens usados por este hilo: ", ["tokens"]],
-  "a94dd613148e249f": "Los detalles de los subagentes están en el panel de detalles del hilo.",
-  "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " tokens"],
-  "4f73bb754f116319": "Agente principal",
-  "37e444f8d00ef5ab": "Subagentes nativos y compactación",
   "a412efdadf33bfca": "Este modelo admite audio. Puedes activar el audio original en los ajustes de voz.",
   "86e2b95d33827ca8": "Ajustes de voz",
   "fb3692e31c480e22": "Grabar audio",
@@ -11843,6 +11837,12 @@
     },
     "» se quitará de esta cuenta."
   ],
+  "84a4496679775a4b": "Tokens del hilo",
+  "91dcd49a5c7b5ad6": ["Tokens usados por este hilo: ", ["tokens"]],
+  "a94dd613148e249f": "Los detalles de los subagentes están en el panel de detalles del hilo.",
+  "5ac6699cf30c0650": [["title"], ": ", ["tokens"], " tokens"],
+  "4f73bb754f116319": "Agente principal",
+  "37e444f8d00ef5ab": "Subagentes nativos y compactación",
   "f5dfd8cd69fc27fd": "Se revocará el acceso a T3 Connect, se quitará cualquier túnel gestionado y quedará disponible una plaza de host. Las conexiones locales de tus dispositivos no cambian.",
   "7364ee75aca1673d": "Mejora en T3 Chat",
   "aba7671e39196e96": "No se pudieron cargar los entornos de T3 Connect",
