@@ -5762,7 +5762,9 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         });
         assert.deepEqual(
           completed.providerTurn.turnTokenUsage?.otherUsage,
-          scenario === "no anchor" ? undefined : { inputTokens: 90_000, outputTokens: 3000 },
+          scenario === "no anchor"
+            ? undefined
+            : { inputTokens: 90_000, cachedInputTokens: 0, outputTokens: 3000 },
         );
       }).pipe(Effect.provide(layerAdapterTest)),
   );
@@ -5952,7 +5954,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
           outputTokens: 1,
           cachedInputTokens: 0,
           cacheCreationTokens: 0,
-          otherUsage: { inputTokens: 0, outputTokens: 0 },
+          otherUsage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
         });
       }).pipe(Effect.provide(layerAdapterTest)),
   );

@@ -11,6 +11,8 @@ import {
   type ServerSettings as ServerSettingsValue,
   type UsageProviderKind,
   type UsageSource,
+  type UsageModelRates,
+  type UsageModelRatesInput,
   type UsagePricing,
   UsageSummary,
   type UsageSummaryInput,
@@ -60,6 +62,7 @@ import {
 import {
   createOverrideRateTable,
   isUnlistedModel,
+  lookupRate,
   parseRateTable,
   type RateTable,
 } from "./usagePricing.ts";
@@ -321,6 +324,7 @@ export class UsageService extends Context.Service<
   {
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
+    readonly readModelRates: (input: UsageModelRatesInput) => Effect.Effect<UsageModelRates>;
   }
 >()("t3/usage/UsageService") {}
 
@@ -691,6 +695,40 @@ export const make = Effect.gen(function* () {
     Effect.map(pricing),
     Effect.withSpan("UsageService.refreshRates"),
   );
+
+  // Prices a thread's models the way a summary would: aliases first, then the user's overrides.
+  const readModelRates = Effect.fn("UsageService.readModelRates")(function* (
+    input: UsageModelRatesInput,
+  ) {
+    yield* ensureRates(false);
+    const settings = yield* settingsService.getSettings.pipe(Effect.option);
+    const overrides = createOverrideRateTable(
+      Option.match(settings, { onNone: () => ({}), onSome: (value) => value.usagePriceOverrides }),
+    );
+    const aliases = resolveModelAliases(
+      Option.match(settings, { onNone: () => ({}), onSome: (value) => value.usageModelAliases }),
+    );
+    yield* refreshForUnlistedModels(
+      new Set(input.models.map((model) => aliases.get(model) ?? model)),
+    );
+    return {
+      rates: input.models.flatMap((model) => {
+        const priced = aliases.get(model) ?? model;
+        const rate = overrides.get(priced.trim()) ?? lookupRate(rates, priced);
+        return rate === null
+          ? []
+          : [
+              {
+                model,
+                inputUsdPerToken: rate.inputCostPerToken,
+                cachedInputUsdPerToken: rate.cacheReadCostPerToken,
+                outputUsdPerToken: rate.outputCostPerToken,
+              },
+            ];
+      }),
+      pricing: pricing(),
+    } satisfies UsageModelRates;
+  });
 
   const readSettings = settingsService.getSettings.pipe(
     Effect.catchCause(
@@ -2495,7 +2533,7 @@ export const make = Effect.gen(function* () {
     return summary;
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  return { readSummary, refreshRates, readModelRates, awaitPersisted } as const;
 });
 
 const encodeRevisionPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));

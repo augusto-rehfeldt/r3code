@@ -1,6 +1,6 @@
 import { keptProviderTurns } from "@t3tools/client-runtime/state/context-window";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
-import type { ProviderDriverKind, ThreadId } from "@t3tools/contracts";
+import type { ProviderDriverKind, ThreadId, UsageModelRate } from "@t3tools/contracts";
 
 export interface TokenTotals {
   readonly input: number;
@@ -13,6 +13,8 @@ export interface ThreadTokenUsageRow {
   readonly driver: ProviderDriverKind | null;
   readonly model: string | null;
   readonly tokens: TokenTotals;
+  /** Provider turns this row's tokens came from; zero for usage an agent reported at its end. */
+  readonly turns: number;
 }
 
 export interface ThreadTokenUsage {
@@ -22,6 +24,8 @@ export interface ThreadTokenUsage {
   readonly nativeSubagents: ReadonlyArray<ThreadTokenUsageRow & { readonly title: string }>;
   /** Native subagent and compaction tokens a provider only reports as a lump sum on its turns. */
   readonly other: TokenTotals | null;
+  /** Older turns report no cache split for the lump sum; theirs follows the main agent's ratio. */
+  readonly otherCacheEstimated: boolean;
   /** Workflow runs, which report a total only. */
   readonly workflows: ReadonlyArray<{
     readonly key: string;
@@ -61,6 +65,35 @@ export function threadNonCachedTokens(usage: ThreadTokenUsage): number {
   );
 }
 
+/** Cached input tokens over all input tokens, or null before any input. */
+export function cacheHitShare(tokens: TokenTotals): number | null {
+  return tokens.input > 0 ? tokens.cachedInput / tokens.input : null;
+}
+
+/** List-price estimate in USD, or null when the model has no rate. */
+export function estimateCostUsd(
+  tokens: TokenTotals,
+  rate: UsageModelRate | undefined,
+): number | null {
+  if (rate === undefined) return null;
+  return (
+    (tokens.input - tokens.cachedInput) * rate.inputUsdPerToken +
+    tokens.cachedInput * rate.cachedInputUsdPerToken +
+    tokens.output * rate.outputUsdPerToken
+  );
+}
+
+/** Every model the thread's own rows name, sorted so the rates query keeps one key per set. */
+export function threadTokenModels(usage: ThreadTokenUsage): readonly string[] {
+  return [
+    ...new Set(
+      [...usage.main, ...usage.nativeSubagents].flatMap((row) =>
+        row.model === null ? [] : [row.model],
+      ),
+    ),
+  ].toSorted();
+}
+
 export function summarizeThreadTokenUsage(
   projection: Pick<
     ThreadStructure,
@@ -78,6 +111,7 @@ export function summarizeThreadTokenUsage(
   const main = new Map<string, ThreadTokenUsageRow & { title: string }>();
   const native = new Map<string, ThreadTokenUsageRow & { title: string }>();
   let other = EMPTY;
+  let otherCacheEstimated = false;
   for (const turn of keptProviderTurns(projection)) {
     const usage = turn.turnTokenUsage;
     if (usage === undefined || usage.localCommand === true) continue;
@@ -87,9 +121,15 @@ export function summarizeThreadTokenUsage(
       output: usage.outputTokens ?? 0,
     };
     if (usage.otherUsage) {
+      const reportedCache = usage.otherUsage.cachedInputTokens;
+      if (reportedCache === undefined) otherCacheEstimated = true;
       other = add(other, {
         input: usage.otherUsage.inputTokens,
-        cachedInput: 0,
+        cachedInput:
+          reportedCache ??
+          (tokens.input > 0
+            ? Math.round((usage.otherUsage.inputTokens * tokens.cachedInput) / tokens.input)
+            : 0),
         output: usage.otherUsage.outputTokens,
       });
     }
@@ -105,6 +145,7 @@ export function summarizeThreadTokenUsage(
       driver,
       model,
       tokens: add(previous?.tokens ?? EMPTY, tokens),
+      turns: (previous?.turns ?? 0) + 1,
       title: nativeTitle ?? "",
     });
   }
@@ -130,12 +171,16 @@ export function summarizeThreadTokenUsage(
       driver: subagent.driver,
       model: subagent.model,
       tokens,
+      turns: 0,
       title: subagent.title ?? subagent.prompt.slice(0, 80),
     });
   }
   other = {
     input: Math.max(0, other.input - reported.input),
-    cachedInput: 0,
+    cachedInput: Math.max(
+      0,
+      Math.min(other.cachedInput - reported.cachedInput, other.input - reported.input),
+    ),
     output: Math.max(0, other.output - reported.output),
   };
 
@@ -167,6 +212,7 @@ export function summarizeThreadTokenUsage(
     main: mainRows,
     nativeSubagents: nativeRows,
     other: otherTokens,
+    otherCacheEstimated: otherTokens !== null && otherCacheEstimated,
     workflows,
     children: [...children].map(([threadId, title]) => ({ threadId, title })),
     total:

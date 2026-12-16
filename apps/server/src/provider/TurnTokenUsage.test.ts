@@ -152,8 +152,25 @@ describe("billable native turn usage", () => {
   it("measures Claude ledger growth only from a known, nondecreasing baseline", () => {
     const ledger = (output: number) =>
       claudeModelLedger({ "claude-sonnet-4-6": { inputTokens: 100, outputTokens: output } });
-    expect(claudeLedgerDelta(ledger(10), ledger(25))).toEqual({ inputTokens: 0, outputTokens: 15 });
+    expect(claudeLedgerDelta(ledger(10), ledger(25))).toEqual({
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      outputTokens: 15,
+    });
     expect(claudeLedgerDelta(ledger(25), ledger(10))).toBeUndefined();
+    // Subagent cache reads survive into the lump sum, net of the main agent's own.
+    expect(
+      normalizeClaudeTurnTokenUsage(
+        {
+          subtype: "success",
+          usage: { input_tokens: 10, cache_read_input_tokens: 90, output_tokens: 5 },
+        },
+        true,
+        "completed",
+        [],
+        { ledger: { inputTokens: 1100, cachedInputTokens: 890, outputTokens: 25 } },
+      ).otherUsage,
+    ).toEqual({ inputTokens: 1000, cachedInputTokens: 800, outputTokens: 20 });
     expect(claudeLedgerDelta(undefined, ledger(10))).toBeUndefined();
     expect(claudeModelLedger({})).toBeUndefined();
   });

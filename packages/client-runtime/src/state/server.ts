@@ -2275,6 +2275,12 @@ export function createServerEnvironmentAtoms<R, E>(
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
     // allow the server to reuse a recent superset scan; explicit Refresh forces a fresh scan.
+    usageModelRates: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:usage-model-rates",
+      tag: WS_METHODS.serverGetUsageModelRates,
+      staleTimeMs: 30 * 60_000,
+      refreshTrigger: ({ environmentId }) => usageScanSettingsAtom(environmentId),
+    }),
     usageSummary: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:usage-summary",
       tag: WS_METHODS.serverGetUsageSummary,

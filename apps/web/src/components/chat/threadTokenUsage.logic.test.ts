@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { summarizeThreadTokenUsage, threadNonCachedTokens } from "./threadTokenUsage.logic";
+import {
+  estimateCostUsd,
+  summarizeThreadTokenUsage,
+  threadNonCachedTokens,
+  threadTokenModels,
+} from "./threadTokenUsage.logic";
 
 type Projection = Parameters<typeof summarizeThreadTokenUsage>[0];
 
@@ -82,6 +87,7 @@ describe("summarizeThreadTokenUsage", () => {
         driver: "claudeAgent",
         model: "claude-opus-5-5",
         tokens: { input: 4000, cachedInput: 2500, output: 300 },
+        turns: 2,
       }),
     ]);
     expect(usage.nativeSubagents).toEqual([
@@ -96,5 +102,15 @@ describe("summarizeThreadTokenUsage", () => {
     expect(usage.children).toEqual([{ threadId: "child", title: "Review" }]);
     expect(usage.total).toBe(4300 + 440 + 32 + 23 + 700);
     expect(threadNonCachedTokens(usage)).toBe(1800 + 440 + 12 + 23);
+    expect(threadTokenModels(usage)).toEqual(["claude-haiku-5-5", "claude-opus-5-5"]);
+    // Uncached input, cache reads and output each at their own rate.
+    expect(
+      estimateCostUsd(usage.main[0]!.tokens, {
+        model: "claude-opus-5-5",
+        inputUsdPerToken: 0.01,
+        cachedInputUsdPerToken: 0.001,
+        outputUsdPerToken: 0.1,
+      }),
+    ).toBeCloseTo(1500 * 0.01 + 2500 * 0.001 + 300 * 0.1);
   });
 });
