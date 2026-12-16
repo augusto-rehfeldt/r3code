@@ -953,15 +953,19 @@ function EnabledThreadSubagentsPanel({
     );
   }
 
+  const stripRows = overview.rows.filter((row) => row.subtreeActive);
+  if (variant === "strip" && stripRows.length === 0) return null;
+  const statuses = variant === "strip" ? stripRows.map((row) => row.status) : overview.statuses;
+  const count = variant === "strip" ? stripRows.length : overview.totalCount;
   const summary = (
     <>
-      {summarizeSubagentStatuses(overview.statuses, m)}
+      {summarizeSubagentStatuses(statuses, m)}
       {" · "}
       {gt`${plural(
-        { count: overview.totalCount },
+        { count },
         {
-          one: part`${{ count: overview.totalCount }} subagent`,
-          other: part`${{ count: overview.totalCount }} subagents`,
+          one: part`${{ count }} subagent`,
+          other: part`${{ count }} subagents`,
         },
       )}`}
     </>
@@ -1005,7 +1009,7 @@ function EnabledThreadSubagentsPanel({
           <SubagentsStrip
             expanded={stripExpanded}
             summary={summary}
-            rows={overview.rows}
+            rows={stripRows}
             label={gt`Subagents`}
           />
         ) : (
