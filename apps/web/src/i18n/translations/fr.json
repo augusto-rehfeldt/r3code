@@ -7923,6 +7923,8 @@
   "feb74aaaa671c005": "Cette heure de report est passée. Choisissez-en une autre.",
   "9fc9c45ad6a9bd17": "Action sur le fil indisponible",
   "c09ae2eda0c0bdb5": "Cette connexion ne peut pas modifier un ou plusieurs des fils sélectionnés.",
+  "1b5f720f65e3c99e": ["Clore « ", ["title"], " » alors qu’il travaille ou attend encore ?"],
+  "dba6ff8f03d58226": "Son agent continue de tourner ; clore retire seulement le fil de votre liste.",
   "b80b9f86f2172c46": "Tous les projets",
   "7f1ecb85ce32596b": "Échec de la copie de la branche",
   "373e4ba119612e4e": "Échec de la copie de l’ID du fil",
@@ -11885,8 +11887,6 @@
     " ",
     "pour plus de tunnels"
   ],
-  "1b5f720f65e3c99e": ["Clore « ", ["title"], " » alors qu’il travaille ou attend encore ?"],
-  "dba6ff8f03d58226": "Son agent continue de tourner ; clore retire seulement le fil de votre liste.",
   "c62b030942233a2e": "Impossible de charger l’association T3 Chat",
   "2b1386a3500f4e07": "Ce serveur T3 Connect ne prend pas en charge l’association à T3 Chat.",
   "ac298836b1483a1a": [

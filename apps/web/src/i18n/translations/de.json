@@ -7912,6 +7912,8 @@
     ["command"],
     "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
   ],
+  "1b5f720f65e3c99e": ["„", ["title"], "“ erledigen, obwohl er noch arbeitet oder wartet?"],
+  "dba6ff8f03d58226": "Sein Agent läuft weiter; Erledigen entfernt den Thread nur aus deiner Liste.",
   "bb3c0629dd10fa7b": "Update-Befehl konnte nicht kopiert werden",
   "1b9a7ec8537ef018": [
     "Die T3-Code-Desktop-App aktualisieren, auf der ",
@@ -11867,8 +11869,6 @@
     " von diesem Gerät entfernen?"
   ],
   "e4881cc289fa945c": "Dadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen.",
-  "1b5f720f65e3c99e": ["„", ["title"], "“ erledigen, obwohl er noch arbeitet oder wartet?"],
-  "dba6ff8f03d58226": "Sein Agent läuft weiter; Erledigen entfernt den Thread nur aus deiner Liste.",
   "eb464eca3db75e1b": [
     "Es bleibt in deinem T3-Connect-Konto und belegt weiter seinen Host-Platz. Melde es unter",
     " ",

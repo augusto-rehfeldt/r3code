@@ -7890,6 +7890,12 @@
   "dff11c9fb579760b": "Falha ao reordenar as threads fixadas",
   "28aac5ae57d05f80": "Falha ao adiar a thread",
   "4155b76a259950e4": ["Concluir (", ["count"], ")"],
+  "1b5f720f65e3c99e": [
+    "Concluir \"",
+    ["title"],
+    "\" enquanto ainda está trabalhando ou aguardando?"
+  ],
+  "dba6ff8f03d58226": "O agente continua em execução; concluir só tira a thread da sua lista.",
   "09c559484f1464e3": ["Adiar (", ["count"], ")"],
   "bc5ec5a92e253965": "Personalizado…",
   "0dd9c50df357f591": ["Marcar como não lida (", ["count"], ")"],
@@ -11841,12 +11847,6 @@
     " ",
     "para ter mais túneis"
   ],
-  "1b5f720f65e3c99e": [
-    "Concluir \"",
-    ["title"],
-    "\" enquanto ainda está trabalhando ou aguardando?"
-  ],
-  "dba6ff8f03d58226": "O agente continua em execução; concluir só tira a thread da sua lista.",
   "c62b030942233a2e": "Não foi possível carregar o vínculo com o T3 Chat",
   "2b1386a3500f4e07": "Este servidor do T3 Connect não permite vincular o T3 Chat.",
   "ac298836b1483a1a": [
