@@ -12684,6 +12684,16 @@
     ]
   ],
   "84a4496679775a4b": "Tokeny wątku",
+  "89f0100cd5283471": "Podagenci i kompaktowanie",
+  "883eba66c12d534f": "Kompaktowanie",
+  "64d16d390626aca6": ["Podagenci ", ["model"]],
+  "84f46bbfb6d142e3": "Wejście",
+  "0a5c2d1a03876bbb": "Tury",
+  "c9c76dc0c99de7db": "Udział w wątku",
+  "0e01074cc43f8d7d": "Szacowany koszt",
+  "8891ab5263daf314": "Brak ceny katalogowej dla tego modelu.",
+  "47da73d2ecfb51ce": "Udział pamięci podręcznej oszacowany na podstawie głównego agenta.",
+  "efd054b7dc5d904b": ["Wyceniono według stawek ", ["model"], "."],
   "91dcd49a5c7b5ad6": ["Tokeny zużyte przez ten wątek: ", ["tokens"]],
   "a94dd613148e249f": "Szczegóły podagentów są w panelu szczegółów wątku.",
   "4f73bb754f116319": "Główny agent",
@@ -25373,15 +25383,5 @@
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
-  "89f0100cd5283471": "Podagenci i kompaktowanie",
-  "883eba66c12d534f": "Kompaktowanie",
-  "64d16d390626aca6": ["Podagenci ", ["model"]],
-  "84f46bbfb6d142e3": "Wejście",
-  "0a5c2d1a03876bbb": "Tury",
-  "c9c76dc0c99de7db": "Udział w wątku",
-  "0e01074cc43f8d7d": "Szacowany koszt",
-  "8891ab5263daf314": "Brak ceny katalogowej dla tego modelu.",
-  "47da73d2ecfb51ce": "Udział pamięci podręcznej oszacowany na podstawie głównego agenta.",
-  "efd054b7dc5d904b": ["Wyceniono według stawek ", ["model"], "."]
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
 }

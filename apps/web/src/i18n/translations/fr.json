@@ -11886,6 +11886,16 @@
     "pour plus de tunnels"
   ],
   "84a4496679775a4b": "Jetons du fil",
+  "89f0100cd5283471": "Sous-agents et compactage",
+  "883eba66c12d534f": "Compactage",
+  "64d16d390626aca6": ["Sous-agents ", ["model"]],
+  "84f46bbfb6d142e3": "Entrée",
+  "0a5c2d1a03876bbb": "Tours",
+  "c9c76dc0c99de7db": "Part du fil",
+  "0e01074cc43f8d7d": "Coût estimé",
+  "8891ab5263daf314": "Aucun prix catalogue pour ce modèle.",
+  "47da73d2ecfb51ce": "Part en cache estimée d’après l’agent principal.",
+  "efd054b7dc5d904b": ["Calculé aux tarifs de ", ["model"], "."],
   "91dcd49a5c7b5ad6": ["Jetons utilisés par ce fil : ", ["tokens"]],
   "a94dd613148e249f": "Les détails des sous-agents sont dans le panneau de détails du fil.",
   "4f73bb754f116319": "Agent principal",
@@ -23780,15 +23790,5 @@
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
-  "89f0100cd5283471": "Sous-agents et compactage",
-  "883eba66c12d534f": "Compactage",
-  "64d16d390626aca6": ["Sous-agents ", ["model"]],
-  "84f46bbfb6d142e3": "Entrée",
-  "0a5c2d1a03876bbb": "Tours",
-  "c9c76dc0c99de7db": "Part du fil",
-  "0e01074cc43f8d7d": "Coût estimé",
-  "8891ab5263daf314": "Aucun prix catalogue pour ce modèle.",
-  "47da73d2ecfb51ce": "Part en cache estimée d’après l’agent principal.",
-  "efd054b7dc5d904b": ["Calculé aux tarifs de ", ["model"], "."]
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
 }
