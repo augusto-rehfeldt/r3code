@@ -1,0 +1,8 @@
+# Feature branches of augusto-rehfeldt/r3code that every R3 Code build carries.
+# .github/workflows/r3-release.yml merges them, in this order, onto the upstream
+# base of each channel (nightly: the latest pingdotgg/t3code nightly tag;
+# stable: pingdotgg/t3code main). One branch per line; # starts a comment.
+# Keep each branch rebased on upstream main so it merges cleanly.
+feat/r3-packaging
+feat/provider-usage-bar
+feat/waiting-shelf
