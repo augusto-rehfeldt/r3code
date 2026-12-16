@@ -7,9 +7,10 @@ import {
   displayLimitWindows,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
+import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { Schema } from "effect";
 import { Atom } from "effect/reactivity";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import {
   CalendarDaysIcon,
   CalendarRangeIcon,
@@ -19,7 +20,7 @@ import {
   type LucideIcon,
   PercentIcon,
 } from "lucide-react";
-import type { WheelEvent } from "react";
+import { useState, type WheelEvent } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { environmentPresentations } from "../../state/presentation";
@@ -114,13 +115,29 @@ function UsageWindowStat({
       </span>
     </span>
   );
-  if (!compact && !numbersOnly) return stat;
   return (
     <Tooltip>
       <TooltipTrigger render={stat} />
-      <TooltipPopup side="top">{label}</TooltipPopup>
+      <TooltipPopup side="top">
+        <UsageWindowTooltip window={window} label={label} />
+      </TooltipPopup>
     </Tooltip>
   );
+}
+
+function UsageWindowTooltip({
+  window,
+  label,
+}: {
+  readonly window: LimitPoolWindow;
+  readonly label: string;
+}) {
+  const m = useMessages();
+  // Read the clock when the tooltip opens so the countdown is current on every hover.
+  const [now] = useState(() => Date.now());
+  const next = window.resets[0];
+  const resetsIn = next ? formatResetsIn(next.member.window, now, m) : null;
+  return resetsIn ? `${label} · ${resetsIn}` : label;
 }
 
 function PoolWindows({
