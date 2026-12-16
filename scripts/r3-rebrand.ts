@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A one-shot build step; synchronous Node APIs keep it small.
+// Rebrands a merged R3 Code tree: user-visible "T3 Code" becomes "R3 Code", the T of the wordmark
+// becomes an R, the icons come from branding/r3, and the GT catalogs follow with their
+// translations kept. Runs after the R3 branches are merged and dependencies are installed, before
+// the build. Idempotent; needs no network. TRADEMARK.md asks published forks to drop T3 branding.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
+const root = NodePath.resolve(import.meta.dirname, "..");
+const at = (path: string) => NodePath.join(root, path);
+
+const SOURCE_ROOTS = [
+  "apps/web/src",
+  "apps/desktop/src",
+  "apps/mobile/src",
+  "apps/mobile-nitro/src",
+  "apps/server/src",
+  "packages",
+];
+const EXTRA_FILES = [
+  "apps/web/index.html",
+  "apps/web/public/manifest.webmanifest",
+  "apps/mobile/app.config.ts",
+];
+const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".mjs", ".js", ".html", ".webmanifest"]);
+// Names of earlier installs and data folders, which must keep matching what is on disk, and
+// release wiring that the r3 CLI release branch owns.
+const KEEP_FILES = new Set([
+  "apps/desktop/src/app/DesktopUserData.ts",
+  "apps/desktop/src/app/DesktopLegacyLocalStorage.ts",
+  "packages/shared/src/cliRelease.ts",
+]);
+const PRODUCT = /T3 Code(?! \((?:Alpha|Beta|Dev)\))/g;
+const CATALOG_APPS = ["apps/web", "apps/mobile", "apps/desktop"];
+
+const T_PATH = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
+// Outer contour clockwise and bowl counter-clockwise, so the bowl stays open under nonzero fill.
+const R_PATH =
+  "M15.5309 37H42.6C55.9 37 63.6 44.3 63.6 55.2C63.6 62.7 59.8 68.2 53.3 70.8L64.4 93H50.9L40.5 72.8H28.5V93H15.5309ZM28.5 47.4V62.6H41.9C47.6 62.6 50.5 59.9 50.5 55C50.5 50.1 47.6 47.4 41.9 47.4Z";
+const T_PATH_ANDROID = "M33.4509,93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
+const R_PATH_ANDROID =
+  "M15.5309,37H42.6C55.9,37 63.6,44.3 63.6,55.2C63.6,62.7 59.8,68.2 53.3,70.8L64.4,93H50.9L40.5,72.8H28.5V93H15.5309ZM28.5,47.4V62.6H41.9C47.6,62.6 50.5,59.9 50.5,55C50.5,50.1 47.6,47.4 41.9,47.4Z";
+
+function git(args: string[]): string[] {
+  const result = NodeChildProcess.spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  return result.stdout.split("\n").filter(Boolean);
+}
+
+function rewrite(path: string, change: (text: string) => string): boolean {
+  const before = NodeFS.readFileSync(at(path), "utf8");
+  const after = change(before);
+  if (after === before) return false;
+  NodeFS.writeFileSync(at(path), after);
+  return true;
+}
+
+function rebrandText(text: string): string {
+  return text.replace(PRODUCT, "R3 Code").replaceAll("T3-Code", "R3-Code");
+}
+
+function renameProduct(): number {
+  const files = [
+    ...git(["ls-files", "--", ...SOURCE_ROOTS]).filter(
+      (path) =>
+        SOURCE_EXTENSIONS.has(NodePath.extname(path)) &&
+        (!path.startsWith("packages/") || path.split("/")[2] === "src") &&
+        !KEEP_FILES.has(path),
+    ),
+    ...EXTRA_FILES.filter((path) => NodeFS.existsSync(at(path))),
+  ];
+  let changed = 0;
+  for (const path of files) {
+    if (rewrite(path, (text) => text.replace(PRODUCT, "R3 Code"))) changed += 1;
+  }
+  return changed;
+}
+
+function swapWordmark(): number {
+  const files = git([
+    "grep",
+    "-l",
+    "M33.4509",
+    "--",
+    ".",
+    ":!apps/marketing",
+    ":!apps/docs",
+    ":!scripts",
+  ]);
+  let changed = 0;
+  for (const path of files) {
+    const swapped = rewrite(path, (text) =>
+      text.replaceAll(T_PATH, R_PATH).replaceAll(T_PATH_ANDROID, R_PATH_ANDROID),
+    );
+    if (swapped) changed += 1;
+  }
+  return changed;
+}
+
+type Catalog = Record<string, unknown>;
+const readCatalog = (path: string): Catalog => JSON.parse(NodeFS.readFileSync(at(path), "utf8"));
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * GT keys hash the source text, so renamed strings get new keys. gt generate rewrites every
+ * catalog and drops the translations of renamed strings; instead the old files are kept and each
+ * renamed key is moved in place, its translations rebranded like the source.
+ */
+function remapCatalogs(app: string): number {
+  const dir = `${app}/src/i18n/translations`;
+  const files = NodeFS.readdirSync(at(dir)).filter((name) => name.endsWith(".json"));
+  const before = new Map(
+    files.map((name) => [name, NodeFS.readFileSync(at(`${dir}/${name}`), "utf8")]),
+  );
+  const gt = NodeChildProcess.spawnSync(
+    process.execPath,
+    ["node_modules/gt/bin/main.js", "generate"],
+    {
+      cwd: at(app),
+      encoding: "utf8",
+    },
+  );
+  if (gt.status !== 0) throw new Error(`${app}: gt generate failed\n${gt.stdout}${gt.stderr}`);
+  const generated = readCatalog(`${dir}/en.json`);
+  const old: Catalog = JSON.parse(before.get("en.json")!);
+  const removed = Object.keys(old).filter((key) => !(key in generated));
+  const added = Object.keys(generated).filter((key) => !(key in old));
+  const renames = new Map<string, string>();
+  for (const key of added) {
+    const source = removed.find(
+      (candidate) =>
+        !renames.has(candidate) &&
+        sameJson(JSON.parse(rebrandText(JSON.stringify(old[candidate]))), generated[key]),
+    );
+    if (source === undefined) {
+      throw new Error(
+        `${app}: new string ${JSON.stringify(generated[key])} is not a rebranded one`,
+      );
+    }
+    renames.set(source, key);
+  }
+  for (const [name, text] of before) {
+    let next = text;
+    for (const [from, to] of renames) next = next.replace(`"${from}":`, `"${to}":`);
+    NodeFS.writeFileSync(at(`${dir}/${name}`), rebrandText(next));
+  }
+  if (!sameJson(sortKeys(readCatalog(`${dir}/en.json`)), sortKeys(generated))) {
+    throw new Error(`${app}: remapped en.json does not match the generated catalog`);
+  }
+  return renames.size;
+}
+
+function sortKeys(catalog: Catalog): Catalog {
+  return Object.fromEntries(Object.entries(catalog).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+function copyBranding(): number {
+  const base = at("branding/r3");
+  let copied = 0;
+  for (const entry of NodeFS.readdirSync(base, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || entry.name === "generate-icons.mjs") continue;
+    const source = NodePath.join(entry.parentPath, entry.name);
+    const target = at(NodePath.relative(base, source));
+    NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
+    NodeFS.copyFileSync(source, target);
+    copied += 1;
+  }
+  return copied;
+}
+
+try {
+  console.log(`r3-rebrand: renamed the product in ${renameProduct()} files`);
+  console.log(`r3-rebrand: swapped the wordmark in ${swapWordmark()} files`);
+  for (const app of CATALOG_APPS) {
+    console.log(`r3-rebrand: moved ${remapCatalogs(app)} catalog keys in ${app}`);
+  }
+  console.log(`r3-rebrand: copied ${copyBranding()} icons`);
+} catch (error) {
+  console.error(`r3-rebrand: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+}

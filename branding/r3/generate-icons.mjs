@@ -1,0 +1,270 @@
+// Regenerates the R3 icons in branding/r3/ from the T3 originals in the working tree: each icon
+// keeps its original's size, shape (alpha mask) and dominant background color, with the R3 mark
+// in place of the T3 one. Run from the repo root on a clean upstream checkout:
+//   node branding/r3/generate-icons.mjs
+import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
+import * as NodePath from "node:path";
+
+const require = NodeModule.createRequire(NodePath.join(process.cwd(), "package.json"));
+let sharp;
+try {
+  sharp = require("sharp");
+} catch {
+  const dir = NodeFS.readdirSync("node_modules/.pnpm").find((name) => name.startsWith("sharp@"));
+  sharp = require(NodePath.join(process.cwd(), "node_modules/.pnpm", dir, "node_modules/sharp"));
+}
+
+export const R_PATH =
+  "M15.5309 37H42.6C55.9 37 63.6 44.3 63.6 55.2C63.6 62.7 59.8 68.2 53.3 70.8L64.4 93H50.9L40.5 72.8H28.5V93H15.5309ZM28.5 47.4V62.6H41.9C47.6 62.6 50.5 59.9 50.5 55C50.5 50.1 47.6 47.4 41.9 47.4Z";
+export const THREE_PATH =
+  "M86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z";
+// The glyphs' bounding box in the wordmark's coordinates.
+const GLYPHS = { x: 15.5309, y: 37, w: 94.3941, h: 56.96 };
+
+const PNGS = [
+  "assets/prod/black-ios-1024.png",
+  "assets/prod/black-macos-1024.png",
+  "assets/prod/black-universal-1024.png",
+  "assets/prod/t3-black-web-apple-touch-180.png",
+  "assets/prod/t3-black-web-favicon-16x16.png",
+  "assets/prod/t3-black-web-favicon-32x32.png",
+  "assets/prod/t3-black-web-icon-192x192.png",
+  "assets/prod/t3-black-web-icon-512x512.png",
+  "assets/nightly/nightly-ios-1024.png",
+  "assets/nightly/nightly-macos-1024.png",
+  "assets/nightly/nightly-universal-1024.png",
+  "assets/nightly/nightly-web-apple-touch-180.png",
+  "assets/nightly/nightly-web-favicon-16x16.png",
+  "assets/nightly/nightly-web-favicon-32x32.png",
+  "assets/nightly/nightly-web-icon-192x192.png",
+  "assets/nightly/nightly-web-icon-512x512.png",
+  "assets/dev/blueprint-ios-1024.png",
+  "assets/dev/blueprint-macos-1024.png",
+  "assets/dev/blueprint-universal-1024.png",
+  "assets/dev/blueprint-web-apple-touch-180.png",
+  "assets/dev/blueprint-web-favicon-16x16.png",
+  "assets/dev/blueprint-web-favicon-32x32.png",
+  "assets/dev/blueprint-web-icon-192x192.png",
+  "assets/dev/blueprint-web-icon-512x512.png",
+  "apps/web/public/apple-touch-icon.png",
+  "apps/web/public/favicon-16x16.png",
+  "apps/web/public/favicon-32x32.png",
+  "apps/web/public/icon-192x192.png",
+  "apps/web/public/icon-512x512.png",
+];
+// Each ICO is rebuilt from the 1024 icon of its channel.
+const ICOS = {
+  "assets/prod/t3-black-windows.ico": "assets/prod/black-universal-1024.png",
+  "assets/prod/t3-black-web-favicon.ico": "assets/prod/black-universal-1024.png",
+  "assets/nightly/nightly-windows.ico": "assets/nightly/nightly-universal-1024.png",
+  "assets/nightly/nightly-web-favicon.ico": "assets/nightly/nightly-universal-1024.png",
+  "assets/dev/blueprint-windows.ico": "assets/dev/blueprint-universal-1024.png",
+  "assets/dev/blueprint-web-favicon.ico": "assets/dev/blueprint-universal-1024.png",
+  "apps/web/public/favicon.ico": "assets/dev/blueprint-universal-1024.png",
+};
+const OUT = "branding/r3";
+
+const T_PATH = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
+const WORK = 1024;
+
+/** Coverage (0-255) of one glyph path drawn with the wordmark-to-pixel transform. */
+async function coverage(path, transform, stroke = 0) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WORK}" height="${WORK}">
+<rect width="100%" height="100%" fill="black"/>
+<path transform="${transform}" d="${path}" fill="white" fill-rule="evenodd" stroke="white" stroke-width="${stroke}" stroke-linejoin="round"/></svg>`;
+  return sharp(Buffer.from(svg)).extractChannel(0).raw().toBuffer();
+}
+
+/** Points of the T3 glyphs, in wordmark units, sorted into inside and just outside the glyphs. */
+async function glyphSamples(step) {
+  const res = 8;
+  const pad = 4;
+  const w = Math.ceil((GLYPHS.w + 2 * pad) * res);
+  const h = Math.ceil((GLYPHS.h + 2 * pad) * res);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+<rect width="100%" height="100%" fill="black"/>
+<g transform="scale(${res}) translate(${pad - GLYPHS.x} ${pad - GLYPHS.y})" fill="white">
+<path d="${T_PATH}"/><path d="${THREE_PATH}"/></g></svg>`;
+  const mask = await sharp(Buffer.from(svg)).extractChannel(0).raw().toBuffer();
+  const inside = [];
+  const outside = [];
+  for (let v = 0; v < GLYPHS.h + 2 * pad; v += step)
+    for (let u = 0; u < GLYPHS.w + 2 * pad; u += step) {
+      const m = mask[Math.round(v * res) * w + Math.round(u * res)];
+      const point = [u - pad + GLYPHS.x, v - pad + GLYPHS.y];
+      if (m === 255) inside.push(point);
+      else if (m === 0) outside.push(point);
+    }
+  return { inside, outside };
+}
+const COARSE = await glyphSamples(2);
+const FINE = await glyphSamples(0.75);
+
+/** Finds where the T3 glyphs sit by matching them against the image's brightness. */
+function locateGlyphs(lum, size) {
+  const score = ({ inside, outside }, s, tx, ty) => {
+    const mean = (points) => {
+      let sum = 0;
+      for (const [u, v] of points) {
+        const x = Math.round(tx + u * s);
+        const y = Math.round(ty + v * s);
+        sum += x < 0 || y < 0 || x >= size || y >= size ? 0 : lum[y * size + x];
+      }
+      return sum / points.length;
+    };
+    return mean(inside) - mean(outside);
+  };
+  let best = { value: -Infinity };
+  const consider = (samples, s, cx, cy) => {
+    const tx = cx - (GLYPHS.x + GLYPHS.w / 2) * s;
+    const ty = cy - (GLYPHS.y + GLYPHS.h / 2) * s;
+    const value = score(samples, s, tx, ty);
+    if (value > best.value) best = { value, s, cx, cy, tx, ty };
+  };
+  for (let wf = 0.3; wf <= 0.85; wf += 0.01)
+    for (let cx = size * 0.35; cx <= size * 0.65; cx += size / 128)
+      for (let cy = size * 0.35; cy <= size * 0.65; cy += size / 128)
+        consider(COARSE, (wf * size) / GLYPHS.w, cx, cy);
+  return best;
+}
+
+/**
+ * Swaps the T for an R in place: the T is erased by interpolating each column between the
+ * background just above and below the glyphs, and the R is drawn in the T's own per-row color,
+ * so the background art, the 3, the glyph shading and the icon's shape all stay as they were.
+ */
+async function renderIcon(source) {
+  const { width, height } = await sharp(source).metadata();
+  const data = await sharp(source)
+    .ensureAlpha()
+    .resize(WORK, WORK, { kernel: "lanczos3" })
+    .raw()
+    .toBuffer();
+  const px = (x, y) => (y * WORK + x) * 4;
+  const small = 256;
+  const lumSmall = await sharp(data, { raw: { width: WORK, height: WORK, channels: 4 } })
+    .resize(small, small)
+    .flatten({ background: "#000" })
+    .greyscale()
+    .raw()
+    .toBuffer();
+  const rough = locateGlyphs(lumSmall, small);
+  const lum = new Float32Array(WORK * WORK);
+  for (let i = 0; i < WORK * WORK; i += 1)
+    lum[i] = ((data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3) * (data[i * 4 + 3] / 255);
+  const k = WORK / small;
+  const { s: scale, tx, ty } = refine(lum, rough.s * k, rough.cx * k, rough.cy * k);
+  const transform = `translate(${tx} ${ty}) scale(${scale})`;
+  const erase = await coverage(T_PATH, transform, 3);
+  const exact = await coverage(T_PATH, transform);
+  const draw = await coverage(R_PATH, transform);
+  const glyphColor = [];
+  for (let y = 0; y < WORK; y += 1) {
+    let [r, g, b, n] = [0, 0, 0, 0];
+    for (let x = 0; x < WORK; x += 1) {
+      if (exact[y * WORK + x] < 255) continue;
+      const i = px(x, y);
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      n += 1;
+    }
+    glyphColor.push(n ? [r / n, g / n, b / n] : null);
+  }
+  const pad = Math.ceil(scale * 3);
+  const top = Math.max(0, Math.round(ty + GLYPHS.y * scale) - pad);
+  const bottom = Math.min(WORK - 1, Math.round(ty + (GLYPHS.y + GLYPHS.h) * scale) + pad);
+  const rightLimit = Math.round(tx + 64.9 * scale);
+  for (let x = Math.max(0, Math.round(tx + GLYPHS.x * scale) - pad); x < rightLimit; x += 1) {
+    const a = px(x, top);
+    const b = px(x, bottom);
+    for (let y = top + 1; y < bottom; y += 1) {
+      const e = erase[y * WORK + x] / 255;
+      if (!e) continue;
+      const t = (y - top) / (bottom - top);
+      const i = px(x, y);
+      for (let c = 0; c < 3; c += 1) {
+        const fill = data[a + c] * (1 - t) + data[b + c] * t;
+        data[i + c] = data[i + c] * (1 - e) + fill * e;
+      }
+    }
+  }
+  const nearestColor = (y) => {
+    for (let d = 0; d < WORK; d += 1) {
+      const color = glyphColor[y - d] ?? glyphColor[y + d];
+      if (color) return color;
+    }
+    return [255, 255, 255];
+  };
+  for (let y = 0; y < WORK; y += 1) {
+    for (let x = 0; x < rightLimit; x += 1) {
+      const d = draw[y * WORK + x] / 255;
+      if (!d) continue;
+      const i = px(x, y);
+      const color = nearestColor(y);
+      for (let c = 0; c < 3; c += 1) data[i + c] = data[i + c] * (1 - d) + color[c] * d;
+    }
+  }
+  return sharp(data, { raw: { width: WORK, height: WORK, channels: 4 } })
+    .resize(width, height, { kernel: "lanczos3" })
+    .png()
+    .toBuffer();
+}
+
+function refine(lum, s0, cx0, cy0) {
+  let best = { value: -Infinity };
+  for (let s = s0 * 0.97; s <= s0 * 1.03; s += s0 * 0.002)
+    for (let cx = cx0 - 6; cx <= cx0 + 6; cx += 1)
+      for (let cy = cy0 - 6; cy <= cy0 + 6; cy += 1) {
+        const tx = cx - (GLYPHS.x + GLYPHS.w / 2) * s;
+        const ty = cy - (GLYPHS.y + GLYPHS.h / 2) * s;
+        let inside = 0;
+        for (const [u, v] of FINE.inside)
+          inside += lum[Math.round(ty + v * s) * WORK + Math.round(tx + u * s)];
+        let outside = 0;
+        for (const [u, v] of FINE.outside)
+          outside += lum[Math.round(ty + v * s) * WORK + Math.round(tx + u * s)];
+        const value = inside / FINE.inside.length - outside / FINE.outside.length;
+        if (value > best.value) best = { value, s, tx, ty };
+      }
+  return best;
+}
+
+/** An ICO holding PNG images, which Windows Vista and later read. */
+function ico(pngs) {
+  const header = Buffer.alloc(6 + 16 * pngs.length);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(pngs.length, 4);
+  let offset = header.length;
+  pngs.forEach(({ size, png }, index) => {
+    const entry = 6 + 16 * index;
+    header.writeUInt8(size >= 256 ? 0 : size, entry);
+    header.writeUInt8(size >= 256 ? 0 : size, entry + 1);
+    header.writeUInt16LE(1, entry + 4);
+    header.writeUInt16LE(32, entry + 6);
+    header.writeUInt32LE(png.length, entry + 8);
+    header.writeUInt32LE(offset, entry + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([header, ...pngs.map(({ png }) => png)]);
+}
+
+function write(path, buffer) {
+  const target = NodePath.join(OUT, path);
+  NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
+  NodeFS.writeFileSync(target, buffer);
+}
+
+for (const path of PNGS) write(path, await renderIcon(NodeFS.readFileSync(path)));
+for (const [path, source] of Object.entries(ICOS)) {
+  const master = await renderIcon(NodeFS.readFileSync(source));
+  const pngs = await Promise.all(
+    [16, 24, 32, 48, 64, 128, 256].map(async (size) => ({
+      size,
+      png: await sharp(master).resize(size, size).png().toBuffer(),
+    })),
+  );
+  write(path, ico(pngs));
+}
+console.log(`wrote ${PNGS.length + Object.keys(ICOS).length} files to ${OUT}`);
