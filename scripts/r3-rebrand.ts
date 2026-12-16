@@ -31,6 +31,11 @@ const KEEP_FILES = new Set([
   "apps/desktop/src/app/DesktopUserData.ts",
   "apps/desktop/src/app/DesktopLegacyLocalStorage.ts",
   "packages/shared/src/cliRelease.ts",
+  // Tests whose "T3 Code" is user input the code under test matches, not the product name.
+  "packages/client-runtime/src/authorization/remote.test.ts",
+  "packages/shared/src/paletteSearch.test.ts",
+  "packages/shared/src/speech.test.ts",
+  "packages/shared/src/t3McpToolPresentation.test.ts",
 ]);
 const PRODUCT = /T3 Code(?! \(Alpha\))/g;
 const CATALOG_APPS = ["apps/web", "apps/mobile", "apps/desktop"];
