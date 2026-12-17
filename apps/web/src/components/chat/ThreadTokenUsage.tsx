@@ -361,6 +361,28 @@ function TokenRow({
   );
 }
 
+/** What a lone row's tokens were, since its count only repeats the thread's total. */
+function TokenKinds({ tokens }: { readonly tokens: TokenTotals }) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  return (
+    <div className="flex flex-col gap-0.5 py-1 ps-6.5 pe-2">
+      <DetailLine
+        label={gt`Uncached input`}
+        value={formatContextWindowTokens(tokens.input - tokens.cachedInput, locale)}
+      />
+      <DetailLine
+        label={gt`Cached input`}
+        value={formatContextWindowTokens(tokens.cachedInput, locale)}
+      />
+      <DetailLine
+        label={gt({ context: "output tokens" })`Output`}
+        value={formatContextWindowTokens(tokens.output, locale)}
+      />
+    </div>
+  );
+}
+
 /** Rows for a thread's own agents, priced where a rate is known. */
 function tokenRows(
   usage: ThreadTokenUsage,
@@ -884,20 +906,18 @@ export function ThreadDetailsTokens({
       {total > 0 ? (
         <div className="flex min-h-7 min-w-0 items-center gap-2 px-2">
           {totalLabel}
-          {rows.length > 1 ? (
-            <Button
-              variant="ghost-muted"
-              size="icon-micro"
-              aria-expanded={breakdown}
-              aria-label={breakdown ? gt`Show the total only` : gt`Show tokens by agent`}
-              onClick={() => setBreakdown(!breakdown)}
-            >
-              <ChevronDownIcon
-                aria-hidden
-                className={cn("size-3 shrink-0 transition-transform", !breakdown && "-rotate-90")}
-              />
-            </Button>
-          ) : null}
+          <Button
+            variant="ghost-muted"
+            size="icon-micro"
+            aria-expanded={breakdown}
+            aria-label={breakdown ? gt`Show the total only` : gt`Show tokens by agent`}
+            onClick={() => setBreakdown(!breakdown)}
+          >
+            <ChevronDownIcon
+              aria-hidden
+              className={cn("size-3 shrink-0 transition-transform", !breakdown && "-rotate-90")}
+            />
+          </Button>
           <TokenOptionsMenu />
         </div>
       ) : null}
@@ -906,7 +926,7 @@ export function ThreadDetailsTokens({
           <ShareBar rows={rows} colors={colors} metric={metric} details />
         </div>
       ) : null}
-      {breakdown && (rows.length > 1 || total === 0) ? (
+      {breakdown || total === 0 ? (
         <div className="flex flex-col text-xs">
           {rows.map((row, index) => (
             <TokenRow
@@ -917,6 +937,9 @@ export function ThreadDetailsTokens({
               options={{ ...options, metric }}
             />
           ))}
+          {rows.length === 1 && rows[0]!.tokens !== null ? (
+            <TokenKinds tokens={rows[0]!.tokens} />
+          ) : null}
         </div>
       ) : null}
     </ThreadDetailsSection>
