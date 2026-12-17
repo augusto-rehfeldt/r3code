@@ -45,7 +45,7 @@ describe("Cursor usage limits", () => {
   it.effect("exchanges an API key to read its account limits", () =>
     Effect.gen(function* () {
       const requests: Array<readonly [string, string | undefined]> = [];
-      const limits = yield* readCursorUsageLimits(
+      const { usageLimits: limits, auth } = yield* readCursorUsageLimits(
         { apiEndpoint: "" },
         { CURSOR_API_KEY: "api-key" },
       ).pipe(
@@ -59,7 +59,9 @@ describe("Cursor usage limits", () => {
                 Response.json(
                   request.url.endsWith("/auth/exchange_user_api_key")
                     ? { accessToken: "api-key-access-token" }
-                    : { planUsage: { totalPercentUsed: 37 } },
+                    : request.url.endsWith("/GetPlanInfo")
+                      ? { planInfo: { planName: "Ultra" } }
+                      : { planUsage: { totalPercentUsed: 37 } },
                 ),
               ),
             );
@@ -72,7 +74,12 @@ describe("Cursor usage limits", () => {
           "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage",
           "Bearer api-key-access-token",
         ],
+        [
+          "https://api2.cursor.sh/aiserver.v1.DashboardService/GetPlanInfo",
+          "Bearer api-key-access-token",
+        ],
       ]);
+      expect(auth.label).toBe("Grok Build Ultra Subscription");
       expect(limits.windows[0]?.usedPercent).toBe(37);
     }),
   );
@@ -85,7 +92,10 @@ describe("Cursor usage limits", () => {
         ["", { CURSOR_API_ENDPOINT: "https://cursor-proxy.example", CURSOR_API_KEY: "api-key" }],
         ["https://cursor-proxy.example", { CURSOR_API_KEY: "api-key" }],
       ] as const) {
-        const limits = yield* readCursorUsageLimits({ apiEndpoint }, environment).pipe(
+        const { usageLimits: limits } = yield* readCursorUsageLimits(
+          { apiEndpoint },
+          environment,
+        ).pipe(
           Effect.provideService(
             HttpClient.HttpClient,
             HttpClient.make(() => Effect.die("must not send an API key to a proxy")),

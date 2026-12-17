@@ -370,9 +370,19 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
             !switchedAccount && usageLimits?.checkedAt === state.snapshot.usageLimits?.checkedAt
               ? state.usageAuthLabel
               : undefined;
+          // Windows kept from the last good read keep the plan that read named.
+          const keptPlanLabel =
+            probedSnapshot.auth.label === undefined &&
+            usageLimits !== undefined &&
+            usageLimits.windows.length > 0 &&
+            usageLimits !== probedSnapshot.usageLimits
+              ? previous.label
+              : undefined;
           const labeledProbe =
             usageAuthLabel === undefined
-              ? probedSnapshot
+              ? keptPlanLabel === undefined
+                ? probedSnapshot
+                : { ...probedSnapshot, auth: { ...probedSnapshot.auth, label: keptPlanLabel } }
               : {
                   ...probedSnapshot,
                   auth: { ...probedSnapshot.auth, label: usageAuthLabel ?? undefined },

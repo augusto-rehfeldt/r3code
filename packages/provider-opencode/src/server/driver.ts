@@ -3,6 +3,7 @@ import {
   ProviderDriverKind,
   settingsSecretLiteral,
   type ServerProviderModel,
+  type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
 import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
@@ -63,6 +64,8 @@ import {
   type OpenCode2Model,
 } from "./status.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
+// Apart from the import above so that upstream edits to it merge cleanly.
+import { openCodePlanLabel } from "./usageLimits.ts";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import {
   makeOpenCodeRuntimeProbe,
@@ -642,6 +645,10 @@ export const OpenCodeDriver: ProviderDriver<
           },
         })),
       ),
+      Effect.map((usageLimits: ServerProviderUsageLimits) => {
+        const label = openCodePlanLabel(usageLimits);
+        return { usageLimits, auth: label === undefined ? {} : { label } };
+      }),
     );
     const checkProvider = Effect.all(
       {
@@ -669,13 +676,14 @@ export const OpenCodeDriver: ProviderDriver<
           Effect.annotateLogs({ providerInstanceId: instanceId }),
           Effect.annotateSpans({ providerInstanceId: instanceId }),
         ),
-        usageLimits: checkUsageLimits,
+        usage: checkUsageLimits,
       },
       { concurrency: "unbounded" },
     ).pipe(
-      Effect.map(({ provider, usageLimits, installedVersion }) => ({
+      Effect.map(({ provider, usage, installedVersion }) => ({
         ...provider,
-        usageLimits,
+        auth: { ...provider.auth, ...usage.auth },
+        usageLimits: usage.usageLimits,
         ...(installedVersion === undefined ? {} : { installedVersion }),
       })),
       Effect.map(stampIdentity),

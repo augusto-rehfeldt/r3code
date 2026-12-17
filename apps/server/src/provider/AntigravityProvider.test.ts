@@ -158,6 +158,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     readonly readAccountEmail?: Effect.Effect<string | undefined>;
     readonly usageAccess?: Effect.Effect<boolean>;
     readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
+    readonly rememberedAuth?: ServerProvider["auth"];
   } = {},
 ) {
   const savedRuntimeModes = yield* Ref.make<ReadonlyArray<ReadonlyArray<RuntimeMode>>>([]);
@@ -178,6 +179,11 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
       usageAccess: options.usageAccess ?? Effect.succeed(true),
       ...(options.rememberedRuntimeModes
         ? { rememberedRuntimeModes: options.rememberedRuntimeModes }
+        : {}),
+      ...(options.rememberedAuth
+        ? {
+            rememberedMetadata: { version: null, slashCommands: [], auth: options.rememberedAuth },
+          }
         : {}),
       rememberRuntimeModes: (modes) => Ref.update(savedRuntimeModes, (saved) => [...saved, modes]),
       probe: Ref.update(probeCalls, (count) => count + 1).pipe(
@@ -920,6 +926,33 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       yield* Deferred.succeed(check, initializeResult);
       expect((yield* Fiber.join(changed))?.usageLimits).toBeUndefined();
       expect((yield* fresh)?.auth.email).toBe(email);
+    }),
+  );
+
+  it.effect("names the plan a session reports until the account changes", () =>
+    Effect.gen(function* () {
+      let email = "first@example.com";
+      const readAccountEmail = Effect.sync(() => email);
+      const harness = yield* makeHarness({ readAccountEmail });
+      yield* harness.initialize;
+      yield* harness.provider.onSessionStarted({
+        ...started,
+        sessionSetupResult: {
+          ...sessionSetupResult,
+          _meta: { antigravity: { tier: { id: "g1-pro-tier", name: "Google AI Pro" } } },
+        },
+      });
+      const signedIn = yield* harness.provider.snapshot.refresh;
+      expect(signedIn.auth.label).toBe("Google AI Pro Subscription");
+
+      const restarted = yield* makeHarness({ readAccountEmail, rememberedAuth: signedIn.auth });
+      yield* restarted.initialize;
+      expect((yield* restarted.provider.snapshot.refresh).auth.label).toBe(
+        "Google AI Pro Subscription",
+      );
+
+      email = "second@example.com";
+      expect((yield* harness.provider.snapshot.refresh).auth.label).toBe("Google account");
     }),
   );
 

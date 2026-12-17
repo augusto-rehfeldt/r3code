@@ -1956,7 +1956,10 @@ const liveAgentOptions = (model: string, cwd: string, threadId: string) =>
 const liveCursorEnv = Effect.fn("CursorTest.liveEnv")(function* (prefix: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const home = yield* fileSystem.makeTempDirectoryScoped({ prefix });
+  // The SDK keeps its SQLite store open after close, and Windows refuses to delete an open file.
+  const home = yield* Effect.acquireRelease(fileSystem.makeTempDirectory({ prefix }), (directory) =>
+    Effect.ignore(fileSystem.remove(directory, { recursive: true })),
+  );
   const backend = yield* fakeCursorBackend;
   yield* Effect.acquireRelease(
     Effect.sync(() => {

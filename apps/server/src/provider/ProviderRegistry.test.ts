@@ -2373,20 +2373,25 @@ it.layer(
         return yield* effect(shell);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
-    it.effect.each([
-      {
-        name: "Windows PATH",
-        platform: "win32" as const,
-        path: "C:\\Windows",
-        expectedPath: "C:\\Windows;C:\\Tools",
-      },
-      {
-        name: "login-shell PATH",
-        platform: "linux" as const,
-        path: "/usr/bin",
-        expectedPath: "/opt/late:/usr/bin",
-      },
-    ])("rebuilds only instances missing their CLI when a refresh finds a new $name", (host) =>
+    it.effect.each(
+      [
+        {
+          name: "Windows PATH",
+          platform: "win32" as const,
+          path: "C:\\Windows",
+          expectedPath: "C:\\Windows;C:\\Tools",
+        },
+        {
+          name: "login-shell PATH",
+          platform: "linux" as const,
+          path: "/usr/bin",
+          expectedPath: "/opt/late:/usr/bin",
+        },
+      ].filter(
+        // The fake login shell is a POSIX script.
+        ({ platform }) => platform === "win32" || HostProcess.Platform.defaultValue() !== "win32",
+      ),
+    )("rebuilds only instances missing their CLI when a refresh finds a new $name", (host) =>
       withLateLoginShell((shell) => {
         const env: NodeJS.ProcessEnv = { PATH: host.path, SHELL: shell };
         return Effect.gen(function* () {
@@ -3199,22 +3204,26 @@ it.layer(
             ),
             Stream.filter((provider): provider is ServerProvider => provider !== undefined),
           );
-          const firstError = yield* Stream.toPull(
-            codexSnapshots.pipe(Stream.filter((provider) => provider.status === "error")),
-          );
+          // Subscribes at once: a lazy pull would miss a snapshot published before it.
+          const nextCodex = (matches: (provider: ServerProvider) => boolean) =>
+            codexSnapshots.pipe(
+              Stream.filter(matches),
+              Stream.runHead,
+              Effect.flatMap(Effect.fromOption),
+              Effect.forkScoped({ startImmediately: true }),
+            );
+          const firstError = yield* nextCodex((provider) => provider.status === "error");
           const currentCodex = (yield* registry.getProviders).find(
             (provider) => provider.instanceId === "codex",
           );
           const initialCodex =
-            currentCodex?.status === "error" ? currentCodex : (yield* firstError)[0];
+            currentCodex?.status === "error" ? currentCodex : yield* Fiber.join(firstError);
           assert.strictEqual(initialCodex?.status, "error");
           assert.strictEqual(initialCodex?.installed, false);
           assert.deepStrictEqual(spawnedCommands, [firstMissing]);
 
-          const pendingRebuild = yield* Stream.toPull(
-            codexSnapshots.pipe(
-              Stream.filter((provider) => provider.status === "warning" && !provider.installed),
-            ),
+          const pendingRebuild = yield* nextCodex(
+            (provider) => provider.status === "warning" && !provider.installed,
           );
           yield* serverSettings.updateSettings({
             providerInstances: {
@@ -3229,12 +3238,10 @@ it.layer(
           yield* Deferred.succeed(allowLazySettingsStream, undefined);
 
           yield* Deferred.await(secondProbeStarted);
-          yield* pendingRebuild;
-          const rebuiltError = yield* Stream.toPull(
-            codexSnapshots.pipe(Stream.filter((provider) => provider.status === "error")),
-          );
+          yield* Fiber.join(pendingRebuild);
+          const rebuiltError = yield* nextCodex((provider) => provider.status === "error");
           yield* Deferred.succeed(releaseSecondProbe, undefined);
-          const [reprobedCodex] = yield* rebuiltError;
+          const reprobedCodex = yield* Fiber.join(rebuiltError);
           assert.deepStrictEqual(spawnedCommands, [firstMissing, secondMissing]);
           assert.strictEqual(reprobedCodex?.status, "error");
           assert.strictEqual(reprobedCodex?.installed, false);
