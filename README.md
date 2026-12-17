@@ -30,16 +30,22 @@ build is current upstream plus the branches below.
 
 ## What R3 Code adds
 
-| Branch                    | What it does                                                                                                                                         |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `feat/provider-usage-bar` | Shows each provider's usage limits (for example Claude's 5-hour window) in a compact bar below the chat, colored green to red, up to four providers. |
-| `feat/waiting-shelf`      | A Waiting shelf for stalled threads, and the working subagents listed above the composer, each opening as a chat tab.                                |
-| `feat/r3-thread-usage`    | A token count beside each thread's title, and a breakdown in thread details by main model, subagents, compaction and workflows.                      |
-| `feat/r3-settle-guard`    | Asks before settling a thread that is still working or waiting, since its agent keeps running.                                                       |
-| `feat/r3-update-guard`    | Holds a desktop update until running tasks finish, so an install never cuts off an agent mid-task.                                                   |
-| `feat/r3-branding`        | The R3 Code name and icons, as the T3 Code trademark policy asks of published forks.                                                                 |
-| `feat/r3-packaging`       | Its own app id, install folder and installer, so R3 Code never installs over T3 Code.                                                                |
-| `feat/r3-cli-release`     | The `t3` command line downloads its releases from this repository.                                                                                   |
+| Branch                       | What it does                                                                                                                                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `feat/provider-usage-bar`    | Shows each provider's usage limits (for example Claude's 5-hour window) in a compact bar below the chat, colored green to red, up to four providers. Hovering a logo names the plan; hovering a window shows when it resets. |
+| `feat/waiting-shelf`         | A Waiting shelf for stalled threads, and the working subagents listed above the composer, each opening as a chat tab.                                                                                                        |
+| `feat/r3-thread-usage`       | A token count beside each thread's title, and a breakdown in thread details by main model, subagents, compaction and workflows.                                                                                              |
+| `feat/r3-settle-guard`       | Asks before settling a thread that is still working or waiting, since its agent keeps running.                                                                                                                               |
+| `feat/r3-update-guard`       | Holds a desktop update until running tasks finish, so an install never cuts off an agent mid-task.                                                                                                                           |
+| `feat/r3-branding`           | The R3 Code name and icons, as the T3 Code trademark policy asks of published forks.                                                                                                                                         |
+| `feat/r3-packaging`          | Its own app id, install folder and installer, so R3 Code never installs over T3 Code.                                                                                                                                        |
+| `feat/r3-cli-release`        | The `t3` command line downloads its releases from this repository.                                                                                                                                                           |
+| `feat/r3-scheduled-status`   | Labels a thread that waits on a scheduled run as Scheduled and shows when that run is next.                                                                                                                                  |
+| `feat/r3-followup-rule`      | Tells agents to schedule a follow-up before ending a turn on later work, so the check actually runs.                                                                                                                         |
+| `feat/r3-preview-sleep`      | Hidden, idle preview tabs sleep to save memory and wake, with their history, when opened.                                                                                                                                    |
+| `feat/r3-heap-snapshot`      | Saves a memory snapshot from Diagnostics on any OS.                                                                                                                                                                          |
+| `feat/r3-lazy-main`          | Loads rarely used desktop libraries on first use, so the app starts faster.                                                                                                                                                  |
+| `feat/command-code-provider` | Adds Command Code as a built-in provider, with its usage limits and token prices.                                                                                                                                            |
 
 [`.github/r3-branches.txt`](./.github/r3-branches.txt) lists the branches every build carries.
 
