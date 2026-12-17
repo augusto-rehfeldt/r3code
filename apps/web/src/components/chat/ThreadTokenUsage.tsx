@@ -915,7 +915,7 @@ export function ThreadDetailsTokens({
           >
             <ChevronDownIcon
               aria-hidden
-              className={cn("size-3 shrink-0 transition-transform", !breakdown && "-rotate-90")}
+              className={cn("size-3 shrink-0 transition-transform", breakdown && "rotate-180")}
             />
           </Button>
           <TokenOptionsMenu />

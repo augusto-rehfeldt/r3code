@@ -347,7 +347,7 @@ function Panel({
 
 /** R3 folds everything but Thread tokens, in drafts too; these tests cover the rows inside. */
 async function openMoreDetails() {
-  const more = page.getByRole("button", { name: "More details" });
+  const more = page.getByRole("button", { name: "More thread details" });
   await expect.element(more).toHaveAttribute("aria-expanded", "false");
   await more.click();
 }

@@ -106,7 +106,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  // Everything but Thread tokens folds under "More details". Opening it holds for this thread only,
+  // Everything but Thread tokens folds under "More thread details". Opening it holds for this thread only,
   // so the next thread starts folded again.
   const threadKey = `${props.environmentId}:${props.threadId}`;
   const [moreOpenFor, setMoreOpenFor] = useState<string | null>(null);
@@ -378,14 +378,14 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                       )}
                     />
                     <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                      {moreOpen ? <T>Fewer details</T> : <T>More details</T>}
+                      {moreOpen ? <T>Fewer thread details</T> : <T>More thread details</T>}
                     </span>
                   </ThreadDetailsControl>
                 </div>
               ) : null}
 
               {/* Shown only when no section above has content, so an emptied card can be refilled.
-                  A folded card offers "More details" instead. */}
+                  A folded card offers "More thread details" instead. */}
               {foldable && !moreOpen ? null : (
                 <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
                   <ThreadDetailsControl
