@@ -46,6 +46,7 @@ build is current upstream plus the branches below.
 | `feat/r3-heap-snapshot`      | Saves a memory snapshot from Diagnostics on any OS.                                                                                                                                                                          |
 | `feat/r3-lazy-main`          | Loads rarely used desktop libraries on first use, so the app starts faster.                                                                                                                                                  |
 | `feat/command-code-provider` | Adds Command Code as a built-in provider, with its usage limits and token prices.                                                                                                                                            |
+| `feat/r3-resource-wait`      | Shows a thread whose job waits for memory or a lock as Waiting, with the resource and elapsed time, or as Blocked once the job is stopped, even after the agent replies. Jobs opt in by reporting their waits.               |
 
 [`.github/r3-branches.txt`](./.github/r3-branches.txt) lists the branches every build carries.
 
@@ -73,7 +74,8 @@ time. Clicking one opens it as a chat tab next to its parent.
 <img src="./.github/readme/r3/subagents.webp" width="100%" alt="Three running subagents listed above the composer, each with its status and run time" />
 
 **Thread tokens.** The thread's total beside its title, and where the tokens went: the main model,
-subagents, workflows and compaction.
+subagents, workflows and compaction. A thread that used one model shows its uncached input, cached
+input and output instead.
 
 <img src="./.github/readme/r3/thread-tokens.webp" width="100%" alt="A 211K of 467K token chip with its $1.23 cost beside the thread title, and thread details listing tokens and cost for Opus, Sonnet subagents, a workflow and compaction" />
 
