@@ -61,6 +61,29 @@ function providerLabel(driver: LimitPool["driver"]): string {
   return providerClients.get(driver)?.label ?? String(driver);
 }
 
+function poolPlans(pool: LimitPool): string {
+  return [...new Set(pool.accounts.flatMap((account) => account.plan ?? []))].join(", ");
+}
+
+/** The provider logo, naming the provider and its plan on hover. */
+function PoolIcon({ pool, size }: { readonly pool: LimitPool; readonly size: string }) {
+  const label = providerLabel(pool.driver);
+  const plan = poolPlans(pool);
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex shrink-0" />}>
+        <ProviderInstanceIcon
+          driverKind={pool.driver}
+          displayName={label}
+          className={size}
+          iconClassName={size}
+        />
+      </TooltipTrigger>
+      <TooltipPopup side="top">{plan ? `${label} · ${plan}` : label}</TooltipPopup>
+    </Tooltip>
+  );
+}
+
 export function UsageBar() {
   return <UsageBarControls pools={useAtomValue(poolsAtom)} />;
 }
@@ -228,12 +251,7 @@ export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool
                 className="h-7 w-auto max-w-40 shrink-0"
               >
                 {single ? (
-                  <ProviderInstanceIcon
-                    driverKind={single.driver}
-                    displayName={providerLabel(single.driver)}
-                    className="size-4"
-                    iconClassName="size-4"
-                  />
+                  <PoolIcon pool={single} size="size-4" />
                 ) : (
                   <GaugeIcon aria-hidden className="size-4" />
                 )}
@@ -286,12 +304,7 @@ export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool
                       aria-label={label}
                       className="inline-flex shrink-0 items-center gap-2 rounded-md bg-foreground/[0.045] px-2 py-1"
                     >
-                      <ProviderInstanceIcon
-                        driverKind={pool.driver}
-                        displayName={label}
-                        className="size-3.5"
-                        iconClassName="size-3.5"
-                      />
+                      <PoolIcon pool={pool} size="size-3.5" />
                       <PoolWindows
                         pool={pool}
                         kinds={kinds}
