@@ -27,6 +27,7 @@ import {
   getCodexTurnAccumulator,
   accumulateCodexTurnTokenUsage,
   completeCodexTurnTokenUsage,
+  codexTurnTokenUsage,
   type CodexTurnTokenUsageState,
 } from "../../provider/CodexTurnTokenUsage.ts";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
@@ -2615,13 +2616,17 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         // A reroute names one turn; until new settings arrive, the thread's model is unknown.
         const reroutedTurnModels = new Map<string, string>();
         const reroutedThreads = new Set<string>();
-        const reportedTurnModel = (nativeThreadId: string, nativeTurnId: string) => {
+        const peekTurnModel = (nativeThreadId: string, nativeTurnId: string) => {
           const rerouted = reroutedTurnModels.get(nativeTurnId);
-          reroutedTurnModels.delete(nativeTurnId);
           if (rerouted !== undefined) return rerouted;
           return reroutedThreads.has(nativeThreadId)
             ? undefined
             : subagentSelections.get(nativeThreadId)?.model;
+        };
+        const reportedTurnModel = (nativeThreadId: string, nativeTurnId: string) => {
+          const model = peekTurnModel(nativeThreadId, nativeTurnId);
+          reroutedTurnModels.delete(nativeTurnId);
+          return model;
         };
         const pendingSubagentTurns = yield* Ref.make(
           new Map<string, ReadonlyArray<PendingCodexSubagentTurnStarted>>(),
@@ -5968,6 +5973,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 tokenUsage: codexProviderTurnTokenUsage(
                   payload.tokenUsage,
                   DateTime.formatIso(now),
+                ),
+                // A running total, so the token card follows the turn instead of waiting for it to end.
+                turnTokenUsage: codexTurnTokenUsage(
+                  usageStateForThread(payload.threadId),
+                  payload.turnId,
+                  false,
+                  peekTurnModel(payload.threadId, payload.turnId),
                 ),
               },
             });

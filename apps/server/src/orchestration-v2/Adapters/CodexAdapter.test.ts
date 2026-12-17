@@ -2159,6 +2159,15 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         assert.equal(contextTurn?.runAttemptId, turn.attemptId);
         assert.equal(contextTurn?.tokenUsage?.usedTokens, 15);
         assert.equal(contextTurn?.tokenUsage?.maxTokens, 200_000);
+        assert.deepEqual(contextTurn?.turnTokenUsage, {
+          usageStatus: "partial",
+          usageScope: "main_agent",
+          hasSubagents: false,
+          inputTokens: 10,
+          cachedInputTokens: 2,
+          outputTokens: 5,
+          reasoningTokens: 1,
+        });
         const completed = harness
           .eventsOf("provider_turn.updated")
           .find((event) => event.providerTurn.status === "completed")?.providerTurn;
