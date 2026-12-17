@@ -192,28 +192,61 @@ export function publishedRate(name: string): ModelRate | null {
   return PUBLISHED_RATES.get(name) ?? null;
 }
 
+/** A name to price a reported model by, and the speed tier its suffix asks for. */
+export interface RateLookupName {
+  readonly name: string;
+  readonly speed: UsageSpeed;
+}
+
 /**
- * Names to price a reported model by, most specific first. Agents such as Antigravity append the
- * reasoning effort ("gemini-4-neon-high"), which no price table lists.
+ * Names to price a reported model by, most specific first. Ids carry what no price table lists:
+ * a router prefix ("opencode-go/...", tried as OpenCode Zen's too), a speed ("gpt-6-sol-fast", priced at the base model's fast
+ * tier), a reasoning effort or thinking mode ("gemini-4-neon-high"), or a dotted Claude version
+ * ("claude-sonnet-4.5", which LiteLLM writes "claude-sonnet-4-5").
  */
-export function rateLookupNames(model: string): readonly string[] {
+export function rateLookupNames(model: string): readonly RateLookupName[] {
   const key = normalizeRateKey(model);
-  const names = [key, bareModelName(key)];
-  const withoutEffort = names.map((name) =>
-    name.replace(/-(?:minimal|low|medium|high|xhigh|max)$/u, ""),
-  );
-  return [...new Set([...names, ...withoutEffort].filter((name) => name.length > 0))];
+  const names = new Map<string, UsageSpeed>();
+  // OpenCode Go retires models that OpenCode Zen still lists, mostly at the same price.
+  const zen = key.startsWith("opencode-go/") ? `opencode/${key.slice("opencode-go/".length)}` : key;
+  for (const routed of [key, zen, bareModelName(key)]) {
+    const speedMatch = /-(fast|ultrafast)$/u.exec(routed);
+    const speed: UsageSpeed = (speedMatch?.[1] as UsageSpeed | undefined) ?? "standard";
+    const unsped = speedMatch === null ? routed : routed.slice(0, speedMatch.index);
+    const plain = unsped.replace(/-(?:minimal|low|medium|high|xhigh|max|thinking)$/u, "");
+    const dashed = (name: string) =>
+      name.startsWith("claude-") ? name.replace(/(\d)\.(\d)/gu, "$1-$2") : name;
+    for (const [name, nameSpeed] of [
+      [routed, "standard"],
+      [unsped, speed],
+      [plain, speed],
+      [dashed(unsped), speed],
+      [dashed(plain), speed],
+    ] as const) {
+      if (name.length > 0 && !names.has(name)) names.set(name, nameSpeed);
+    }
+  }
+  return [...names].map(([name, speed]) => ({ name, speed }));
+}
+
+/** The rate a lookup name stands for: its speed tier when the table has one, else the base rate. */
+export function rateAtSpeed(rate: ModelRate, speed: UsageSpeed): TokenRates {
+  return speed === "standard" ? rate : (rate[speed] ?? rate);
 }
 
 // LiteLLM prefixes for the model makers' own APIs; their price beats a cloud's or reseller's for a bare name.
 const FIRST_PARTY_PROVIDERS = new Set([
   "anthropic",
+  "dashscope",
   "deepseek",
   "gemini",
   "meta",
+  "minimax",
   "mistral",
+  "moonshot",
   "openai",
   "xai",
+  "zai",
 ]);
 
 /** Drops models missing input or output rates to avoid understating cost. */

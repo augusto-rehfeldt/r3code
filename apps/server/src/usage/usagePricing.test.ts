@@ -240,12 +240,20 @@ describe("parseModelsDevRateTable", () => {
 });
 
 describe("rateLookupNames", () => {
-  it("tries the routed id, its bare name, then both without a reasoning-effort suffix", () => {
-    expect(rateLookupNames("gemini-4-neon-high")).toEqual(["gemini-4-neon-high", "gemini-4-neon"]);
-    expect(rateLookupNames("opencode-go/Muse-Ember-1.1")).toEqual([
-      "opencode-go/muse-ember-1.1",
-      "muse-ember-1.1",
+  it("tries the routed id, its bare name, then both without speed, effort or dotted versions", () => {
+    const names = (model: string) =>
+      rateLookupNames(model).map(({ name, speed }) => `${name}:${speed}`);
+    expect(names("gemini-4-neon-high")).toEqual([
+      "gemini-4-neon-high:standard",
+      "gemini-4-neon:standard",
     ]);
+    expect(names("opencode-go/Muse-Ember-1.1")).toEqual([
+      "opencode-go/muse-ember-1.1:standard",
+      "muse-ember-1.1:standard",
+    ]);
+    // A speed suffix prices the base model at that tier.
+    expect(names("openai/gpt-6.1-sol-ultrafast")).toContain("gpt-6.1-sol:ultrafast");
+    expect(names("claude-sonnet-4.5-thinking")).toContain("claude-sonnet-4-5:standard");
   });
 
   it("aliases first-party models.dev prices by bare name", () => {

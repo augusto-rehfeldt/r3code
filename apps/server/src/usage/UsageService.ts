@@ -66,6 +66,7 @@ import {
   parseModelsDevRateTable,
   parseRateTable,
   publishedRate,
+  rateAtSpeed,
   rateLookupNames,
   type RateTable,
 } from "./usagePricing.ts";
@@ -737,7 +738,7 @@ export const make = Effect.gen(function* () {
     const litellmOnly = (model: string) =>
       listed(model) ??
       rateLookupNames(aliases.get(model) ?? model)
-        .map((name) => lookupRate(rates, name))
+        .map(({ name }) => lookupRate(rates, name))
         .find((rate) => rate !== null) ??
       null;
     if (input.models.some((model) => litellmOnly(model) === null)) {
@@ -748,9 +749,9 @@ export const make = Effect.gen(function* () {
     const priceOf = (model: string) => {
       const exact = listed(model);
       if (exact !== null) return exact;
-      for (const name of rateLookupNames(aliases.get(model) ?? model)) {
+      for (const { name, speed } of rateLookupNames(aliases.get(model) ?? model)) {
         const rate = lookupRate(rates, name) ?? fallback.get(name) ?? publishedRate(name);
-        if (rate !== undefined && rate !== null) return rate;
+        if (rate !== undefined && rate !== null) return rateAtSpeed(rate, speed);
       }
       return null;
     };
