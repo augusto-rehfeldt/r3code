@@ -858,6 +858,14 @@ export interface AcpAdapterFlavor {
    * leaves usage semantics open, so this stays unset until proven live.
    */
   readonly reportsPerTurnPromptUsage?: boolean;
+  /**
+   * Reads the prompt's own usage from its response, for agents whose `usage`
+   * counts more than the prompt (Command Code reports the session's in `usage`
+   * and the turn's in `_meta`). Takes precedence over reportsPerTurnPromptUsage.
+   */
+  readonly promptUsage?: (
+    response: EffectAcpSchema.PromptResponse,
+  ) => EffectAcpSchema.Usage | null | undefined;
   /** Antigravity 1.5+ usage: inputTokens leaves out cachedReadTokens, while outputTokens already includes thoughtTokens. */
   readonly geminiPromptUsage?: boolean;
   /**
@@ -12345,8 +12353,15 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             // response must not flip a settled turn.
             Effect.tap((result) =>
               Effect.suspend(() => {
-                if (flavor.reportsPerTurnPromptUsage === true && !context.finalized) {
-                  context.promptUsage = addAcpUsage(context.promptUsage, result.usage);
+                if (!context.finalized) {
+                  if (flavor.promptUsage !== undefined) {
+                    context.promptUsage = addAcpUsage(
+                      context.promptUsage,
+                      flavor.promptUsage(result),
+                    );
+                  } else if (flavor.reportsPerTurnPromptUsage === true) {
+                    context.promptUsage = addAcpUsage(context.promptUsage, result.usage);
+                  }
                 }
                 return superseded()
                   ? Effect.void
