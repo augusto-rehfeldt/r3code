@@ -1,3 +1,4 @@
+import { useChatTabsStore } from "../../chatTabsStore";
 import "~/index.css";
 import {
   EnvironmentId,
@@ -64,6 +65,7 @@ vi.mock(import("@effect/atom-react"), async (original) => ({
 }));
 
 vi.mock(import("../../state/entities"), () => ({
+  readThreadShell: (() => null) as never,
   useReopenedRemoteTasks: () => new Set(),
   useQuietThreadShell: ((ref: { environmentId: EnvironmentId; threadId: ThreadId } | null) =>
     ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null) as never,
@@ -110,7 +112,7 @@ vi.mock(import("../../state/use-atom-command"), () => ({
       : AsyncResult.failure(Cause.fail(new Error("Connection lost")))) as never,
 }));
 
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 
 import { render } from "../../../test/render";
 import { isMacPlatform } from "../../lib/utils";
@@ -228,7 +230,7 @@ it("waits for the title lookup before showing a transfer whose thread has no she
   await expect.element(failed.getByText(deletedSideChat, { exact: true })).toBeVisible();
 });
 
-it("opens an idle child beside the thread, and in its place with the modifier", async () => {
+it("opens an idle child as a chat tab beside the thread, with or without the modifier", async () => {
   setup();
   const projection = makeThreadProjectionFixture();
   const childId = ThreadId.make("omitted-child");
@@ -273,19 +275,23 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
   const panelRef = scopeThreadRef(environmentId, projection.thread.id);
   const panel = () =>
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, panelRef);
-  await child.click();
-  expect(panel()).toMatchObject({
-    isOpen: true,
-    activeSurfaceId: "thread:omitted-child",
-    surfaces: [{ kind: "thread", threadId: childId }],
-  });
-  expect(screen.router?.state.location.pathname).toBe("/");
+  const tabs = () => useChatTabsStore.getState().tabsByHostKey[scopedThreadKey(panelRef)];
+  useChatTabsStore.setState({ tabsByHostKey: {} });
   // Idle children can be omitted from the shell; the route loads the child's own detail.
+  await child.click();
+  await vi.waitFor(() =>
+    expect(screen.router?.state.location.pathname).toBe("/local/omitted-child"),
+  );
+  expect(tabs()).toEqual([childId]);
+  expect(panel().isOpen).toBe(false);
+  useChatTabsStore.setState({ tabsByHostKey: {} });
+  await screen.router?.navigate({ to: "/" });
   await child.click({ modifiers: [isMacPlatform(navigator.platform) ? "Meta" : "Control"] });
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/local/omitted-child"),
   );
-  expect(panel().surfaces).toHaveLength(1);
+  expect(tabs()).toEqual([childId]);
+  expect(panel().surfaces).toHaveLength(0);
 });
 
 it("lays a right-to-left parent thread title out right to left", async () => {

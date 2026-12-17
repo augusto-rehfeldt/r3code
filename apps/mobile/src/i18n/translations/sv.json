@@ -4733,6 +4733,16 @@
   "c2214771bde36125": "Länkade en dator",
   "2cf067643b7be5e5": ["Länkade ", ["target"]],
   "19b00cde38765136": ["Länkade en dator · ", ["access"]],
+  "0668127573310264": "Väntar",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " väntande tråd"], "other": [["count"], " väntande trådar"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Fäller ihop de väntande trådarna.",
+  "d5b7c7300bde3c23": "Fäller ut de väntande trådarna.",
   "e6555a3c44282e13": ["Länkade ", ["target"], " · ", ["access"]],
   "20f581223726cde5": "Kunde inte länka: den andra miljön nekade",
   "d68415f421614d0b": ["Kunde inte länka: ", ["failure"]],

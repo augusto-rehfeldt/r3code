@@ -4726,6 +4726,16 @@
   "926484cbb3c88023": "Dieses Issue liegt außerhalb des Bereichs aller Projekte und ist hier daher schreibgeschützt.",
   "9cc3c721b0c8d818": "Noch nicht bekannt, ob er verknüpft ist",
   "e4a5c813644623b8": "Bereits verknüpft",
+  "0668127573310264": "Wartend",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " wartender Thread"], "other": [["count"], " wartende Threads"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Klappt die wartenden Threads ein.",
+  "d5b7c7300bde3c23": "Klappt die wartenden Threads aus.",
   "925784e5630d12ab": "Diese App ist nicht damit verbunden",
   "e4e3a0e32860a38a": "Deine Sitzung dort kann keine Kopplungscodes erstellen",
   "82410ee7e0b0a43f": "Keine Adresse, die ein anderer Rechner erreichen kann",

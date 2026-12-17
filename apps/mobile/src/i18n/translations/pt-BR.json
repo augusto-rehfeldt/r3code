@@ -4758,6 +4758,16 @@
     " possa ser alcançado."
   ],
   "4cc505ac3795d0e4": "Inacessível",
+  "0668127573310264": "Aguardando",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " thread aguardando"], "other": [["count"], " threads aguardando"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Recolhe as threads aguardando.",
+  "d5b7c7300bde3c23": "Expande as threads aguardando.",
   "9734646e5b74dc5a": "Código de pareamento recusado",
   "b85b2b5b53c9a874": "Outro ambiente respondeu",
   "8e4409d2062d8f3d": "Não foi possível obter um código de pareamento lá",
