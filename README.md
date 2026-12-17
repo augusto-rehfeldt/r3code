@@ -74,8 +74,7 @@ time. Clicking one opens it as a chat tab next to its parent.
 <img src="./.github/readme/r3/subagents.webp" width="100%" alt="Three running subagents listed above the composer, each with its status and run time" />
 
 **Thread tokens.** The thread's total beside its title, and where the tokens went: the main model,
-subagents, workflows and compaction. A thread that used one model shows its uncached input, cached
-input and output instead.
+subagents, workflows and compaction, with the uncached input, cached input and output below.
 
 <img src="./.github/readme/r3/thread-tokens.webp" width="100%" alt="A 211K of 467K token chip with its $1.23 cost beside the thread title, and thread details listing tokens and cost for Opus, Sonnet subagents, a workflow and compaction" />
 
