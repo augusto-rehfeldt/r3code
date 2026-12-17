@@ -2216,6 +2216,14 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           .findLast((t) => t.completedAt !== null)?.turnTokenUsage;
         assert.deepInclude(usage, { usageStatus: "partial", inputTokens: 100, outputTokens: 10 });
         assert.notProperty(usage, "models");
+        // Each step reports the running total before the turn ends.
+        assert.deepInclude(
+          harness
+            .eventsOf("provider_turn.updated")
+            .map((event) => event.providerTurn)
+            .find((t) => t.completedAt === null && t.turnTokenUsage !== undefined)?.turnTokenUsage,
+          { usageStatus: "partial", inputTokens: 100, outputTokens: 10 },
+        );
       }),
   );
 
