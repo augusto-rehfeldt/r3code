@@ -22,10 +22,13 @@ export function formatContextWindowTokens(
     return `${Math.round(value)}`;
   }
   if (value < 10_000) {
-    return `${formatFraction(Math.round(value / 100) / 10, locale)}k`;
+    return `${formatFraction(Math.round(value / 100) / 10, locale)}K`;
   }
   if (value < 999_500) {
-    return `${Math.round(value / 1_000)}k`;
+    return `${Math.round(value / 1_000)}K`;
   }
-  return `${formatFraction(Math.round(value / 100_000) / 10, locale)}m`;
+  if (value < 999_950_000) {
+    return `${formatFraction(Math.round(value / 100_000) / 10, locale)}M`;
+  }
+  return `${formatFraction(Math.round(value / 100_000_000) / 10, locale)}B`;
 }
