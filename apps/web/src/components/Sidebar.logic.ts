@@ -10,6 +10,7 @@ import {
   hasUnseenCompletion,
   resolveThreadListStatus,
   type ThreadListStatusInput,
+  type ThreadListStatus,
   waitsOnlyOnUserAction,
 } from "@t3tools/client-runtime/state/thread-status";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -1554,4 +1555,17 @@ export function threadGroupDestinations(input: {
     environmentLabel:
       machines.size > 1 ? input.environmentLabel(destination.projectRef.environmentId) : null,
   }));
+}
+
+export function resourceGroup(
+  status: ThreadListStatus,
+  report: Pick<import("@t3tools/contracts").ResourceWait, "reason" | "since"> | undefined,
+  runStarted: number,
+) {
+  if (status === "approval" || status === "input" || status === "request" || status === "action")
+    return "attention";
+  if (report && report.since >= runStarted) {
+    return report.reason === "abort" || report.reason === "timeout" ? "blocked" : "waiting";
+  }
+  return status === "waiting" ? "waiting" : "working";
 }

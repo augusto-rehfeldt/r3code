@@ -194,6 +194,7 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
   readonly workingShelfEnabled?: boolean | undefined;
   /** Boring mode: sort active threads by user's latest message instead of order key. */
   readonly sortActiveBySend?: boolean | undefined;
+  readonly resourceWaiting?: (thread: T) => boolean;
   readonly isWorking?: ((thread: T) => boolean) | undefined;
   readonly inboxReturnAt?: ((thread: T) => number | undefined) | undefined;
   readonly sortSettled?: ((threads: readonly T[]) => readonly T[]) | undefined;
@@ -255,12 +256,13 @@ export function partitionThreadList<T extends PartitionableThread>(
       working: shelvable && checkWorking(thread),
       waiting:
         shelvable &&
-        isThreadWaiting(
-          input.scheduledThreadKeys?.has(key) === true
-            ? { ...thread, hasScheduledRun: true }
-            : thread,
-          input.now,
-        ),
+        (input.resourceWaiting?.(thread) ||
+          isThreadWaiting(
+            input.scheduledThreadKeys?.has(key) === true
+              ? { ...thread, hasScheduledRun: true }
+              : thread,
+            input.now,
+          )),
     });
     sections[section].push(thread);
   }

@@ -42,8 +42,17 @@ export const HostPressureSevereSince = Schema.Struct({
 });
 export type HostPressureSevereSince = typeof HostPressureSevereSince.Type;
 
+export const ResourceWait = Schema.Struct({
+  threadId: ThreadId,
+  reason: Schema.Literals(["ram", "lock", "abort", "timeout"]),
+  limit: Schema.Number,
+  since: NonNegativeInt,
+});
+export type ResourceWait = typeof ResourceWait.Type;
+
 /** Whether work on the machine is stalling, by cause. Busy is not stalling. */
 export const HostPressure = Schema.Struct({
+  resourceWaits: Schema.optionalKey(Schema.Array(ResourceWait)),
   memory: HostPressureLevel,
   /** Runnable work waiting for a CPU. */
   cpu: HostPressureLevel,
