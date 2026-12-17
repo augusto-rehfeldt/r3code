@@ -173,6 +173,7 @@ export function HostedBrowserWebview(props: {
     setWebviewGeneration((generation) => generation + 1);
   });
 
+  const desktopTab = useThreadPreviewState(threadRef).desktopByTabId[tabId];
   const sleepAfterMinutes = useClientSettings((settings) => settings.browserSleepAfterMinutes);
   // Agents act on server tabs only during their thread's turn; a reload mid-turn would lose their page.
   const agentActive = useQuietThreadShellSelector(
@@ -190,12 +191,12 @@ export function HostedBrowserWebview(props: {
     },
     needsLivePage: previewTabNeedsLivePage({
       shown,
-      audible: overlay?.audible === true,
+      audible: desktopTab?.audible === true,
       // Hidden server tabs are muted by PreviewManager too, so nobody hears them either.
-      audioMuted: overlay?.audioMuted === true || (serverDriven && !shown),
-      capturing: backgroundActivity || recordingActive || (overlay?.viewerSize ?? null) !== null,
-      controlled: (overlay?.controller ?? "none") !== "none",
-      dialogOpen: overlay?.dialogOpen === true,
+      audioMuted: desktopTab?.audioMuted === true || (serverDriven && !shown),
+      capturing: backgroundActivity || recordingActive || (desktopTab?.viewerSize ?? null) !== null,
+      controlled: (desktopTab?.controller ?? "none") !== "none",
+      dialogOpen: desktopTab?.dialogOpen === true,
       agentActive,
     }),
   });
@@ -204,7 +205,7 @@ export function HostedBrowserWebview(props: {
   if (asleep !== webviewAsleep) {
     setWebviewAsleep(asleep);
     if (!asleep) {
-      const lastNavStatus = overlay?.navStatus;
+      const lastNavStatus = desktopTab?.navStatus;
       setRecoverySrc(
         historyKept
           ? PREVIEW_RESTORE_HISTORY_SRC
