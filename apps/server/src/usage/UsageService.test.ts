@@ -3095,7 +3095,8 @@ describe("UsageService", () => {
           assert.notInclude(persistedText, cursorSecret);
           assert.notInclude(persistedText, mcpSecret);
           assert.notInclude(persistedText, "--no-mcp");
-          assert.include(persistedText, piSessionDir);
+          // The cache key is JSON inside JSON, so a Windows path has its separators escaped.
+          assert.include(persistedText.replaceAll(/\\+/g, "\\"), piSessionDir);
           assert.include(persistedText, "sha256:");
 
           // Restart serves provisional directly from usage-summary-cache-v1.json with refreshing: true.
