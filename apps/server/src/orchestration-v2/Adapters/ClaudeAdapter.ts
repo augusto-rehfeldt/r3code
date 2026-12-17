@@ -463,6 +463,42 @@ function mergeClaudeStreamUsage(
       0,
   };
 }
+
+// Claude reports thinking estimates many times a second, and each update is a stored event.
+const CLAUDE_THINKING_ESTIMATE_STEP = 100;
+
+/** Usage of the responses seen so far, or undefined before the first; the turn's result replaces it. */
+function claudeRunningTurnTokenUsage(
+  context: ActiveClaudeTurnContext,
+): OrchestrationV2ProviderTurn["turnTokenUsage"] {
+  if (context.rootResponses.size === 0) return undefined;
+  const responses = [...context.rootResponses.values()];
+  const open = context.rootResponses.get(context.streamUsage?.messageId ?? "");
+  const unreportedThinking = Math.max(
+    0,
+    context.thinkingEstimate.reported - (open?.output_tokens ?? 0),
+  );
+  const ledger = { inputTokens: 0, cachedInputTokens: 0, outputTokens: unreportedThinking };
+  for (const usage of responses) {
+    const cached = usage.cache_read_input_tokens ?? 0;
+    ledger.inputTokens +=
+      (usage.input_tokens ?? 0) + cached + (usage.cache_creation_input_tokens ?? 0);
+    ledger.cachedInputTokens += cached;
+    ledger.outputTokens += usage.output_tokens ?? 0;
+  }
+  for (const usage of context.subagentResponses.values()) {
+    ledger.inputTokens += usage.inputTokens;
+    ledger.cachedInputTokens += usage.cachedInputTokens;
+    ledger.outputTokens += usage.outputTokens;
+  }
+  return normalizeClaudeTurnTokenUsage(
+    undefined,
+    context.subagentsByTaskId.size > 0 || context.subagentsByToolUseId.size > 0,
+    "interrupted",
+    [...responses, { output_tokens: unreportedThinking }],
+    { rootModels: context.rootModels, subagentResponses: context.subagentResponses, ledger },
+  );
+}
 const CLAUDE_SCRIPT_EXTENSIONS = [".js", ".mjs", ".tsx", ".ts", ".jsx"];
 // The SDK has no control-request deadline; the CLI waits up to 30 s per MCP server.
 const CLAUDE_MCP_REGISTRATION_TIMEOUT = "90 seconds";
@@ -5885,6 +5921,10 @@ interface ActiveClaudeTurnContext {
   // Ledger growth of the steered segments; undefined once any segment's growth is unknown.
   steeredLedgerUsage: ClaudeLedgerUsage | undefined;
   readonly rootModels: Set<string>;
+  // Root API responses this turn, by response id; their sum is the usage shown until the result.
+  readonly rootResponses: Map<string, ClaudeMessageUsage>;
+  // Output Claude estimates for the open response's hidden thinking, and the part already shown.
+  thinkingEstimate: { tokens: number; reported: number };
   // Subagent API responses this turn, by response id, to split the ledger's lump by model.
   readonly subagentResponses: Map<string, ClaudeSubagentResponseUsage>;
   readonly subagentsByTaskId: Map<string, ActiveClaudeSubagent>;
@@ -7690,7 +7730,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               );
             }
           }
-          yield* emitProviderEvent({
+          yield* emitRunningTurn(context, tokenUsage);
+        });
+
+        const emitRunningTurn = (
+          context: ActiveClaudeTurnContext,
+          tokenUsage?: OrchestrationV2ProviderTurn["tokenUsage"],
+        ) => {
+          const turnTokenUsage = claudeRunningTurnTokenUsage(context);
+          return emitProviderEvent({
             type: "provider_turn.updated",
             driver: CLAUDE_PROVIDER,
             threadId: context.input.threadId,
@@ -7708,11 +7756,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               status: "running",
               startedAt: context.startedAt,
               completedAt: null,
-              tokenUsage,
+              ...(tokenUsage === undefined ? {} : { tokenUsage }),
+              ...(turnTokenUsage === undefined ? {} : { turnTokenUsage }),
               ...(context.executedModel === undefined ? {} : { model: context.executedModel }),
             },
           });
-        });
+        };
 
         // Claude has no recovered frame; the next assistant message proves recovery.
         // Runs on every model output frame and is almost always a no-op; only a pending retry gets a span.
@@ -11343,6 +11392,29 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 
           const threadDisposition = input.threadDisposition ?? "reusable";
           const promptDropped = input.status !== "completed" && input.promptDropped === true;
+          const reportedUsage = normalizeClaudeTurnTokenUsage(
+            input.result,
+            input.context.subagentsByTaskId.size > 0 || input.context.subagentsByToolUseId.size > 0,
+            input.status,
+            input.context.steeredSegmentUsage,
+            {
+              rootModels: input.context.rootModels,
+              subagentResponses: input.context.subagentResponses,
+              ...(input.result === undefined
+                ? {}
+                : {
+                    ledger: addClaudeLedgerUsage(
+                      input.context.steeredLedgerUsage,
+                      resultLedgerUsage.get(input.result),
+                    ),
+                  }),
+            },
+          );
+          // A stopped turn can end without a result; what its responses reported was still used.
+          const turnTokenUsage =
+            reportedUsage.usageStatus === "unavailable" && reportedUsage.localCommand !== true
+              ? (claudeRunningTurnTokenUsage(input.context) ?? reportedUsage)
+              : reportedUsage;
           const terminalEvent: ProviderAdapter.ProviderAdapterEvent =
             input.status === "failed"
               ? {
@@ -11389,25 +11461,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     completedAt: input.completedAt,
                   }),
                   ...(promptDropped ? { promptDropped: true as const } : {}),
-                  turnTokenUsage: normalizeClaudeTurnTokenUsage(
-                    input.result,
-                    input.context.subagentsByTaskId.size > 0 ||
-                      input.context.subagentsByToolUseId.size > 0,
-                    input.status,
-                    input.context.steeredSegmentUsage,
-                    {
-                      rootModels: input.context.rootModels,
-                      subagentResponses: input.context.subagentResponses,
-                      ...(input.result === undefined
-                        ? {}
-                        : {
-                            ledger: addClaudeLedgerUsage(
-                              input.context.steeredLedgerUsage,
-                              resultLedgerUsage.get(input.result),
-                            ),
-                          }),
-                    },
-                  ),
+                  turnTokenUsage,
                 },
               }),
               // Emit the roster before root settlement so writeFinalRunEvents preserves it.
@@ -12775,6 +12829,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           }
           yield* trackClaudeGoal({ nativeThreadId: liveQuery.nativeThreadId, context, message });
 
+          if (message.type === "system" && message.subtype === "thinking_tokens") {
+            const estimate = context.thinkingEstimate;
+            estimate.tokens += message.estimated_tokens_delta;
+            if (estimate.tokens - estimate.reported >= CLAUDE_THINKING_ESTIMATE_STEP) {
+              estimate.reported = estimate.tokens;
+              yield* emitRunningTurn(context);
+            }
+          }
+
           if (message.type === "stream_event" && !message.parent_tool_use_id) {
             const event = message.event;
             const reasoning = context.reasoning;
@@ -12784,12 +12847,17 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               context.assistant.streamBlocks.clear();
               const usage: ClaudeMessageUsage = event.message.usage ?? {};
               context.streamUsage = { messageId: event.message.id, usage };
+              context.rootResponses.set(event.message.id, usage);
+              context.thinkingEstimate = { tokens: 0, reported: 0 };
               yield* emitContextUsage(context, usage, true);
             } else if (event.type === "message_delta") {
               const usage: typeof event.usage | null | undefined = event.usage;
               const stream = context.streamUsage;
               if (stream?.usage && usage != null) {
                 stream.usage = mergeClaudeStreamUsage(stream.usage, usage);
+                context.rootResponses.set(stream.messageId, stream.usage);
+                // The response's own count includes its thinking.
+                context.thinkingEstimate = { tokens: 0, reported: 0 };
                 yield* emitContextUsage(context, stream.usage);
               }
             } else if (
@@ -12965,6 +13033,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           if (message.type === "assistant" && input.replayed !== true) {
             if (message.parent_tool_use_id !== null) {
               recordClaudeSubagentResponse(context.subagentResponses, message.message);
+              yield* emitRunningTurn(context);
             }
             if (message.parent_tool_use_id === null) {
               // CLI notices and API errors arrive as assistant messages from "<synthetic>".
@@ -16008,6 +16077,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               steersClosed: false,
               steeredLedgerUsage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
               rootModels: new Set(),
+              rootResponses: new Map(),
+              thinkingEstimate: { tokens: 0, reported: 0 },
               subagentResponses: new Map(),
               subagentsByTaskId: new Map(),
               subagentsByToolUseId: new Map(),

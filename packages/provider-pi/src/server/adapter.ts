@@ -1121,24 +1121,29 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
 
       /**
        * Pi attaches the current message's cumulative usage to every streaming update (0.84.2+).
+       * A finished message is already in the turn's totals; an open one is added to them here.
        */
       const reportLiveUsage =
         /* Provider events include streaming deltas; avoid a span for each update. */
-        Effect.fnUntraced(function* (turn: ActivePiTurn, usage: unknown) {
+        Effect.fnUntraced(function* (
+          turn: ActivePiTurn,
+          usage: unknown,
+          options: { readonly finished: boolean; readonly context: boolean },
+        ) {
           const usedTokens = nonNegativeInteger(usage, "totalTokens");
           if (usedTokens !== undefined && usedTokens > 0) {
             turn.lastMessageUsage = piMessageTokenUsage(usage);
           }
-          if (
-            usedTokens === undefined ||
-            usedTokens === 0 ||
-            usedTokens === turn.lastLiveUsedTokens ||
-            contextWindow === null ||
-            contextWindow === 0
-          ) {
-            return;
-          }
-          turn.lastLiveUsedTokens = usedTokens;
+          const grew =
+            usedTokens !== undefined && usedTokens > 0 && usedTokens !== turn.lastLiveUsedTokens;
+          if (!grew && !options.finished) return;
+          const counted = options.finished ? turn : { ...turn, usage: { ...turn.usage } };
+          if (!options.finished) addMessageUsage(counted, usage);
+          const running = turnTokenUsage(counted, "running");
+          const reportsContext =
+            grew && options.context && contextWindow !== null && contextWindow > 0;
+          if (!reportsContext && running.usageStatus === "unavailable") return;
+          if (grew) turn.lastLiveUsedTokens = usedTokens;
           const updatedAt = yield* DateTime.now;
           yield* emit({
             type: "provider_turn.updated",
@@ -1146,12 +1151,18 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             threadId: turn.turnInput.threadId,
             providerTurn: {
               ...turn.providerTurn,
-              tokenUsage: {
-                usedTokens,
-                maxTokens: contextWindow,
-                ...turn.lastMessageUsage,
-                updatedAt: DateTime.formatIso(updatedAt),
-              },
+              ...(reportsContext
+                ? {
+                    tokenUsage: {
+                      usedTokens,
+                      maxTokens: contextWindow,
+                      ...turn.lastMessageUsage,
+                      updatedAt: DateTime.formatIso(updatedAt),
+                    },
+                  }
+                : {}),
+              ...(running.usageStatus === "unavailable" ? {} : { turnTokenUsage: running }),
+              ...(turn.reportedModel === undefined ? {} : { model: turn.reportedModel }),
             },
           });
         });
@@ -2542,7 +2553,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               yield* emitProviderRetry(turn, turn.activeProviderRetry, "completed", recoveredAt);
               turn.activeProviderRetry = null;
             }
-            yield* reportLiveUsage(turn, event["usage"]);
+            yield* reportLiveUsage(turn, event["usage"], { finished: false, context: true });
             const delta = event["assistantMessageEvent"];
             const deltaType = recordString(delta, "type");
             const contentIndex = recordNumber(delta, "contentIndex") ?? 0;
@@ -2612,9 +2623,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             addMessageUsage(turn, recordField(message, "usage"));
             // Some providers stream zero usage and report it only on the finished message, whose
             // totalTokens is the context Pi compares to its compaction point.
-            if (yield* backgroundCompactionEnabled) {
-              yield* reportLiveUsage(turn, recordField(message, "usage"));
-            }
+            yield* reportLiveUsage(turn, recordField(message, "usage"), {
+              finished: true,
+              context: yield* backgroundCompactionEnabled,
+            });
             return;
           }
           case "tool_execution_start":

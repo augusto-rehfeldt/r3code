@@ -2911,7 +2911,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       });
       assert.equal(h.claude.latestOptions()?.resume, forkedSessionId);
       assert.isUndefined(h.claude.latestOptions()?.sessionId);
-      assert.equal(h.claude.latestOptions()?.cwd, NodePath.resolve("/workspace"));
+      assert.equal(h.claude.latestOptions()?.cwd, "/workspace");
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -4042,9 +4042,10 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "claude-program-" });
-      const link = NodePath.join(root, "claude");
+      // Windows only resolves a binary that has an executable extension.
+      const link = NodePath.join(root, "claude.exe");
       const install = (version: string) => {
-        const file = NodePath.join(root, version);
+        const file = NodePath.join(root, `${version}.exe`);
         NodeFS.writeFileSync(file, "#!/bin/sh\n", { mode: 0o755 });
         NodeFS.rmSync(link, { force: true });
         NodeFS.symlinkSync(file, link);
@@ -5083,6 +5084,67 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       );
       assert.equal(replies.at(-1)?.text, "First paragraph.\n\nSecond paragraph.");
       assert.equal(replies.at(-1)?.status, "completed");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("reports a running turn's tokens as each response reports them", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Think, then answer");
+      const start = (id: string) =>
+        F.streamDelta({
+          type: "message_start",
+          message: {
+            id,
+            usage: { input_tokens: 10, cache_read_input_tokens: 1000, output_tokens: 1 },
+          },
+        });
+      const end = (output_tokens: number) =>
+        F.streamDelta({ type: "message_delta", delta: {}, usage: { output_tokens } });
+      const thinking = (estimated_tokens_delta: number) =>
+        ({
+          type: "system",
+          subtype: "thinking_tokens",
+          estimated_tokens: estimated_tokens_delta,
+          estimated_tokens_delta,
+          uuid: "00000000-0000-4000-8000-0000000000aa",
+          session_id: NATIVE_SESSION,
+        }) satisfies SDKMessage;
+      yield* h.claude.emitAll([
+        start("first"),
+        thinking(60),
+        thinking(60),
+        end(300),
+        start("second"),
+        end(40),
+      ]);
+      yield* h.harness.awaitEventOf(
+        "provider_turn.updated",
+        (e) => e.providerTurn.turnTokenUsage?.outputTokens === 340,
+      );
+      // Stopping leaves no result to report usage, so the turn keeps what its responses reported.
+      yield* h.runtime.interruptTurn({
+        providerThread: h.providerThread,
+        providerTurnId: h.lastProviderTurn().id,
+      });
+      assert.equal((yield* h.awaitTerminal(1)).status, "interrupted");
+      const counts = h.harness
+        .eventsOf("provider_turn.updated")
+        .flatMap(({ providerTurn: { turnTokenUsage: usage } }) =>
+          usage?.outputTokens === undefined ? [] : [[usage.inputTokens, usage.outputTokens]],
+        );
+      assert.deepEqual(counts.slice(0, 5), [
+        [1010, 1],
+        [1010, 120],
+        [1010, 300],
+        [2020, 301],
+        [2020, 340],
+      ]);
+      assert.deepInclude(h.lastProviderTurn().turnTokenUsage, {
+        inputTokens: 2020,
+        cachedInputTokens: 2000,
+        outputTokens: 340,
+      });
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 

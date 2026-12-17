@@ -1503,7 +1503,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             status,
             completedAt,
             ...(promptDropped ? { promptDropped: true } : {}),
-            ...(completedAt === null
+            ...(completedAt === null && turn.usage.partIds.size === 0
               ? {}
               : {
                   turnTokenUsage:
@@ -1528,7 +1528,9 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                           reasoningTokens: turn.usage.reasoningTokens,
                           hasSubagents: turn.usage.hasSubagents,
                         },
-                  ...openCodeContextUsage(turn.usage.lastStep, contextWindow, completedAt),
+                  ...(completedAt === null
+                    ? {}
+                    : openCodeContextUsage(turn.usage.lastStep, contextWindow, completedAt)),
                 }),
           };
           state.providerTurns.set(String(providerTurn.id), providerTurn);
@@ -1540,18 +1542,12 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           });
         });
 
-        // Background compaction starts from usage a running turn reports after each step.
+        // The token card follows a running turn by this, and background compaction starts from it.
         const reportRunningUsage = Effect.fnUntraced(function* (
           state: OpenCodeThreadState,
           turn: ActiveOpenCodeTurn,
         ) {
-          if (
-            !turn.isRoot ||
-            turn.finalized ||
-            turn.usage.lastStep === null ||
-            !(yield* backgroundCompactionEnabled)
-          )
-            return;
+          if (!turn.isRoot || turn.finalized || turn.usage.lastStep === null) return;
           yield* emitProviderTurn(state, turn, "running", null, false, yield* DateTime.now);
         });
 

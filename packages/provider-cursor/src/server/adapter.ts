@@ -2415,6 +2415,15 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             context.turnEnded = true;
             if (update.usage !== undefined) {
               context.usage = addCursorTurnUsage(context.usage, update.usage);
+              yield* emitProviderEvent({
+                type: "provider_turn.updated",
+                driver: CursorAgentSdk.CURSOR_PROVIDER,
+                providerTurn: providerTurnPayload({
+                  context,
+                  status: "running",
+                  completedAt: null,
+                }),
+              });
             }
           } else if (
             update.type === "step-started" ||
@@ -2553,7 +2562,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           completedAt: input.completedAt,
           ...(input.tokenUsage === undefined ? {} : { tokenUsage: input.tokenUsage }),
           ...(input.promptDropped === true ? { promptDropped: true as const } : {}),
-          ...(input.completedAt === null || input.context.usage === undefined
+          ...(input.context.usage === undefined
             ? {}
             : {
                 turnTokenUsage: {

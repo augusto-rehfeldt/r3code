@@ -2173,6 +2173,10 @@ describe("PiAdapter", () => {
         pi.assistantStart,
         assistantEnd({ input: 10, cacheRead: 0, cacheWrite: 41_825, output: 130 }),
         pi.assistantStart,
+        {
+          type: "message_update",
+          usage: { input: 8, cacheRead: 41_825, cacheWrite: 173, output: 20, totalTokens: 42_026 },
+        },
         assistantEnd({ input: 8, cacheRead: 41_825, cacheWrite: 173, output: 46 }),
         pi.agentEnd(),
         pi.settled(),
@@ -2189,6 +2193,12 @@ describe("PiAdapter", () => {
         cacheCreationTokens: 41_998,
         outputTokens: 176,
       });
+      const running = harness
+        .eventsOf("provider_turn.updated")
+        .filter((e) => e.providerTurn.status === "running")
+        .flatMap((e) => e.providerTurn.turnTokenUsage?.outputTokens ?? []);
+      // The open message adds to the finished ones, and finishing it does not count it twice.
+      assert.deepEqual(running, [130, 150, 176]);
     }),
   );
 
