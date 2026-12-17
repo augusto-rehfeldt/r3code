@@ -136,11 +136,20 @@ export function summarizeThreadTokenUsage(
 ): ThreadTokenUsage {
   const threads = new Map(projection.providerThreads.map((thread) => [thread.id, thread]));
   const nativeTitles = new Map<string, string>();
+  const nativeModels = new Map<string, string>();
   for (const subagent of projection.subagents) {
     if (subagent.origin === "provider_native" && subagent.providerThreadId !== null) {
       nativeTitles.set(subagent.providerThreadId, subagent.title ?? subagent.prompt.slice(0, 80));
+      const model = subagent.executedModel ?? subagent.model;
+      if (model) nativeModels.set(subagent.providerThreadId, model);
     }
   }
+  // Only some providers report the model that ran a turn (Claude, Codex, OpenCode, Pi); for the
+  // rest, such as Cursor and ACP agents, the run's requested model names and prices the row.
+  const runModels = new Map(projection.runs.map((run) => [run.id, run.modelSelection.model]));
+  const attemptModels = new Map(
+    projection.attempts.map((attempt) => [attempt.id, runModels.get(attempt.runId)]),
+  );
 
   const main = new Map<string, ThreadTokenUsageRow & { title: string }>();
   const native = new Map<string, ThreadTokenUsageRow & { title: string }>();
@@ -158,7 +167,16 @@ export function summarizeThreadTokenUsage(
       output: usage.outputTokens ?? 0,
     };
     const driver = threads.get(turn.providerThreadId)?.driver ?? null;
-    const model = turn.model ?? usage.models?.[0] ?? null;
+    const nativeTitle = nativeTitles.get(turn.providerThreadId);
+    const model =
+      turn.model ??
+      usage.models?.[0] ??
+      (nativeTitle === undefined
+        ? turn.runAttemptId === null
+          ? undefined
+          : attemptModels.get(turn.runAttemptId)
+        : nativeModels.get(turn.providerThreadId)) ??
+      null;
     if (usage.otherUsage) {
       // Older turns report no cache split for the lump sum; theirs follows the main agent's ratio.
       const reportedCache = usage.otherUsage.cachedInputTokens;
@@ -189,7 +207,6 @@ export function summarizeThreadTokenUsage(
       });
     }
     if (tokenTotal(tokens) === 0) continue;
-    const nativeTitle = nativeTitles.get(turn.providerThreadId);
     const key = nativeTitle === undefined ? `${driver}:${model}` : turn.providerThreadId;
     const target = nativeTitle === undefined ? main : native;
     const previous = target.get(key);

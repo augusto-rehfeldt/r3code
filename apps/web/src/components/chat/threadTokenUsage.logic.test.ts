@@ -178,4 +178,42 @@ describe("summarizeThreadTokenUsage", () => {
     ]);
     expect(usage.total).toBe(1100 + 990);
   });
+
+  it("names turns of providers that report no model by the run's model", () => {
+    const projection = {
+      runs: [{ id: "r1", status: "completed", modelSelection: { model: "composer-2" } }],
+      attempts: [{ id: "a1", runId: "r1" }],
+      providerThreads: [
+        { id: "main", driver: "cursor" },
+        { id: "native", driver: "cursor" },
+      ],
+      providerTurns: [
+        { ...turn("t1", "main", 500, 50), runAttemptId: "a1", model: undefined },
+        { ...turn("t2", "native", 80, 8), runAttemptId: "a1", model: undefined },
+      ],
+      subagents: [
+        {
+          id: "s1",
+          origin: "provider_native",
+          providerThreadId: "native",
+          childThreadId: null,
+          runId: "r1",
+          driver: "cursor",
+          model: "composer-2-fast",
+          title: "Explore",
+          prompt: "",
+        },
+      ],
+    } as unknown as Projection;
+
+    const usage = summarizeThreadTokenUsage(projection);
+
+    expect(usage.main).toEqual([
+      expect.objectContaining({ driver: "cursor", model: "composer-2" }),
+    ]);
+    // A native subagent keeps its own model rather than the run's.
+    expect(usage.nativeSubagents).toEqual([
+      expect.objectContaining({ title: "Explore", model: "composer-2-fast" }),
+    ]);
+  });
 });

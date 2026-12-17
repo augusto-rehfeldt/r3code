@@ -135,8 +135,11 @@ function useModelRates(environmentId: EnvironmentId, models: readonly string[]) 
 }
 
 /** "claude-opus-5-5" as "Opus 5.5": the row's icon already names the provider. */
+/** The model's own name: routed ids such as OpenCode's "anthropic/claude-opus-5-5" drop their prefix. */
 function shortModelName(model: string | null): string | null {
-  return model === null ? null : formatModelSlugName(model).replace(/^Claude /, "");
+  if (model === null) return null;
+  const name = model.slice(model.lastIndexOf("/") + 1);
+  return formatModelSlugName(name.length > 0 ? name : model).replace(/^Claude /, "");
 }
 
 function formatCost(value: number, locale: string | undefined) {
