@@ -153,6 +153,58 @@ function readContextTiers(entry: LiteLlmEntry, base: TokenRates): ContextTier[] 
     .toSorted((a, b) => b.thresholdTokens - a.thresholdTokens);
 }
 
+// models.dev's ids for the model makers' own APIs, whose prices stand for a bare model name.
+const MODELS_DEV_FIRST_PARTY = new Set([
+  "anthropic",
+  "deepseek",
+  "google",
+  "mistral",
+  "moonshotai",
+  "openai",
+  "xai",
+  "zai",
+]);
+
+/**
+ * Prices the provider publishes for models no catalog lists, per million tokens. Cursor's docs
+ * (cursor.com/docs/models, now docs.grok.com/build/agents-window/models-and-pricing, read
+ * 2026-12-17) list Composer 2.5; Fast mode is a request option, not a model id, so it prices as
+ * standard.
+ */
+function perMillionRate(input: number, cacheRead: number, output: number): ModelRate {
+  return {
+    inputCostPerToken: input / 1_000_000,
+    outputCostPerToken: output / 1_000_000,
+    cacheReadCostPerToken: cacheRead / 1_000_000,
+    cacheCreationCostPerToken: input / 1_000_000,
+    cacheCreation1hCostPerToken: input / 1_000_000,
+    fast: null,
+    ultrafast: null,
+    contextTiers: [],
+  };
+}
+
+const PUBLISHED_RATES: ReadonlyMap<string, ModelRate> = new Map([
+  ["composer-2.5", perMillionRate(0.5, 0.2, 2.5)],
+]);
+
+export function publishedRate(name: string): ModelRate | null {
+  return PUBLISHED_RATES.get(name) ?? null;
+}
+
+/**
+ * Names to price a reported model by, most specific first. Agents such as Antigravity append the
+ * reasoning effort ("gemini-4-neon-high"), which no price table lists.
+ */
+export function rateLookupNames(model: string): readonly string[] {
+  const key = normalizeRateKey(model);
+  const names = [key, bareModelName(key)];
+  const withoutEffort = names.map((name) =>
+    name.replace(/-(?:minimal|low|medium|high|xhigh|max)$/u, ""),
+  );
+  return [...new Set([...names, ...withoutEffort].filter((name) => name.length > 0))];
+}
+
 // LiteLLM prefixes for the model makers' own APIs; their price beats a cloud's or reseller's for a bare name.
 const FIRST_PARTY_PROVIDERS = new Set([
   "anthropic",
@@ -204,11 +256,13 @@ export function parseRateTable(document: unknown): RateTable {
 }
 
 /**
- * models.dev's catalog, which OpenCode prices with, keyed by OpenCode's "provider/model" ids.
+ * models.dev's catalog, which OpenCode prices with, keyed by OpenCode's "provider/model" ids and,
+ * for the model makers' own APIs, by bare name too, as Codex, Gemini and ACP agents report models.
  * Costs are USD per million tokens; a missing cache rate falls back to the input rate.
  */
 export function parseModelsDevRateTable(document: unknown): RateTable {
   const table = new Map<string, ModelRate>();
+  const aliases = new Map<string, ModelRate>();
   if (typeof document !== "object" || document === null) return table;
   for (const [providerId, provider] of Object.entries(document as Record<string, unknown>)) {
     const models = (provider as { readonly models?: unknown } | null)?.models;
@@ -220,7 +274,7 @@ export function parseModelsDevRateTable(document: unknown): RateTable {
       if (input === null || output === null) continue;
       const perToken = (value: number) => value / 1_000_000;
       const cacheWrite = perToken(finiteNumber(cost?.cache_write) ?? input);
-      table.set(normalizeRateKey(`${providerId}/${modelId}`), {
+      const rate: ModelRate = {
         inputCostPerToken: perToken(input),
         outputCostPerToken: perToken(output),
         cacheReadCostPerToken: perToken(finiteNumber(cost?.cache_read) ?? input),
@@ -229,9 +283,12 @@ export function parseModelsDevRateTable(document: unknown): RateTable {
         fast: null,
         ultrafast: null,
         contextTiers: [],
-      });
+      };
+      table.set(normalizeRateKey(`${providerId}/${modelId}`), rate);
+      if (MODELS_DEV_FIRST_PARTY.has(providerId)) aliases.set(normalizeRateKey(modelId), rate);
     }
   }
+  for (const [alias, rate] of aliases) if (!table.has(alias)) table.set(alias, rate);
   return table;
 }
 

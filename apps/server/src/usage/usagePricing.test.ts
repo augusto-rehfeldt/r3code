@@ -2,6 +2,8 @@ import { describe, expect, it } from "@effect/vitest";
 import type { UsageSpeed } from "@t3tools/provider-core/server/usage";
 import {
   parseModelsDevRateTable,
+  publishedRate,
+  rateLookupNames,
   cacheSavingsUsd,
   createOverrideRateTable,
   lookupRate,
@@ -234,5 +236,28 @@ describe("parseModelsDevRateTable", () => {
     expect(rate.cacheReadCostPerToken).toBeCloseTo(0.002e-6);
     // No published cache write rate: the input rate stands in.
     expect(rate.cacheCreationCostPerToken).toBeCloseTo(0.07e-6);
+  });
+});
+
+describe("rateLookupNames", () => {
+  it("tries the routed id, its bare name, then both without a reasoning-effort suffix", () => {
+    expect(rateLookupNames("gemini-4-neon-high")).toEqual(["gemini-4-neon-high", "gemini-4-neon"]);
+    expect(rateLookupNames("opencode-go/Muse-Ember-1.1")).toEqual([
+      "opencode-go/muse-ember-1.1",
+      "muse-ember-1.1",
+    ]);
+  });
+
+  it("aliases first-party models.dev prices by bare name", () => {
+    const table = parseModelsDevRateTable({
+      google: { models: { "gemini-4-neon": { cost: { input: 3, output: 15 } } } },
+      reseller: { models: { "gemini-4-neon": { cost: { input: 9, output: 45 } } } },
+    });
+    expect(table.get("gemini-4-neon")?.inputCostPerToken).toBeCloseTo(3e-6);
+  });
+
+  it("prices Cursor's Composer 2.5 from Cursor's published rates", () => {
+    expect(publishedRate("composer-2.5")?.outputCostPerToken).toBeCloseTo(2.5e-6);
+    expect(publishedRate("composer-2")).toBeNull();
   });
 });

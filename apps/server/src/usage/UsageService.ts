@@ -65,6 +65,8 @@ import {
   lookupRate,
   parseModelsDevRateTable,
   parseRateTable,
+  publishedRate,
+  rateLookupNames,
   type RateTable,
 } from "./usagePricing.ts";
 import { piLaunchSessionDir } from "@t3tools/provider-pi/server/usage";
@@ -732,14 +734,29 @@ export const make = Effect.gen(function* () {
       return overrides.get(priced.trim()) ?? lookupRate(rates, priced);
     };
     let fallback: RateTable = new Map();
-    if (input.models.some((model) => listed(model) === null)) {
+    const litellmOnly = (model: string) =>
+      listed(model) ??
+      rateLookupNames(aliases.get(model) ?? model)
+        .map((name) => lookupRate(rates, name))
+        .find((rate) => rate !== null) ??
+      null;
+    if (input.models.some((model) => litellmOnly(model) === null)) {
       fallback = yield* modelsDevRates;
       if (fallback.size === 0) yield* invalidateModelsDevRates;
     }
+    // The user's override and LiteLLM's exact entry win; then trimmed names, LiteLLM before models.dev.
+    const priceOf = (model: string) => {
+      const exact = listed(model);
+      if (exact !== null) return exact;
+      for (const name of rateLookupNames(aliases.get(model) ?? model)) {
+        const rate = lookupRate(rates, name) ?? fallback.get(name) ?? publishedRate(name);
+        if (rate !== undefined && rate !== null) return rate;
+      }
+      return null;
+    };
     return {
       rates: input.models.flatMap((model) => {
-        const priced = aliases.get(model) ?? model;
-        const rate = listed(model) ?? fallback.get(priced.trim().toLowerCase()) ?? null;
+        const rate = priceOf(model);
         return rate === null
           ? []
           : [
