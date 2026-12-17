@@ -6,8 +6,10 @@ import {
   collectLimitPools,
   displayLimitWindows,
   usageLimitDisplayPercent,
+  providersWithLimits,
 } from "@t3tools/shared/usageLimits";
-import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts";
+import { formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
@@ -38,18 +40,35 @@ import {
 } from "./selectUsageWindows";
 import { usageLevelColor } from "./usageProviders";
 
-const MAX_PROVIDERS = 4;
+const MAX_PROVIDERS = 5;
 const Period = Schema.Literals(["both", "session", "weekly"]);
 // Older saves may still list "other", which the bar no longer offers.
 const WindowKinds = Schema.Array(Schema.Literals([...USAGE_WINDOW_KINDS, "other"]));
 const Drivers = Schema.Array(Schema.String);
 
-const poolsAtom = Atom.make((get) =>
-  collectLimitPools(
-    collectLimitAccounts(get(environmentPresentations.presentationsWithProvidersAtom)),
-    Date.now(),
-  ),
-);
+type Notices = ReadonlyMap<LimitPool["driver"], ServerProviderUsageLimits>;
+const NO_NOTICES: Notices = new Map();
+
+/** Providers that report limits; one without any windows stays listed, with its limits as the reason. */
+const barAtom = Atom.make((get) => {
+  const presentations = get(environmentPresentations.presentationsWithProvidersAtom);
+  const pools = collectLimitPools(collectLimitAccounts(presentations), Date.now());
+  const shown = new Set(pools.map((pool) => pool.driver));
+  const notices = new Map<LimitPool["driver"], ServerProviderUsageLimits>();
+  for (const presentation of presentations.values()) {
+    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+      if (provider.usageLimits && !shown.has(provider.driver)) {
+        notices.set(provider.driver, provider.usageLimits);
+      }
+    }
+  }
+  const empty = [...notices.keys()].map((driver): LimitPool => ({
+    driver,
+    accounts: [],
+    windows: [],
+  }));
+  return { pools: [...pools, ...empty], notices };
+});
 const WINDOW_ICONS: Record<LimitPoolWindow["kind"], LucideIcon> = {
   session: Clock3Icon,
   weekly: CalendarDaysIcon,
@@ -85,7 +104,7 @@ function PoolIcon({ pool, size }: { readonly pool: LimitPool; readonly size: str
 }
 
 export function UsageBar() {
-  return <UsageBarControls pools={useAtomValue(poolsAtom)} />;
+  return <UsageBarControls {...useAtomValue(barAtom)} />;
 }
 
 function UsageWindowStat({
@@ -166,26 +185,38 @@ function UsageWindowTooltip({
 
 function PoolWindows({
   pool,
+  limits,
   kinds,
   showUsed,
   compact,
   numbersOnly,
 }: {
   readonly pool: LimitPool;
+  readonly limits: ServerProviderUsageLimits | undefined;
   readonly kinds: readonly UsageWindowKind[];
   readonly showUsed: boolean;
   readonly compact: boolean;
   readonly numbersOnly: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const available = displayLimitWindows(pool);
   const windows = selectUsageWindows(available, kinds);
   if (available.length === 0) {
-    return (
+    const unavailable = (
       <span className="inline-flex items-center gap-1.5 rounded-md bg-foreground/[0.045] px-2 py-1">
         <GaugeIcon className="size-3.5" aria-hidden />
         {gt`Unavailable`}
       </span>
+    );
+    const notice = limits ? limitsNotice(limits, m) : null;
+    return notice ? (
+      <Tooltip>
+        <TooltipTrigger render={unavailable} />
+        <TooltipPopup side="top">{notice}</TooltipPopup>
+      </Tooltip>
+    ) : (
+      unavailable
     );
   }
   return windows.map((window) => (
@@ -206,7 +237,13 @@ function scrollPillsWithWheel(event: WheelEvent<HTMLDivElement>) {
   if (vertical && pills.scrollWidth > pills.clientWidth) pills.scrollLeft += event.deltaY;
 }
 
-export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool[] }) {
+export function UsageBarControls({
+  pools,
+  notices = NO_NOTICES,
+}: {
+  readonly pools: readonly LimitPool[];
+  readonly notices?: Notices;
+}) {
   const gt = useGT();
   const [legacyDriver] = useLocalStorage("usage-bar-provider", "", Schema.String);
   const [drivers, setDrivers] = useLocalStorage("usage-bar-providers", [], Drivers);
@@ -307,6 +344,7 @@ export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool
                       <PoolIcon pool={pool} size="size-3.5" />
                       <PoolWindows
                         pool={pool}
+                        limits={notices.get(pool.driver)}
                         kinds={kinds}
                         showUsed={showUsed}
                         compact
@@ -318,6 +356,7 @@ export function UsageBarControls({ pools }: { readonly pools: readonly LimitPool
               ) : single ? (
                 <PoolWindows
                   pool={single}
+                  limits={notices.get(single.driver)}
                   kinds={kinds}
                   showUsed={showUsed}
                   compact={false}

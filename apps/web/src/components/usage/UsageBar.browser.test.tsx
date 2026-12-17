@@ -80,6 +80,7 @@ const accounts = [
       windowDurationMins: 300,
     },
   ]),
+  account("kiro", [{ kind: "monthly", label: "Monthly", id: "monthly", usedPercent: 15 }]),
   account("opencode", [
     { kind: "weekly", label: "Weekly", id: "weekly", usedPercent: 5, windowDurationMins: 10_080 },
     { kind: "monthly", label: "Go monthly", id: "go_monthly", usedPercent: 30 },
@@ -153,7 +154,7 @@ it("switches providers with icons, shows Antigravity, and filters and inverts us
   expect(localStorage.getItem("usage-bar-windows")).toBe("[]");
 });
 
-it("colors usage from green to red and compacts up to four providers", async () => {
+it("colors usage from green to red and compacts up to five providers", async () => {
   localStorage.clear();
   await page.viewport(1440, 900);
   await using screen = await render(<UsageBarControls pools={pools} />);
@@ -164,7 +165,7 @@ it("colors usage from green to red and compacts up to four providers", async () 
 
   const provider = screen.getByRole("combobox", { name: "Usage provider" });
   await provider.click();
-  for (const name of [/Antigravity/, /Claude/, /OpenCode/i]) {
+  for (const name of [/Antigravity/, /Claude/, /Kiro/, /OpenCode/i]) {
     await page.getByRole("option", { name }).click();
   }
   await expect
@@ -172,7 +173,7 @@ it("colors usage from green to red and compacts up to four providers", async () 
     .toHaveAttribute("data-disabled");
   await userEvent.keyboard("{Escape}");
 
-  for (const name of [/Codex/, /Antigravity/, /Claude/, /OpenCode/i]) {
+  for (const name of [/Codex/, /Antigravity/, /Claude/, /Kiro/, /OpenCode/i]) {
     await expect.element(screen.getByRole("group", { name })).toBeVisible();
   }
   await expect
@@ -205,4 +206,36 @@ it("keeps the bar controls reachable at phone width", async () => {
   await using screen = await render(<UsageBarControls pools={pools} />);
   await expect.element(screen.getByRole("combobox", { name: "Usage provider" })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Show usage consumed" })).toBeVisible();
+});
+
+it("keeps a provider without limits selectable and says why on hover", async () => {
+  localStorage.clear();
+  await page.viewport(1440, 900);
+  const driver = ProviderDriverKind.make("kiro");
+  await using screen = await render(
+    <UsageBarControls
+      pools={[
+        ...pools.filter((pool) => pool.driver !== driver),
+        { driver, accounts: [], windows: [] },
+      ]}
+      notices={
+        new Map([
+          [
+            driver,
+            {
+              checkedAt: "2026-12-15T12:00:00Z",
+              windows: [],
+              unavailable: { reason: "unsupported" as const },
+            },
+          ],
+        ])
+      }
+    />,
+  );
+  await screen.getByRole("combobox", { name: "Usage provider" }).click();
+  await page.getByRole("option", { name: "Kiro" }).click();
+  await userEvent.keyboard("{Escape}");
+  const unavailable = screen.getByRole("group", { name: "Kiro" }).getByText("Unavailable");
+  await unavailable.hover();
+  await expect.element(page.getByText("This account has no subscription limits.")).toBeVisible();
 });
