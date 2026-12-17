@@ -1,91 +1,117 @@
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
+  <a href="https://github.com/augusto-rehfeldt/r3code/releases/latest">
+    <img src="./.github/readme/r3-logo.png" width="80" height="80" alt="R3 Code logo" />
   </a>
 </p>
 
-<h1 align="center">T3 Code</h1>
+<h1 align="center">R3 Code</h1>
 
-<p align="center">The open-source control plane for coding agents.</p>
+<p align="center">An unofficial fork based on the T3 Code source code.</p>
 
 <p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
+  <a href="https://github.com/augusto-rehfeldt/r3code/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/augusto-rehfeldt/r3code/releases">All releases</a> ·
+  <a href="./docs/README.md">Docs</a>
 </p>
 
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
+  <img src="./.github/readme/r3/subagents.webp" width="100%" alt="R3 Code with a thread whose three subagents are running, listed above the composer, the Waiting shelf in the sidebar and the usage bar at the bottom" />
 </p>
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+> [!IMPORTANT]
+> R3 Code is **not** affiliated with, endorsed by, or maintained by T3 Tools, Inc. It is built
+> from the MIT-licensed [T3 Code](https://github.com/pingdotgg/t3code) source code with a few
+> extra features and its own name and icons. Report R3 Code problems
+> [here](https://github.com/augusto-rehfeldt/r3code/issues), not upstream.
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+R3 Code runs the coding agents on your machine and gives them one interface: Claude Code, Codex,
+OpenCode, and any [ACP](./docs/user/providers-acp.md) agent. It follows upstream closely. Every
+build is current upstream plus the branches below.
 
-## What you get
+## What R3 Code adds
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+| Branch                    | What it does                                                                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `feat/provider-usage-bar` | Shows each provider's usage limits (for example Claude's 5-hour window) in a compact bar below the chat, colored green to red, up to four providers. |
+| `feat/waiting-shelf`      | A Waiting shelf for stalled threads, and the working subagents listed above the composer, each opening as a chat tab.                                |
+| `feat/r3-thread-usage`    | A token count beside each thread's title, and a breakdown in thread details by main model, subagents, compaction and workflows.                      |
+| `feat/r3-settle-guard`    | Asks before settling a thread that is still working or waiting, since its agent keeps running.                                                       |
+| `feat/r3-update-guard`    | Holds a desktop update until running tasks finish, so an install never cuts off an agent mid-task.                                                   |
+| `feat/r3-branding`        | The R3 Code name and icons, as the T3 Code trademark policy asks of published forks.                                                                 |
+| `feat/r3-packaging`       | Its own app id, install folder and installer, so R3 Code never installs over T3 Code.                                                                |
+| `feat/r3-cli-release`     | The `t3` command line downloads its releases from this repository.                                                                                   |
+
+[`.github/r3-branches.txt`](./.github/r3-branches.txt) lists the branches every build carries.
+
+## What it looks like
+
+All screenshots use invented projects and threads.
+
+**Usage bar.** Each provider's remaining session and weekly limits, below the chat.
+
+<img src="./.github/readme/r3/usage-bar.webp" width="100%" alt="The usage bar below the composer showing Claude at 66% and 19% left and Codex at 88% and 43% left" />
+
+**Working and Waiting shelves.** Threads that are running sit under Working. Threads that need
+something sit under Waiting: out of usage (Limited), a background command, or another thread.
+
+<img src="./.github/readme/r3/waiting-shelf.webp" width="300" alt="The sidebar with a Working shelf holding one thread with three subagents and a Waiting shelf holding three threads" />
+
+**Subagents above the composer.** The subagents a thread started, with their status and run
+time. Clicking one opens it as a chat tab next to its parent.
+
+<img src="./.github/readme/r3/subagents.webp" width="100%" alt="Three running subagents listed above the composer and in the thread's lineage card" />
+
+**Thread tokens.** The thread's total beside its title, and where the tokens went.
+
+<img src="./.github/readme/r3/thread-tokens.webp" width="100%" alt="A 467k token chip beside the thread title and a Thread tokens breakdown in thread details" />
+
+**Settle guard.** Settling a thread that is still working or waiting asks first.
+
+<img src="./.github/readme/r3/settle-confirm.webp" width="70%" alt="A dialog asking whether to settle a thread that is still working or waiting" />
+
+**Update guard.** A downloaded update waits until running tasks finish. You can still install it
+right away.
+
+<img src="./.github/readme/r3/update-guard.webp" width="80%" alt="Settings, About: Update will install when tasks finish, with an Install now anyway button" />
 
 ## Install
 
-### Desktop app
+### Desktop app (Windows)
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
+Download `R3-Code-<version>-x64.exe` from the [latest release](https://github.com/augusto-rehfeldt/r3code/releases/latest)
+and run it. Nightly builds are marked as pre-releases on the [releases page](https://github.com/augusto-rehfeldt/r3code/releases).
+The app updates itself from this repository.
 
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
-
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+R3 Code installs next to T3 Code without replacing it. Both read the same `~/.t3` data folder,
+so threads and settings carry over.
 
 ### Command line
 
-This installs the `t3` command. Run `t3` to start the server and open the web app.
-
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
-```
-
-On Windows, in PowerShell:
-
-```powershell
-irm https://t3.codes/install.ps1 | iex
-```
-
-To try it once without an install, run `npx t3@latest`.
-
-### Phone
-
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+Each release also has the `t3` command line for Windows (`t3-<version>-win32-x64.zip`) and Linux
+(`t3-<version>-linux-x64.tar.gz`). Unpack it and run `t3` to start the server and open the web app.
 
 ### Sign in to an agent
 
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
+R3 Code needs one agent that is installed and signed in. For example, install
+[Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install
+[Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
+[Provider setup](./docs/user/install.md#providers) has the steps for each agent.
 
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
+## How builds are made
 
-## "Wait, what are you selling me?"
+[`r3-release.yml`](./.github/workflows/r3-release.yml) runs every four hours. For each channel it
+takes the upstream base (nightly: the newest upstream nightly tag; stable: upstream `main`),
+merges the branches in `r3-branches.txt` in order, applies the R3 branding, and publishes a
+Windows installer and the CLI archives. A channel publishes nothing when upstream has not moved
+and no branch changed, or when a branch no longer merges cleanly.
 
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
-
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
+To add a feature to every build, keep its branch rebased on upstream `main` and add it to
+`r3-branches.txt`.
 
 ## Documentation
+
+[Memory use: Electron, Tauri, and what to optimize](./docs/r3/memory.md) is specific to R3 Code.
+The upstream docs apply to R3 Code as well:
 
 - [Install and first run](./docs/user/install.md)
 - [Remote access from a phone or another machine](./docs/user/remote-access.md)
@@ -94,30 +120,13 @@ We wanted something performant, remote-ready, and truly open. If we ever go the 
 - [Connect outside agents over MCP](./docs/user/outside-agents.md)
 - [FAQ](./docs/user/faq.md)
 
-[All docs](./docs/README.md) has the full list.
+Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout).
+The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
 
-## Contributing
+## License and trademarks
 
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
+The source code is licensed under the [MIT License](./LICENSE), as upstream's is.
 
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
-
-## License
-
-The source code in this repository is licensed under the [MIT License](./LICENSE).
-
-## Trademarks and forks
-
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
-
-If you fork, redistribute, or build on T3 Code's source code:
-
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
-
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+"T3 Code" and its name, wordmark, logos and icons are trademarks of T3 Tools, Inc., and the MIT
+license does not cover them. R3 Code uses its own name and icons and mentions T3 Code only to say
+where its source code comes from. See upstream's [TRADEMARK.md](./TRADEMARK.md).

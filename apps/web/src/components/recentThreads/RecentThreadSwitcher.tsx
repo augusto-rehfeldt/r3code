@@ -11,6 +11,7 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import { threadSearchRecency } from "@t3tools/client-runtime/state/thread-search";
 import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
+import { useNextScheduledRunAt } from "../../state/scheduledThreadRuns";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { movedThreadCopyKeys } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts";
@@ -356,7 +357,12 @@ function RecentThreadRow(props: {
   readonly dispatch: Dispatch;
 }) {
   const { threadKey, index, view, dispatch } = props;
-  const thread = useQuietThreadShell(parseScopedThreadKey(threadKey));
+  const threadRef = parseScopedThreadKey(threadKey);
+  const thread = useQuietThreadShell(threadRef);
+  const nextScheduledRunAt = useNextScheduledRunAt(
+    threadRef?.environmentId ?? null,
+    threadRef?.threadId ?? null,
+  );
   const gt = useGT();
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   if (thread === null || thread.archivedAt !== null) return null;
@@ -369,6 +375,7 @@ function RecentThreadRow(props: {
     resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
     threadWokeAt(thread, { now: view.now }),
     gt,
+    nextScheduledRunAt,
   );
   const spoken = [
     thread.title,

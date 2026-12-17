@@ -18,6 +18,7 @@ import { RowPressable } from "../../components/ui/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
+import { useNextScheduledRunAt } from "../../state/scheduledThreadRuns";
 import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
@@ -41,7 +42,10 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
-import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
+import {
+  scheduledRunDisplay,
+  shouldRecedeThreadListRow,
+} from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
@@ -256,6 +260,12 @@ const WOKE_ICON_SIZE = Platform.OS === "android" ? (13 * 24) / 18 : 13;
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 const FADED_CARD_STYLE = { opacity: 0.55 } as const;
+const SCHEDULED_STATUS_LABEL: StatusLabel = {
+  label: msg({ context: "thread status, a scheduled task will post here later" })`Scheduled`,
+  icon: "calendar.badge.clock",
+  className: "text-foreground-muted",
+  iconTintClassName: "accent-foreground-muted",
+};
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle.fill",
@@ -292,11 +302,40 @@ function ThreadListDuration(props: {
   );
 }
 
+function ThreadListScheduledIn(props: { readonly scheduledAt: string }) {
+  const m = useMessages();
+  const dueMs = Date.parse(props.scheduledAt);
+  // Counts whole minutes left, so the row re-renders once a minute, not every second.
+  const minutes = useVisibleSecondClock(true, (nowMs) => Math.ceil((dueMs - nowMs) / 60_000));
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  const hours = Math.round(minutes / 60);
+  return (
+    <>
+      {" "}
+      {minutes < 60
+        ? m(msg({ context: "time until a scheduled run" })`in ${{ minutes }}m`)
+        : hours < 24
+          ? m(msg({ context: "time until a scheduled run" })`in ${{ hours }}h`)
+          : m(
+              msg({ context: "time until a scheduled run" })`in ${{
+                days: Math.round(hours / 24),
+              }}d`,
+            )}
+    </>
+  );
+}
+
 /** The status a row with `status` shows, or undefined when it shows none. */
 export function threadRowStatusLabel(
   status: ThreadListStatus,
-  options: { readonly goalActive: boolean; readonly unread: boolean },
+  options: {
+    readonly goalActive: boolean;
+    readonly unread: boolean;
+    /** The thread waits on nothing but a scheduled run. */
+    readonly scheduled?: boolean | undefined;
+  },
 ): StatusLabel | undefined {
+  if (options.scheduled === true) return SCHEDULED_STATUS_LABEL;
   const label = STATUS_LABEL_BY_STATUS[status];
   if (label && status === "working" && options.goalActive) {
     return { ...label, label: msg({ context: "thread status, working toward a goal" })`Goal` };
@@ -311,6 +350,8 @@ export type ThreadRowStatusValue =
       readonly label: StatusLabel;
       /** When the timer after the label started, or null for no timer. */
       readonly timerStartedAt: string | null;
+      /** When the scheduled run the label names is due. */
+      readonly scheduledAt?: string | null | undefined;
     };
 
 /** A thread row's run status, shared by the thread list and the Thread rows preview. */
@@ -371,7 +412,9 @@ export function ThreadRowStatus(props: {
         )}
       >
         {label.label === null ? null : m(label.label)}
-        {value.timerStartedAt === null ? null : (
+        {value.scheduledAt ? (
+          <ThreadListScheduledIn scheduledAt={value.scheduledAt} />
+        ) : value.timerStartedAt === null ? null : (
           <ThreadListDuration
             environmentId={props.environmentId}
             startedAt={value.timerStartedAt}
@@ -1459,10 +1502,22 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ids.has(thread.environmentId),
   );
   const syncing = !props.preview && liveSyncing;
+  const nextScheduledRunAt = useNextScheduledRunAt(thread.environmentId, thread.id);
+  const scheduledRun = props.preview
+    ? null
+    : scheduledRunDisplay({
+        status,
+        blockedOnThreadWait: thread.blockedOnThreadWait,
+        isUnread,
+        isWoke: showsWoke,
+        nextRunAt: nextScheduledRunAt,
+      });
+  const scheduledAt = scheduledRun?.at ?? null;
   const statusEntry = threadRowStatusLabel(status, {
     goalActive: thread.goal?.status === "active",
     // A completion read from rows that are still checking in can be old news.
     unread: isUnread && !syncing,
+    scheduled: scheduledRun?.label === true,
   });
   const statusLabel = statusEntry && {
     ...statusEntry,
@@ -2243,6 +2298,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             : status === "waiting"
               ? (thread.latestRun?.completedAt ?? null)
               : null,
+        scheduledAt,
       }}
     />
   ) : undefined;
