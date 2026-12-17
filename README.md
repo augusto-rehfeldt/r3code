@@ -84,7 +84,7 @@ reports its own count.
 <img src="./.github/readme/r3/tokens-live.webp" width="100%" alt="Animation: the token count and cost rise from 1.5K to 3.1K while the agent thinks and then writes its answer" />
 
 The **⋯** menu orders the bar and list by tokens or estimated API cost and picks which figures show.
-The other thread details stay folded until you open **More details**.
+The other thread details stay folded until you open **More thread details**.
 
 <p>
   <img src="./.github/readme/r3/tokens-menu.webp" width="49%" alt="The token options menu: order by all tokens, non-cached tokens or estimated API cost, and choose what to show" />
