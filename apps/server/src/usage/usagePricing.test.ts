@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { UsageSpeed } from "@t3tools/provider-core/server/usage";
 import {
+  parseModelsDevRateTable,
   cacheSavingsUsd,
   createOverrideRateTable,
   lookupRate,
@@ -213,5 +214,25 @@ describe("usage pricing", () => {
         lookupRate(table, "gemini/gemini-4-argon"),
       );
     }
+  });
+});
+
+describe("parseModelsDevRateTable", () => {
+  it("keys models.dev prices by OpenCode's provider/model ids, per token", () => {
+    const table = parseModelsDevRateTable({
+      "opencode-go": {
+        models: {
+          "muse-ember-1.1": { cost: { input: 0.07, output: 0.35, cache_read: 0.002 } },
+          unpriced: {},
+        },
+      },
+    });
+    expect(table.size).toBe(1);
+    const rate = table.get("opencode-go/muse-ember-1.1")!;
+    expect(rate.inputCostPerToken).toBeCloseTo(0.07e-6);
+    expect(rate.outputCostPerToken).toBeCloseTo(0.35e-6);
+    expect(rate.cacheReadCostPerToken).toBeCloseTo(0.002e-6);
+    // No published cache write rate: the input rate stands in.
+    expect(rate.cacheCreationCostPerToken).toBeCloseTo(0.07e-6);
   });
 });

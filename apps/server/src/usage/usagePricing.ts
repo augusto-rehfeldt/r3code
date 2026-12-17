@@ -203,6 +203,38 @@ export function parseRateTable(document: unknown): RateTable {
   return table;
 }
 
+/**
+ * models.dev's catalog, which OpenCode prices with, keyed by OpenCode's "provider/model" ids.
+ * Costs are USD per million tokens; a missing cache rate falls back to the input rate.
+ */
+export function parseModelsDevRateTable(document: unknown): RateTable {
+  const table = new Map<string, ModelRate>();
+  if (typeof document !== "object" || document === null) return table;
+  for (const [providerId, provider] of Object.entries(document as Record<string, unknown>)) {
+    const models = (provider as { readonly models?: unknown } | null)?.models;
+    if (typeof models !== "object" || models === null) continue;
+    for (const [modelId, model] of Object.entries(models as Record<string, unknown>)) {
+      const cost = (model as { readonly cost?: Record<string, unknown> } | null)?.cost;
+      const input = finiteNumber(cost?.input);
+      const output = finiteNumber(cost?.output);
+      if (input === null || output === null) continue;
+      const perToken = (value: number) => value / 1_000_000;
+      const cacheWrite = perToken(finiteNumber(cost?.cache_write) ?? input);
+      table.set(normalizeRateKey(`${providerId}/${modelId}`), {
+        inputCostPerToken: perToken(input),
+        outputCostPerToken: perToken(output),
+        cacheReadCostPerToken: perToken(finiteNumber(cost?.cache_read) ?? input),
+        cacheCreationCostPerToken: cacheWrite,
+        cacheCreation1hCostPerToken: cacheWrite,
+        fast: null,
+        ultrafast: null,
+        contextTiers: [],
+      });
+    }
+  }
+  return table;
+}
+
 function sameTokenRates(a: TokenRates | null, b: TokenRates | null): boolean {
   if (a === null || b === null) return a === b;
   return (

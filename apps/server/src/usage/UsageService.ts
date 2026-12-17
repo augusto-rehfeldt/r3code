@@ -63,6 +63,7 @@ import {
   createOverrideRateTable,
   isUnlistedModel,
   lookupRate,
+  parseModelsDevRateTable,
   parseRateTable,
   type RateTable,
 } from "./usagePricing.ts";
@@ -92,6 +93,9 @@ const LITELLM_RATES_API_URL =
   "https://api.github.com/repos/BerriAI/litellm/contents/model_prices_and_context_window.json?ref=main";
 
 const RATES_TTL_MS = 24 * 60 * 60 * 1000;
+
+// OpenCode's own price catalog; it lists models LiteLLM lacks, such as OpenCode Go's.
+const MODELS_DEV_RATES_URL = "https://models.dev/api.json";
 
 const RATES_REFRESH_FLOOR_MS = 60 * 1000;
 
@@ -696,6 +700,18 @@ export const make = Effect.gen(function* () {
     Effect.withSpan("UsageService.refreshRates"),
   );
 
+  // Fetched only when LiteLLM misses a model, and kept in memory; a failed fetch is retried sooner.
+  const [modelsDevRates, invalidateModelsDevRates] = yield* Effect.cachedInvalidateWithTTL(
+    httpClient.get(MODELS_DEV_RATES_URL, { headers: { accept: "application/json" } }).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap((response) => response.json),
+      Effect.map(parseModelsDevRateTable),
+      Effect.timeout(10_000),
+      Effect.catchCause(() => Effect.succeed(new Map() as RateTable)),
+    ),
+    Duration.hours(12),
+  );
+
   // Prices a thread's models the way a summary would: aliases first, then the user's overrides.
   const readModelRates = Effect.fn("UsageService.readModelRates")(function* (
     input: UsageModelRatesInput,
@@ -711,10 +727,19 @@ export const make = Effect.gen(function* () {
     yield* refreshForUnlistedModels(
       new Set(input.models.map((model) => aliases.get(model) ?? model)),
     );
+    const listed = (model: string) => {
+      const priced = aliases.get(model) ?? model;
+      return overrides.get(priced.trim()) ?? lookupRate(rates, priced);
+    };
+    let fallback: RateTable = new Map();
+    if (input.models.some((model) => listed(model) === null)) {
+      fallback = yield* modelsDevRates;
+      if (fallback.size === 0) yield* invalidateModelsDevRates;
+    }
     return {
       rates: input.models.flatMap((model) => {
         const priced = aliases.get(model) ?? model;
-        const rate = overrides.get(priced.trim()) ?? lookupRate(rates, priced);
+        const rate = listed(model) ?? fallback.get(priced.trim().toLowerCase()) ?? null;
         return rate === null
           ? []
           : [
