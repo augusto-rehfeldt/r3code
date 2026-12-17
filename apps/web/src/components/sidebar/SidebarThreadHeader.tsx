@@ -61,7 +61,7 @@ export function SidebarThreadHeader({
     : gt`New thread`;
 
   return (
-    <div className="isolate flex items-center gap-1">
+    <div className="isolate -mt-2 flex items-center gap-1">
       {/* A dark field that fades into the night sky of the sidebar's stage art. */}
       <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-sidebar-border bg-sidebar px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:text-sidebar-foreground focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70 dark:border-white/12 dark:bg-linear-to-r dark:from-black dark:from-45% dark:to-(--stage-night-top)/50 dark:hover:border-white/20 dark:focus-within:border-white/20">
         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
