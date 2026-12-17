@@ -53,26 +53,42 @@ build is current upstream plus the branches below.
 
 All screenshots use invented projects and threads.
 
-**Usage bar.** Each provider's remaining session and weekly limits, below the chat.
+**Usage bar.** Each provider's remaining session and weekly limits, below the chat. Hovering a logo
+names the plan. Command Code is one of the built-in providers.
 
-<img src="./.github/readme/r3/usage-bar.webp" width="100%" alt="The usage bar below the composer showing Claude at 66% and 19% left and Codex at 88% and 43% left" />
+<img src="./.github/readme/r3/usage-bar.webp" width="100%" alt="The usage bar below the composer with limits for Claude, Codex and Command Code, and a tooltip reading Command Code, Pro" />
 
 **Working and Waiting shelves.** Threads that are running sit under Working. Threads that need
 something sit under Waiting: out of usage (Limited), a background command, or another thread.
 
 <img src="./.github/readme/r3/waiting-shelf.webp" width="300" alt="The sidebar with a Working shelf holding one thread with three subagents and a Waiting shelf holding three threads" />
 
+**Scheduled threads.** A thread that waits on a scheduled run says so and shows when it runs next.
+
+<img src="./.github/readme/r3/scheduled.webp" width="300" alt="Two sidebar threads labeled Scheduled in 46m and Scheduled in 18h" />
+
 **Subagents above the composer.** The subagents a thread started, with their status and run
 time. Clicking one opens it as a chat tab next to its parent.
 
-<img src="./.github/readme/r3/subagents.webp" width="100%" alt="Three running subagents listed above the composer and in the thread's lineage card" />
+<img src="./.github/readme/r3/subagents.webp" width="100%" alt="Three running subagents listed above the composer, each with its status and run time" />
 
-**Thread tokens.** The thread's total beside its title, and where the tokens went. Counts move while
-the agent works: text still streaming is estimated until the provider reports its own count. The
-**⋯** menu orders the bar and list by tokens or estimated API cost and picks which figures show.
-The other thread details start folded under **More details**.
+**Thread tokens.** The thread's total beside its title, and where the tokens went: the main model,
+subagents, workflows and compaction.
 
 <img src="./.github/readme/r3/thread-tokens.webp" width="100%" alt="A 211K of 467K token chip with its $1.23 cost beside the thread title, and thread details listing tokens and cost for Opus, Sonnet subagents, a workflow and compaction" />
+
+Counts move while the agent thinks and writes. Text still streaming is estimated until the provider
+reports its own count.
+
+<img src="./.github/readme/r3/tokens-live.webp" width="100%" alt="Animation: the token count and cost rise from 1.5K to 3.1K while the agent thinks and then writes its answer" />
+
+The **⋯** menu orders the bar and list by tokens or estimated API cost and picks which figures show.
+The other thread details stay folded until you open **More details**.
+
+<p>
+  <img src="./.github/readme/r3/tokens-menu.webp" width="49%" alt="The token options menu: order by all tokens, non-cached tokens or estimated API cost, and choose what to show" />
+  <img src="./.github/readme/r3/tokens-more-details.webp" width="49%" alt="The thread details card ordered by cost and unfolded to show the checkout, branch and changes" />
+</p>
 
 **Settle guard.** Settling a thread that is still working or waiting asks first.
 
@@ -82,6 +98,15 @@ The other thread details start folded under **More details**.
 right away.
 
 <img src="./.github/readme/r3/update-guard.webp" width="80%" alt="Settings, About: Update will install when tasks finish, with an Install now anyway button" />
+
+**Sleeping preview tabs.** Hidden browser tabs unload after a while to free memory, and wake when
+opened. Set the delay under Settings, Browser.
+
+<img src="./.github/readme/r3/preview-sleep.webp" width="100%" alt="The Sleep hidden tabs setting, set to 10 minutes" />
+
+**Memory snapshots.** Settings, Diagnostics saves a snapshot of what the app holds in memory.
+
+<img src="./.github/readme/r3/memory-snapshot.webp" width="100%" alt="The Memory Snapshots section with its Save memory snapshot button" />
 
 ## Install
 
