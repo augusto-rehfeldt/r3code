@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { UsageSpeed } from "@t3tools/provider-core/server/usage";
 import {
+  parseCommandCodeRateTable,
   parseModelsDevRateTable,
   publishedRate,
   rateLookupNames,
@@ -216,6 +217,30 @@ describe("usage pricing", () => {
         lookupRate(table, "gemini/gemini-4-argon"),
       );
     }
+  });
+});
+
+describe("parseCommandCodeRateTable", () => {
+  it("keys Command Code's own prices and aliases under its prefix", () => {
+    const table = parseCommandCodeRateTable({
+      data: [
+        {
+          id: "claude-sonnet-5-5",
+          aliases: ["claude-sonnet-5-5-latest"],
+          pricing: { inputCost: 2, outputCost: 10, cacheReadCost: 0.1, cacheWriteCost: 2.5 },
+        },
+        { id: "free-model", aliases: [], pricing: { inputCost: 0, outputCost: 0 } },
+        { id: "unpriced", aliases: [] },
+      ],
+    });
+    const sonnet = table.get("commandcode/claude-sonnet-5-5");
+    expect(sonnet?.inputCostPerToken).toBeCloseTo(2 / 1_000_000);
+    expect(sonnet?.cacheReadCostPerToken).toBeCloseTo(0.1 / 1_000_000);
+    expect(sonnet?.cacheCreation1hCostPerToken).toBeCloseTo(2.5 / 1_000_000);
+    expect(table.get("commandcode/claude-sonnet-5-5-latest")).toBe(sonnet);
+    expect(table.get("commandcode/free-model")?.outputCostPerToken).toBe(0);
+    expect(table.has("commandcode/unpriced")).toBe(false);
+    expect(table.has("claude-sonnet-5-5")).toBe(false);
   });
 });
 

@@ -115,15 +115,17 @@ export function estimateCostUsd(
 }
 
 /** Every model the thread's own rows name, sorted so the rates query keeps one key per set. */
+/** Command Code bills its own rates, so its rows ask for them under its own prefix. */
+export function rateModel(driver: ProviderDriverKind | null, model: string): string {
+  return driver === "commandCode" ? `commandcode/${model}` : model;
+}
+
 export function threadTokenModels(usage: ThreadTokenUsage): readonly string[] {
   return [
     ...new Set(
-      [
-        ...usage.main,
-        ...usage.nativeSubagents,
-        ...usage.subagentModels,
-        ...usage.compaction,
-      ].flatMap((row) => (row.model === null ? [] : [row.model])),
+      [...usage.main, ...usage.nativeSubagents, ...usage.compaction]
+        .flatMap((row) => (row.model === null ? [] : [rateModel(row.driver, row.model)]))
+        .concat(usage.subagentModels.map((row) => row.model)),
     ),
   ].toSorted();
 }

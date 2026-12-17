@@ -31,6 +31,7 @@ import {
   cacheHitShare,
   estimateCostUsd,
   nonCachedTokens,
+  rateModel,
   summarizeThreadTokenUsage,
   threadNonCachedTokens,
   threadTokenModels,
@@ -308,8 +309,10 @@ function tokenRows(
     readonly subagentsOf: (model: string) => string;
   },
 ): TokenRowData[] {
-  const price = (model: string | null, tokens: TokenTotals) =>
-    rates === null || model === null ? null : estimateCostUsd(tokens, rates.get(model));
+  const price = (driver: ProviderDriverKind | null, model: string | null, tokens: TokenTotals) =>
+    rates === null || model === null
+      ? null
+      : estimateCostUsd(tokens, rates.get(rateModel(driver, model)));
   return [
     ...usage.main.map((row) => ({
       key: row.key,
@@ -320,7 +323,7 @@ function tokenRows(
       tokens: row.tokens,
       total: tokenTotal(row.tokens),
       turns: row.turns,
-      costUsd: price(row.model, row.tokens),
+      costUsd: price(row.driver, row.model, row.tokens),
     })),
     ...usage.nativeSubagents.map((row) => ({
       key: row.key,
@@ -331,7 +334,7 @@ function tokenRows(
       tokens: row.tokens,
       total: tokenTotal(row.tokens),
       turns: row.turns,
-      costUsd: price(row.model, row.tokens),
+      costUsd: price(row.driver, row.model, row.tokens),
     })),
     // Subagents the provider reported only by model: one row per model, in the main agent's color.
     ...usage.subagentModels.map((row) => ({
@@ -343,7 +346,7 @@ function tokenRows(
       tokens: row.tokens,
       total: tokenTotal(row.tokens),
       turns: 0,
-      costUsd: price(row.model, row.tokens),
+      costUsd: price(null, row.model, row.tokens),
       colorDriver: usage.main[0]?.driver ?? null,
     })),
     // Compaction runs on the agent it shrinks, so it takes that agent's icon and rate.
@@ -358,7 +361,7 @@ function tokenRows(
         tokens: row.tokens,
         total: tokenTotal(row.tokens),
         turns: 0,
-        costUsd: price(row.model, row.tokens),
+        costUsd: price(row.driver, row.model, row.tokens),
       };
     }),
     ...usage.workflows.map((workflow) => ({

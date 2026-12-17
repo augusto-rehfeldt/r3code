@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   estimateCostUsd,
+  rateModel,
   summarizeThreadTokenUsage,
   threadNonCachedTokens,
   threadTokenModels,
@@ -215,5 +216,15 @@ describe("summarizeThreadTokenUsage", () => {
     expect(usage.nativeSubagents).toEqual([
       expect.objectContaining({ title: "Explore", model: "composer-2-fast" }),
     ]);
+  });
+});
+
+describe("rateModel", () => {
+  it("asks Command Code's own price for its rows and leaves other drivers' models alone", () => {
+    expect(rateModel("commandCode" as never, "claude-sonnet-5-5")).toBe(
+      "commandcode/claude-sonnet-5-5",
+    );
+    expect(rateModel("claudeAgent" as never, "claude-sonnet-5-5")).toBe("claude-sonnet-5-5");
+    expect(rateModel(null, "gpt-6.3-astra")).toBe("gpt-6.3-astra");
   });
 });

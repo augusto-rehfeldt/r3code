@@ -60,9 +60,12 @@ import {
   type PreAggregatedFileRollup,
 } from "./usageAggregation.ts";
 import {
+  COMMAND_CODE_RATE_PREFIX,
   createOverrideRateTable,
   isUnlistedModel,
   lookupRate,
+  normalizeRateKey,
+  parseCommandCodeRateTable,
   parseModelsDevRateTable,
   parseRateTable,
   publishedRate,
@@ -99,6 +102,9 @@ const RATES_TTL_MS = 24 * 60 * 60 * 1000;
 
 // OpenCode's own price catalog; it lists models LiteLLM lacks, such as OpenCode Go's.
 const MODELS_DEV_RATES_URL = "https://models.dev/api.json";
+
+// Command Code bills its own rates, published with its public model catalog.
+const COMMAND_CODE_RATES_URL = "https://api.commandcode.ai/provider/v1/models?view=client";
 
 const RATES_REFRESH_FLOOR_MS = 60 * 1000;
 
@@ -714,6 +720,16 @@ export const make = Effect.gen(function* () {
     ),
     Duration.hours(12),
   );
+  const [commandCodeRates, invalidateCommandCodeRates] = yield* Effect.cachedInvalidateWithTTL(
+    httpClient.get(COMMAND_CODE_RATES_URL, { headers: { accept: "application/json" } }).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap((response) => response.json),
+      Effect.map(parseCommandCodeRateTable),
+      Effect.timeout(10_000),
+      Effect.catchCause(() => Effect.succeed(new Map() as RateTable)),
+    ),
+    Duration.hours(12),
+  );
 
   // Prices a thread's models the way a summary would: aliases first, then the user's overrides.
   const readModelRates = Effect.fn("UsageService.readModelRates")(function* (
@@ -745,9 +761,16 @@ export const make = Effect.gen(function* () {
       fallback = yield* modelsDevRates;
       if (fallback.size === 0) yield* invalidateModelsDevRates;
     }
-    // The user's override and LiteLLM's exact entry win; then trimmed names, LiteLLM before models.dev.
+    let commandCode: RateTable = new Map();
+    if (input.models.some((model) => model.startsWith(COMMAND_CODE_RATE_PREFIX))) {
+      commandCode = yield* commandCodeRates;
+      if (commandCode.size === 0) yield* invalidateCommandCodeRates;
+    }
+    // The user's override and LiteLLM's exact entry win, then Command Code's own price for its
+    // rows; then trimmed names, LiteLLM before models.dev. An unlisted Command Code model falls
+    // back to the upstream model's price.
     const priceOf = (model: string) => {
-      const exact = listed(model);
+      const exact = listed(model) ?? commandCode.get(normalizeRateKey(model)) ?? null;
       if (exact !== null) return exact;
       for (const { name, speed } of rateLookupNames(aliases.get(model) ?? model)) {
         const rate = lookupRate(rates, name) ?? fallback.get(name) ?? publishedRate(name);

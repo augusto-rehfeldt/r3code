@@ -325,6 +325,44 @@ export function parseModelsDevRateTable(document: unknown): RateTable {
   return table;
 }
 
+/** Token rows of the Command Code driver ask for its own price under this prefix. */
+export const COMMAND_CODE_RATE_PREFIX = "commandcode/";
+
+/** Command Code's model catalog: its own USD per 1M token prices, keyed "commandcode/<id>". */
+export function parseCommandCodeRateTable(document: unknown): RateTable {
+  const table = new Map<string, ModelRate>();
+  const models = (document as { readonly data?: unknown } | null)?.data;
+  if (!Array.isArray(models)) return table;
+  const perToken = (value: number) => value / 1_000_000;
+  for (const model of models as ReadonlyArray<Record<string, unknown> | null>) {
+    const id = typeof model?.id === "string" ? model.id : null;
+    const pricing = model?.pricing as Record<string, unknown> | undefined;
+    const input = finiteNumber(pricing?.inputCost);
+    const output = finiteNumber(pricing?.outputCost);
+    if (id === null || input === null || output === null) continue;
+    const cacheWrite = perToken(finiteNumber(pricing?.cacheWriteCost) ?? input);
+    const rate: ModelRate = {
+      inputCostPerToken: perToken(input),
+      outputCostPerToken: perToken(output),
+      cacheReadCostPerToken: perToken(finiteNumber(pricing?.cacheReadCost) ?? input),
+      cacheCreationCostPerToken: cacheWrite,
+      cacheCreation1hCostPerToken: perToken(
+        finiteNumber(pricing?.cacheWrite1hCost) ?? finiteNumber(pricing?.cacheWriteCost) ?? input,
+      ),
+      fast: null,
+      ultrafast: null,
+      contextTiers: [],
+    };
+    const aliases = Array.isArray(model?.aliases) ? model.aliases : [];
+    for (const name of [id, ...aliases]) {
+      if (typeof name !== "string") continue;
+      const key = normalizeRateKey(`${COMMAND_CODE_RATE_PREFIX}${name}`);
+      if (!table.has(key)) table.set(key, rate);
+    }
+  }
+  return table;
+}
+
 function sameTokenRates(a: TokenRates | null, b: TokenRates | null): boolean {
   if (a === null || b === null) return a === b;
   return (
@@ -391,7 +429,7 @@ function ratesAt(
   return tier?.[speed] ?? rate[speed] ?? tier ?? rate;
 }
 
-function normalizeRateKey(model: string): string {
+export function normalizeRateKey(model: string): string {
   return model.trim().toLowerCase();
 }
 
