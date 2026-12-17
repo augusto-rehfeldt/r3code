@@ -242,6 +242,12 @@ const configFiles = Effect.gen(function* () {
       parse: parseMcpServersJson,
     },
     {
+      agent: "Command Code",
+      driver: ProviderDriverKind.make("commandCode"),
+      path: path.join(home, ".commandcode", "mcp.json"),
+      parse: parseMcpServersJson,
+    },
+    {
       agent: "Antigravity",
       driver: ProviderDriverKind.make("antigravity"),
       path: path.join(home, ".gemini", "antigravity", "mcp_config.json"),
