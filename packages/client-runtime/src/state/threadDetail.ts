@@ -379,14 +379,6 @@ export function createEnvironmentThreadDetailAtoms<E>(
     }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-quiet-thread:${key}`));
   });
 
-  const liveOutputTokensAtomFamily = Atom.family((key: string) => {
-    const project = createLiveOutputTokensProjector();
-    return Atom.make((get) => {
-      const projection = Option.getOrNull(get(threadStateValueAtomFamily(key)).data);
-      return projection === null ? NO_LIVE_OUTPUT_TOKENS : project(projection);
-    }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-live-output-tokens:${key}`));
-  });
-
   // Read from the structure so streamed text does not rescan runs and turn items.
   const usageLimitNoticeRowsAtomFamily = Atom.family((key: string) => {
     let previous: EnvironmentThreadStructure | null = null;
@@ -640,6 +632,14 @@ export function createEnvironmentThreadDetailAtoms<E>(
         Option.getOrNull(get(threadStateValueAtomFamily(key)).data)?.thread.lastVisitedAt ?? null,
     ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-last-visited:${key}`)),
   );
+  const liveOutputTokensAtomFamily = Atom.family((key: string) => {
+    const project = createLiveOutputTokensProjector();
+    return Atom.make((get) => {
+      const projection = Option.getOrNull(get(threadStateValueAtomFamily(key)).data);
+      return projection === null ? NO_LIVE_OUTPUT_TOKENS : project(projection);
+    }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-live-output-tokens:${key}`));
+  });
+
   const updatedAtAtomFamily = Atom.family((key: string) =>
     Atom.make(
       (get) => Option.getOrNull(get(threadStateValueAtomFamily(key)).data)?.updatedAt ?? null,
