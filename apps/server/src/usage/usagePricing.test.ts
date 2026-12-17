@@ -249,6 +249,7 @@ describe("rateLookupNames", () => {
     ]);
     expect(names("opencode-go/Muse-Ember-1.1")).toEqual([
       "opencode-go/muse-ember-1.1:standard",
+      "opencode/muse-ember-1.1:standard",
       "muse-ember-1.1:standard",
     ]);
     // A speed suffix prices the base model at that tier.
