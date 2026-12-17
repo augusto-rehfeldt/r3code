@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   estimateCostUsd,
+  orderTokenRows,
   rateModel,
   summarizeThreadTokenUsage,
   threadNonCachedTokens,
@@ -226,5 +227,32 @@ describe("rateModel", () => {
     );
     expect(rateModel("claudeAgent" as never, "claude-sonnet-5-5")).toBe("claude-sonnet-5-5");
     expect(rateModel(null, "gpt-6.3-astra")).toBe("gpt-6.3-astra");
+  });
+});
+
+describe("orderTokenRows", () => {
+  const rows = [
+    { key: "workflow", tokens: null, total: 500, costUsd: null },
+    {
+      key: "cached",
+      tokens: { input: 900, cachedInput: 880, output: 10 },
+      total: 910,
+      costUsd: 0.1,
+    },
+    {
+      key: "unpriced",
+      tokens: { input: 590, cachedInput: 0, output: 10 },
+      total: 600,
+      costUsd: null,
+    },
+    { key: "costly", tokens: { input: 100, cachedInput: 0, output: 100 }, total: 200, costUsd: 2 },
+  ];
+
+  it.each([
+    ["tokens", ["cached", "unpriced", "workflow", "costly"]],
+    ["nonCached", ["unpriced", "workflow", "costly", "cached"]],
+    ["cost", ["costly", "cached", "unpriced", "workflow"]],
+  ] as const)("puts the largest first by %s", (metric, keys) => {
+    expect(orderTokenRows(rows, metric).map((row) => row.key)).toEqual(keys);
   });
 });

@@ -9,21 +9,42 @@ import type {
 } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { formatPercent, formatUsd } from "@t3tools/shared/usageFormat";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import * as Schema from "effect/Schema";
-import { BotIcon, ChevronDownIcon, CoinsIcon, ShrinkIcon, WorkflowIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  BotIcon,
+  ChevronDownIcon,
+  CoinsIcon,
+  EllipsisIcon,
+  ShrinkIcon,
+  WorkflowIcon,
+} from "lucide-react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
-import { useQuietThreadProjection, useQuietThreadProjections } from "../../state/entities";
+import {
+  useLiveOutputTokens,
+  useQuietThreadProjection,
+  useQuietThreadProjections,
+} from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { providerClients } from "../settings/providerDriverMeta";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
 import { Button } from "../ui/button";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ProviderInstanceIcon, providerLogoColor } from "./ProviderInstanceIcon";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -31,18 +52,49 @@ import {
   cacheHitShare,
   estimateCostUsd,
   nonCachedTokens,
+  orderTokenRows,
   rateModel,
+  rowNonCached,
   summarizeThreadTokenUsage,
   threadNonCachedTokens,
   threadTokenModels,
+  tokenRowValue,
   tokenTotal,
   type ThreadTokenUsage,
+  type TokenRowMetric,
   type TokenTotals,
 } from "./threadTokenUsage.logic";
 
+const TokenOptions = Schema.Struct({
+  /** Orders the rows and sizes the bars. */
+  metric: Schema.Literals(["tokens", "nonCached", "cost"]),
+  cachedTotal: Schema.Boolean,
+  cost: Schema.Boolean,
+  rowBars: Schema.Boolean,
+  groupSubagents: Schema.Boolean,
+});
+type TokenOptions = typeof TokenOptions.Type;
+
+const DEFAULT_TOKEN_OPTIONS: TokenOptions = {
+  metric: "tokens",
+  cachedTotal: true,
+  cost: true,
+  rowBars: true,
+  groupSubagents: true,
+};
+
+function useTokenOptions() {
+  return useLocalStorage(
+    "t3code:thread-details:token-options",
+    DEFAULT_TOKEN_OPTIONS,
+    TokenOptions,
+  );
+}
+
 function useThreadTokenUsage(threadRef: ScopedThreadRef): ThreadTokenUsage | null {
   const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
-  return projection === null ? null : summarizeThreadTokenUsage(projection);
+  const liveOutput = useLiveOutputTokens([threadRef]);
+  return projection === null ? null : summarizeThreadTokenUsage(projection, liveOutput);
 }
 
 /**
@@ -63,10 +115,9 @@ export function useSubagentNonCachedTokens(
     subagent?.workflow || reported
       ? null
       : (childThreadId ?? (native !== null ? (subagent?.threadId ?? null) : null));
-  const projection =
-    useQuietThreadProjection(
-      sourceThreadId === null ? null : scopeThreadRef(environmentId, sourceThreadId),
-    )?.projection ?? null;
+  const sourceRef = sourceThreadId === null ? null : scopeThreadRef(environmentId, sourceThreadId);
+  const projection = useQuietThreadProjection(sourceRef)?.projection ?? null;
+  const liveOutput = useLiveOutputTokens(sourceRef === null ? [] : [sourceRef]);
   if (reported) {
     const tokens = nonCachedTokens({
       input: reported.inputTokens,
@@ -76,7 +127,7 @@ export function useSubagentNonCachedTokens(
     return tokens > 0 ? tokens : null;
   }
   if (projection === null) return null;
-  const usage = summarizeThreadTokenUsage(projection);
+  const usage = summarizeThreadTokenUsage(projection, liveOutput);
   const row = native === null ? null : usage.nativeSubagents.find((entry) => entry.key === native);
   const tokens =
     native === null ? threadNonCachedTokens(usage) : row ? nonCachedTokens(row.tokens) : 0;
@@ -109,14 +160,17 @@ function driverColor(driver: ProviderDriverKind | null): string {
   );
 }
 
-/** One color per row: the provider's own, lighter for each further row of the same provider. */
+/** The brand color at 80% of its chroma: these fill bars, where full strength shouts. */
+const soften = (color: string) => `oklch(from ${color} l calc(c * 0.8) h)`;
+
+/** One color per row: the provider's own softened, lighter for each further row of the same provider. */
 function rowColors(drivers: ReadonlyArray<ProviderDriverKind | null>): string[] {
   const seen = new Map<string, number>();
   return drivers.map((driver) => {
     const key = driver ?? "";
     const index = seen.get(key) ?? 0;
     seen.set(key, index + 1);
-    const base = driverColor(driver);
+    const base = soften(driverColor(driver));
     const percent = SHADES[index % SHADES.length]!;
     return percent === 100 ? base : `color-mix(in oklab, ${base} ${percent}%, var(--background))`;
   });
@@ -192,10 +246,12 @@ function TokenDetails({
   row,
   color,
   share,
+  metric,
 }: {
   readonly row: TokenRowData;
   readonly color: string;
   readonly share: number | null;
+  readonly metric: TokenRowMetric;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -211,7 +267,10 @@ function TokenDetails({
         <DetailLine label={gt`Cached input`} value={formatPercent(hit, 0, locale)} />
       ) : null}
       {share !== null ? (
-        <DetailLine label={gt`Share of thread`} value={formatPercent(share, 0, locale)} />
+        <DetailLine
+          label={metric === "cost" ? gt`Share of cost` : gt`Share of thread`}
+          value={formatPercent(share, 0, locale)}
+        />
       ) : null}
       {row.costUsd !== null ? (
         <DetailLine label={gt`Estimated cost`} value={formatCost(row.costUsd, locale)} strong />
@@ -243,12 +302,12 @@ function TokenRow({
   row,
   color,
   share,
-  icon,
+  options,
 }: {
   readonly row: TokenRowData;
   readonly color: string;
-  readonly share: number | null;
-  readonly icon?: ReactNode;
+  readonly share: number;
+  readonly options: TokenOptions;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -269,18 +328,22 @@ function TokenRow({
         }
       >
         <span className="flex min-w-0 items-center gap-1.5">
-          {icon ?? <RowIcon driver={row.driver} kind={row.kind} />}
+          <RowIcon driver={row.driver} kind={row.kind} />
           <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.label}</span>
           <span className="shrink-0 font-medium whitespace-nowrap text-foreground/80 tabular-nums">
-            <TokenCount nonCached={rowNonCached(row)} total={row.total} />
+            <TokenCount
+              nonCached={rowNonCached(row)}
+              total={row.total}
+              showTotal={options.cachedTotal}
+            />
           </span>
-          {cost !== null ? (
+          {options.cost && cost !== null ? (
             <span className="w-12 shrink-0 text-end text-muted-foreground tabular-nums">
               {cost}
             </span>
           ) : null}
         </span>
-        {share !== null ? (
+        {options.rowBars ? (
           <span className="relative ms-[1.125rem] h-[3px] rounded-full bg-muted-foreground/20 forced-colors:outline">
             {share > 0 ? (
               <span
@@ -292,7 +355,7 @@ function TokenRow({
         ) : null}
       </TooltipTrigger>
       <TooltipPopup {...DETAILS_POPUP}>
-        <TokenDetails row={row} color={color} share={share} />
+        <TokenDetails row={row} color={color} share={share} metric={options.metric} />
       </TooltipPopup>
     </Tooltip>
   );
@@ -378,18 +441,24 @@ function tokenRows(
   ];
 }
 
-/** Tokens outside the prompt cache; workflows report a total only. */
-function rowNonCached(row: TokenRowData): number {
-  return row.tokens === null ? row.total : nonCachedTokens(row.tokens);
-}
-
 /** Non-cached tokens, then the full count dimmed when the cache made it larger. */
-function TokenCount({ nonCached, total }: { readonly nonCached: number; readonly total: number }) {
+function TokenCount({
+  nonCached,
+  total,
+  showTotal = true,
+  precise = false,
+}: {
+  readonly nonCached: number;
+  readonly total: number;
+  readonly showTotal?: boolean;
+  /** One more digit on the non-cached count, so a running turn visibly moves a large one. */
+  readonly precise?: boolean;
+}) {
   const locale = useFormattingLocale();
   return (
     <>
-      {formatContextWindowTokens(nonCached, locale)}
-      {total > nonCached ? (
+      {formatContextWindowTokens(nonCached, locale, precise)}
+      {showTotal && total > nonCached ? (
         <span className="font-normal text-muted-foreground/60">
           {" / "}
           {formatContextWindowTokens(total, locale)}
@@ -466,6 +535,8 @@ function sumTokens(rows: readonly TokenRowData[]): TokenTotals {
 interface ThreadTokenSummary {
   readonly rows: readonly TokenRowData[];
   readonly colors: readonly string[];
+  /** The chosen metric, or tokens while no row has a price. */
+  readonly metric: TokenRowMetric;
   /** The thread's own tokens plus its app-owned subagent threads'. */
   readonly total: number;
   /** The part of `total` sent or received outside the prompt cache. */
@@ -479,14 +550,15 @@ interface ThreadTokenSummary {
 function useThreadTokenSummary(
   environmentId: EnvironmentId,
   threadId: ThreadId,
+  options: TokenOptions,
 ): ThreadTokenSummary | null {
   const gt = useGT();
   const usage = useThreadTokenUsage(scopeThreadRef(environmentId, threadId));
   const children = usage?.children ?? [];
-  const childUsages = useQuietThreadProjections(
-    children.map((child) => scopeThreadRef(environmentId, child.threadId)),
-  ).map((structure) =>
-    structure?.projection ? summarizeThreadTokenUsage(structure.projection) : null,
+  const childRefs = children.map((child) => scopeThreadRef(environmentId, child.threadId));
+  const childLiveOutput = useLiveOutputTokens(childRefs);
+  const childUsages = useQuietThreadProjections(childRefs).map((structure) =>
+    structure?.projection ? summarizeThreadTokenUsage(structure.projection, childLiveOutput) : null,
   );
   const models = [
     ...new Set([usage, ...childUsages].flatMap((entry) => (entry ? threadTokenModels(entry) : []))),
@@ -504,38 +576,44 @@ function useThreadTokenSummary(
     subagentsOf: (model: string) =>
       gt({ context: "token row: subagents that ran on this model" })`${{ model }} subagents`,
   };
-  const rows = mergeSubagentsByModel(
-    [
-      ...tokenRows(usage, rates, labels),
-      ...children.flatMap((child, index): TokenRowData[] => {
-        const childUsage = childUsages[index];
-        if (!childUsage || childUsage.total === 0) return [];
-        const childRows = tokenRows(childUsage, rates, labels);
-        const main = childUsage.main[0] ?? null;
-        return [
-          {
-            key: child.threadId,
-            kind: "child",
-            label: child.title,
-            driver: main?.driver ?? null,
-            model: main?.model ?? null,
-            tokens: sumTokens(childRows),
-            total: childUsage.total,
-            turns: childRows.reduce((sum, entry) => sum + entry.turns, 0),
-            costUsd: sumCosts(childRows),
-          },
-        ];
-      }),
-    ],
-    labels.subagentsOf,
-    gt`Subagents`,
-  );
+  const agentRows: TokenRowData[] = [
+    ...tokenRows(usage, rates, labels),
+    ...children.flatMap((child, index): TokenRowData[] => {
+      const childUsage = childUsages[index];
+      if (!childUsage || childUsage.total === 0) return [];
+      const childRows = tokenRows(childUsage, rates, labels);
+      const main = childUsage.main[0] ?? null;
+      return [
+        {
+          key: child.threadId,
+          kind: "child",
+          label: child.title,
+          driver: main?.driver ?? null,
+          model: main?.model ?? null,
+          tokens: sumTokens(childRows),
+          total: childUsage.total,
+          turns: childRows.reduce((sum, entry) => sum + entry.turns, 0),
+          costUsd: sumCosts(childRows),
+        },
+      ];
+    }),
+  ];
+  const grouped = options.groupSubagents
+    ? mergeSubagentsByModel(agentRows, labels.subagentsOf, gt`Subagents`)
+    : agentRows;
+  const cost = sumCosts(grouped);
+  const metric = options.metric === "cost" && !cost ? "tokens" : options.metric;
+  // Colors are dealt before ordering, so a row keeps its own when the metric changes.
+  const groupedColors = rowColors(grouped.map((row) => row.colorDriver ?? row.driver));
+  const colorOf = new Map(grouped.map((row, index) => [row, groupedColors[index]!]));
+  const rows = orderTokenRows(grouped, metric);
   return {
     rows,
-    colors: rowColors(rows.map((row) => row.colorDriver ?? row.driver)),
+    colors: rows.map((row) => colorOf.get(row)!),
+    metric,
     total: rows.reduce((sum, row) => sum + row.total, 0),
     nonCached: rows.reduce((sum, row) => sum + rowNonCached(row), 0),
-    cost: sumCosts(rows),
+    cost,
     tokens: sumTokens(rows),
     turns: rows.reduce((sum, row) => sum + row.turns, 0),
   };
@@ -545,7 +623,8 @@ function useThreadTokenSummary(
 export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const summary = useThreadTokenSummary(threadRef.environmentId, threadRef.threadId);
+  const [options] = useTokenOptions();
+  const summary = useThreadTokenSummary(threadRef.environmentId, threadRef.threadId, options);
   if (summary === null || summary.total === 0) return null;
   const { rows, colors, cost } = summary;
   return (
@@ -575,7 +654,7 @@ export function ThreadTokenChip({ threadRef }: { readonly threadRef: ScopedThrea
           <span className="text-foreground">
             {gt`Tokens this thread used: ${{ tokens: summary.total.toLocaleString(locale) }}`}
           </span>
-          <ShareBar rows={rows} colors={colors} total={summary.total} />
+          <ShareBar rows={rows} colors={colors} metric={summary.metric} />
           <TokenLegend rows={rows} colors={colors} only="main" />
           {rows.some((row) => row.kind !== "main") ? (
             <span className="text-muted-foreground">
@@ -623,25 +702,28 @@ function TokenLegend({
 function ShareBar({
   rows,
   colors,
-  total,
+  metric,
   details = false,
 }: {
   readonly rows: readonly TokenRowData[];
   readonly colors: readonly string[];
-  readonly total: number;
+  /** Sizes the segments; a row it counts as nothing has none. */
+  readonly metric: TokenRowMetric;
   /** Each segment shows its row's details on hover; off inside another tooltip. */
   readonly details?: boolean;
 }) {
+  const value = (row: TokenRowData) => tokenRowValue(row, metric);
+  const total = rows.reduce((sum, row) => sum + value(row), 0);
   if (total <= 0) return null;
   if (!details) {
     return (
       <div aria-hidden className="flex h-1.5 gap-px overflow-hidden rounded-full">
         {rows.map((row, index) =>
-          row.total > 0 ? (
+          value(row) > 0 ? (
             <span
               key={row.key}
               className="h-full min-w-0.5 forced-colors:bg-[Highlight]"
-              style={{ flex: `${row.total / total} 1 0`, background: colors[index] }}
+              style={{ flex: `${value(row) / total} 1 0`, background: colors[index] }}
             />
           ) : null,
         )}
@@ -652,7 +734,7 @@ function ShareBar({
   return (
     <div className="flex gap-px">
       {rows.map((row, index) =>
-        row.total > 0 ? (
+        value(row) > 0 ? (
           <Tooltip key={row.key}>
             <TooltipTrigger
               delay={150}
@@ -660,7 +742,7 @@ function ShareBar({
                 <span
                   aria-label={row.label}
                   className="group/segment flex min-w-0.5 cursor-default items-center py-1 first:[&>span]:rounded-s-full last:[&>span]:rounded-e-full"
-                  style={{ flex: `${row.total / total} 1 0` }}
+                  style={{ flex: `${value(row) / total} 1 0` }}
                 />
               }
             >
@@ -670,12 +752,78 @@ function ShareBar({
               />
             </TooltipTrigger>
             <TooltipPopup {...DETAILS_POPUP}>
-              <TokenDetails row={row} color={colors[index]!} share={row.total / total} />
+              <TokenDetails
+                row={row}
+                color={colors[index]!}
+                share={value(row) / total}
+                metric={metric}
+              />
             </TooltipPopup>
           </Tooltip>
         ) : null,
       )}
     </div>
+  );
+}
+
+/** Orders the token rows and chooses what each one shows. */
+function TokenOptionsMenu() {
+  const gt = useGT();
+  const [options, setOptions] = useTokenOptions();
+  const toggle = (key: Exclude<keyof TokenOptions, "metric">) => ({
+    checked: options[key],
+    onCheckedChange: (checked: boolean) => setOptions({ ...options, [key]: checked }),
+  });
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button variant="ghost-muted" size="icon-micro" aria-label={gt`Token usage options`} />
+        }
+      >
+        <EllipsisIcon aria-hidden className="size-3 shrink-0" />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        <MenuGroup>
+          <MenuGroupLabel>
+            <T>Order and size by</T>
+          </MenuGroupLabel>
+          <MenuRadioGroup
+            value={options.metric}
+            onValueChange={(metric: TokenRowMetric) => setOptions({ ...options, metric })}
+          >
+            <MenuRadioItem value="tokens">
+              <T>All tokens</T>
+            </MenuRadioItem>
+            <MenuRadioItem value="nonCached">
+              <T>Non-cached tokens</T>
+            </MenuRadioItem>
+            <MenuRadioItem value="cost">
+              <T>Estimated API cost</T>
+            </MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuGroupLabel>
+            <T context="menu heading: which token figures are visible">Show</T>
+          </MenuGroupLabel>
+          <MenuCheckboxItem {...toggle("cachedTotal")}>
+            <T>Total with cached tokens</T>
+          </MenuCheckboxItem>
+          <MenuCheckboxItem {...toggle("cost")}>
+            <T>Estimated cost</T>
+          </MenuCheckboxItem>
+          <MenuCheckboxItem {...toggle("rowBars")}>
+            <T>Bar under each row</T>
+          </MenuCheckboxItem>
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuCheckboxItem {...toggle("groupSubagents")}>
+          <T>Group subagents by model</T>
+        </MenuCheckboxItem>
+      </MenuPopup>
+    </Menu>
   );
 }
 
@@ -688,15 +836,16 @@ export function ThreadDetailsTokens({
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const summary = useThreadTokenSummary(environmentId, threadId);
+  const [options] = useTokenOptions();
+  const summary = useThreadTokenSummary(environmentId, threadId, options);
   const [breakdown, setBreakdown] = useLocalStorage(
     "t3code:thread-details:token-breakdown",
     true,
     Schema.Boolean,
   );
   if (summary === null || summary.rows.length === 0) return null;
-  const { rows, colors, cost, total } = summary;
-  const share = (tokens: number) => (total > 0 ? tokens / total : 0);
+  const { rows, colors, cost, metric, total } = summary;
+  const metricTotal = rows.reduce((sum, row) => sum + tokenRowValue(row, metric), 0);
   const drivers = [...new Set(rows.flatMap((row) => (row.driver === null ? [] : [row.driver])))];
   const totalLabel = (
     <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold text-foreground tabular-nums">
@@ -710,9 +859,14 @@ export function ThreadDetailsTokens({
         />
       ))}
       <span className="min-w-0 flex-1 truncate">
-        <TokenCount nonCached={summary.nonCached} total={total} />
+        <TokenCount
+          nonCached={summary.nonCached}
+          total={total}
+          precise
+          showTotal={options.cachedTotal}
+        />
       </span>
-      {cost !== null ? (
+      {options.cost && cost !== null ? (
         <span className="shrink-0 font-medium text-muted-foreground">
           {formatCost(cost, locale)}
         </span>
@@ -744,17 +898,24 @@ export function ThreadDetailsTokens({
               />
             </Button>
           ) : null}
+          <TokenOptionsMenu />
         </div>
       ) : null}
       {total > 0 ? (
         <div className="px-2">
-          <ShareBar rows={rows} colors={colors} total={total} details />
+          <ShareBar rows={rows} colors={colors} metric={metric} details />
         </div>
       ) : null}
       {breakdown && (rows.length > 1 || total === 0) ? (
         <div className="flex flex-col text-xs">
           {rows.map((row, index) => (
-            <TokenRow key={row.key} row={row} color={colors[index]!} share={share(row.total)} />
+            <TokenRow
+              key={row.key}
+              row={row}
+              color={colors[index]!}
+              share={metricTotal > 0 ? tokenRowValue(row, metric) / metricTotal : 0}
+              options={{ ...options, metric }}
+            />
           ))}
         </div>
       ) : null}

@@ -48,8 +48,6 @@ import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { cn } from "../../lib/utils";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
-import * as Schema from "effect/Schema";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsTokens } from "./ThreadTokenUsage";
 import {
@@ -108,12 +106,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  // Everything but Thread tokens folds under "More details" until opened.
-  const [moreOpen, setMoreOpen] = useLocalStorage(
-    "t3code:thread-details-more-open",
-    false,
-    Schema.Boolean,
-  );
+  // Everything but Thread tokens folds under "More details". Opening it holds for this thread only,
+  // so the next thread starts folded again.
+  const threadKey = `${props.environmentId}:${props.threadId}`;
+  const [moreOpenFor, setMoreOpenFor] = useState<string | null>(null);
+  const moreOpen = moreOpenFor === threadKey;
   const t3File = useT3ProjectFileState(
     props.environmentId,
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
@@ -350,7 +347,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
         };
         const foldable =
-          blocks.tokens !== null &&
+          visible.tokens &&
           Object.entries(blocks).some(([id, node]) => id !== "tokens" && node !== null);
         const shownBlocks =
           foldable && !moreOpen
@@ -363,14 +360,14 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             <div className="group/details-items">
               <ThreadDetailsBlocks order={order} blocks={shownBlocks} density={density} />
               {foldable ? (
-                <div className="border-t border-border/65 px-1.5 py-1">
+                <div className="border-border/65 px-1.5 py-1 group-has-[[data-thread-details-block]:not(:empty)]/details-items:border-t">
                   <ThreadDetailsControl
                     size="xs"
                     variant="ghost"
                     part="row"
                     panel
                     aria-expanded={moreOpen}
-                    onClick={() => setMoreOpen(!moreOpen)}
+                    onClick={() => setMoreOpenFor(moreOpen ? null : threadKey)}
                   >
                     <ChevronDownIcon
                       aria-hidden
@@ -387,24 +384,30 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 </div>
               ) : null}
 
-              {/* Shown only when no section above has content, so an emptied card can be refilled. */}
-              <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
-                <ThreadDetailsControl
-                  size="xs"
-                  variant="ghost"
-                  part="row"
-                  panel
-                  onClick={(event) => {
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    setMenuPosition({ x: rect.left, y: rect.bottom });
-                  }}
-                >
-                  <SlidersHorizontalIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-                  <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                    <T>Choose what to show</T>
-                  </span>
-                </ThreadDetailsControl>
-              </div>
+              {/* Shown only when no section above has content, so an emptied card can be refilled.
+                  A folded card offers "More details" instead. */}
+              {foldable && !moreOpen ? null : (
+                <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
+                  <ThreadDetailsControl
+                    size="xs"
+                    variant="ghost"
+                    part="row"
+                    panel
+                    onClick={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setMenuPosition({ x: rect.left, y: rect.bottom });
+                    }}
+                  >
+                    <SlidersHorizontalIcon
+                      className={THREAD_DETAILS_PANEL_ICON_CLASS}
+                      aria-hidden
+                    />
+                    <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+                      <T>Choose what to show</T>
+                    </span>
+                  </ThreadDetailsControl>
+                </div>
+              )}
             </div>
 
             <Menu

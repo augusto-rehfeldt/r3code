@@ -1,5 +1,5 @@
 import { keptProviderTurns } from "@t3tools/client-runtime/state/context-window";
-import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
+import type { LiveOutputTokens, ThreadStructure } from "@t3tools/client-runtime/state/models";
 import type { ProviderDriverKind, ThreadId, UsageModelRate } from "@t3tools/contracts";
 
 export interface TokenTotals {
@@ -82,6 +82,37 @@ export function nonCachedTokens(tokens: TokenTotals): number {
   return tokens.input - tokens.cachedInput + tokens.output;
 }
 
+export type TokenRowMetric = "tokens" | "nonCached" | "cost";
+
+interface MeasuredTokenRow {
+  /** Null for workflows, which report a total only. */
+  readonly tokens: TokenTotals | null;
+  readonly total: number;
+  readonly costUsd: number | null;
+}
+
+/** Tokens outside the prompt cache; workflows report a total only. */
+export function rowNonCached(row: Pick<MeasuredTokenRow, "tokens" | "total">): number {
+  return row.tokens === null ? row.total : nonCachedTokens(row.tokens);
+}
+
+/** What a row counts for under a metric; a row without a known price costs nothing. */
+export function tokenRowValue(row: MeasuredTokenRow, metric: TokenRowMetric): number {
+  if (metric === "cost") return row.costUsd ?? 0;
+  return metric === "nonCached" ? rowNonCached(row) : row.total;
+}
+
+/** Largest first; rows that tie, such as unpriced ones, go by their tokens. */
+export function orderTokenRows<Row extends MeasuredTokenRow>(
+  rows: readonly Row[],
+  metric: TokenRowMetric,
+): Row[] {
+  return rows.toSorted(
+    (left, right) =>
+      tokenRowValue(right, metric) - tokenRowValue(left, metric) || right.total - left.total,
+  );
+}
+
 /** Every token the thread's own turns sent or received outside the prompt cache; workflows report no split. */
 export function threadNonCachedTokens(usage: ThreadTokenUsage): number {
   return (
@@ -135,6 +166,8 @@ export function summarizeThreadTokenUsage(
     ThreadStructure,
     "providerTurns" | "runs" | "attempts" | "providerThreads" | "subagents"
   >,
+  /** Output still streaming by provider turn, which no usage report includes yet. */
+  liveOutput: LiveOutputTokens = {},
 ): ThreadTokenUsage {
   const threads = new Map(projection.providerThreads.map((thread) => [thread.id, thread]));
   const nativeTitles = new Map<string, string>();
@@ -162,24 +195,25 @@ export function summarizeThreadTokenUsage(
   const subagentModels = new Map<string, TokenTotals>();
   for (const turn of keptProviderTurns(projection)) {
     const usage = turn.turnTokenUsage;
-    if (usage === undefined || usage.localCommand === true) continue;
+    const streamed = liveOutput[turn.id] ?? 0;
+    if ((usage === undefined && streamed === 0) || usage?.localCommand === true) continue;
     const tokens = {
-      input: usage.inputTokens ?? 0,
-      cachedInput: usage.cachedInputTokens ?? 0,
-      output: usage.outputTokens ?? 0,
+      input: usage?.inputTokens ?? 0,
+      cachedInput: usage?.cachedInputTokens ?? 0,
+      output: (usage?.outputTokens ?? 0) + streamed,
     };
     const driver = threads.get(turn.providerThreadId)?.driver ?? null;
     const nativeTitle = nativeTitles.get(turn.providerThreadId);
     const model =
       turn.model ??
-      usage.models?.[0] ??
+      usage?.models?.[0] ??
       (nativeTitle === undefined
         ? turn.runAttemptId === null
           ? undefined
           : attemptModels.get(turn.runAttemptId)
         : nativeModels.get(turn.providerThreadId)) ??
       null;
-    if (usage.otherUsage) {
+    if (usage?.otherUsage) {
       // Older turns report no cache split for the lump sum; theirs follows the main agent's ratio.
       const reportedCache = usage.otherUsage.cachedInputTokens;
       const lump = {

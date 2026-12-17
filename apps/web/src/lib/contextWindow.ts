@@ -1,10 +1,15 @@
 const formats = new Map<string, Intl.NumberFormat>();
 
-function formatFraction(value: number, locale: string | undefined): string {
-  const key = locale ?? "";
+function formatFraction(value: number, locale: string | undefined, digits = 1): string {
+  const key = `${digits}:${locale ?? ""}`;
   let format = formats.get(key);
   if (!format) {
-    format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false });
+    format = new Intl.NumberFormat(locale, {
+      // A count that moves keeps its width through a trailing zero.
+      minimumFractionDigits: digits > 1 ? digits : 0,
+      maximumFractionDigits: digits,
+      useGrouping: false,
+    });
     formats.set(key, format);
   }
   return format.format(value);
@@ -14,9 +19,14 @@ function formatFraction(value: number, locale: string | undefined): string {
 export function formatContextWindowTokens(
   value: number | null,
   locale: string | undefined,
+  precise = false,
 ): string {
   if (value === null || !Number.isFinite(value)) {
     return "0";
+  }
+  if (precise && value >= 10_000) {
+    if (value < 999_950) return `${formatFraction(value / 1_000, locale)}K`;
+    if (value < 999_995_000) return `${formatFraction(value / 1_000_000, locale, 2)}M`;
   }
   if (value < 1_000) {
     return `${Math.round(value)}`;

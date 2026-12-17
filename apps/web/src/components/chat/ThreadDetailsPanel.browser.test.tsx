@@ -17,8 +17,6 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 const decodeIssueLink = Schema.decodeUnknownSync(ThreadIssueLink);
-// R3 folds everything but Thread tokens under "More details"; these tests cover the rows inside.
-window.localStorage.setItem("t3code:thread-details-more-open", "true");
 const SCRATCH_ROOT = "/home/user/.t3/scratch";
 
 const state = vi.hoisted(() => ({
@@ -347,6 +345,13 @@ function Panel({
   );
 }
 
+/** R3 folds everything but Thread tokens, in drafts too; these tests cover the rows inside. */
+async function openMoreDetails() {
+  const more = page.getByRole("button", { name: "More details" });
+  await expect.element(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+}
+
 it("updates the draft base branch instead of checking out a previous worktree when forceNewWorktree is set", async () => {
   const worktreePath = "/work/repo/.t3/worktrees/prev";
   const draftId = DraftId.make("multi-model-draft");
@@ -386,6 +391,7 @@ it("updates the draft base branch instead of checking out a previous worktree wh
       forceNewWorktree
     />,
   );
+  await openMoreDetails();
 
   const branchTrigger = page.getByRole("combobox", { name: /^Branch:/ });
   await expect.element(branchTrigger).toHaveAccessibleName("Branch: From t3/previous");
@@ -412,6 +418,7 @@ it("names the Changes row's line counts in words for screen readers", async () =
   });
 
   await using _screen = await render(<Panel fixture={fixture} isGitRepo />);
+  await openMoreDetails();
 
   const changes = page.getByRole("button", { name: /^Changes/ });
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
@@ -438,6 +445,7 @@ it("lists a linked issue when the project root is not a repository", async () =>
   });
 
   await using _screen = await render(<Panel fixture={fixture} />);
+  await openMoreDetails();
 
   await expect
     .element(page.getByRole("link", { name: "Issue PROJ-7: Linked from a plain folder" }))

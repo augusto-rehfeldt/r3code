@@ -1,6 +1,9 @@
 import type * as DateTime from "effect/DateTime";
 import { msg } from "gt-react";
-import { delegatedChildIsWorking } from "@t3tools/client-runtime/state/models";
+import {
+  delegatedChildIsWorking,
+  type LiveOutputTokens,
+} from "@t3tools/client-runtime/state/models";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -240,6 +243,26 @@ export function useQuietThreadProjections(
       ? EMPTY_THREAD_PROJECTIONS_ATOM
       : quietThreadProjectionsAtom(JSON.stringify(refs)),
   );
+}
+
+const NO_LIVE_OUTPUT_TOKENS: LiveOutputTokens = {};
+const liveOutputTokensAtom = Atom.family((key: string) => {
+  const refs = JSON.parse(key) as ScopedThreadRef[];
+  let previous = NO_LIVE_OUTPUT_TOKENS;
+  return Atom.make((get) => {
+    const parts = refs.map((ref) => get(environmentThreadDetails.liveOutputTokensAtom(ref)));
+    const next: LiveOutputTokens = Object.assign({}, ...parts);
+    if (Object.keys(next).length > 0 || Object.keys(previous).length > 0) previous = next;
+    return previous;
+  });
+});
+
+/**
+ * Estimated output tokens the threads' running turns streamed since their last usage report, by
+ * provider turn id. Changes a few times a second while a reply streams.
+ */
+export function useLiveOutputTokens(refs: ReadonlyArray<ScopedThreadRef>): LiveOutputTokens {
+  return useAtomValue(liveOutputTokensAtom(JSON.stringify(refs)));
 }
 
 /** The detail's live visit mark, which the thread structure leaves out. */
