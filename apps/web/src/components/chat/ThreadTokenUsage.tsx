@@ -751,7 +751,7 @@ export function ThreadDetailsTokens({
           <ShareBar rows={rows} colors={colors} total={total} details />
         </div>
       ) : null}
-      {breakdown ? (
+      {breakdown && (rows.length > 1 || total === 0) ? (
         <div className="flex flex-col text-xs">
           {rows.map((row, index) => (
             <TokenRow key={row.key} row={row} color={colors[index]!} share={share(row.total)} />
