@@ -17,6 +17,8 @@ export function UsageAccessReads({ driver }: { readonly driver: ProviderDriverKi
       return <T>Reads its conversation history, and its sign-in to ask Google for your limits.</T>;
     case "cursor":
       return <T>Asks Grok Build for your account's usage, using the API key you gave T3 Code.</T>;
+    case "commandCode":
+      return <T>Reads its sign-in to ask Command Code for your plan, credits and limits.</T>;
     default:
       return <T>Reads its session history.</T>;
   }
