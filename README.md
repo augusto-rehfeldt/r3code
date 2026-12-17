@@ -34,7 +34,7 @@ build is current upstream plus the branches below.
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `feat/provider-usage-bar`    | Shows each provider's usage limits (for example Claude's 5-hour window) in a compact bar below the chat, colored green to red, up to four providers. Hovering a logo names the plan; hovering a window shows when it resets. |
 | `feat/waiting-shelf`         | A Waiting shelf for stalled threads, and the working subagents listed above the composer, each opening as a chat tab.                                                                                                        |
-| `feat/r3-thread-usage`       | A token count beside each thread's title, and a breakdown in thread details by main model, subagents, compaction and workflows.                                                                                              |
+| `feat/r3-thread-usage`       | A live token count beside each thread's title, and a breakdown in thread details by model, subagents, compaction and workflows, ordered by tokens or estimated API cost.                                                     |
 | `feat/r3-settle-guard`       | Asks before settling a thread that is still working or waiting, since its agent keeps running.                                                                                                                               |
 | `feat/r3-update-guard`       | Holds a desktop update until running tasks finish, so an install never cuts off an agent mid-task.                                                                                                                           |
 | `feat/r3-branding`           | The R3 Code name and icons, as the T3 Code trademark policy asks of published forks.                                                                                                                                         |
@@ -67,9 +67,12 @@ time. Clicking one opens it as a chat tab next to its parent.
 
 <img src="./.github/readme/r3/subagents.webp" width="100%" alt="Three running subagents listed above the composer and in the thread's lineage card" />
 
-**Thread tokens.** The thread's total beside its title, and where the tokens went.
+**Thread tokens.** The thread's total beside its title, and where the tokens went. Counts move while
+the agent works: text still streaming is estimated until the provider reports its own count. The
+**⋯** menu orders the bar and list by tokens or estimated API cost and picks which figures show.
+The other thread details start folded under **More details**.
 
-<img src="./.github/readme/r3/thread-tokens.webp" width="100%" alt="A 467k token chip beside the thread title and a Thread tokens breakdown in thread details" />
+<img src="./.github/readme/r3/thread-tokens.webp" width="100%" alt="A 211K of 467K token chip with its $1.23 cost beside the thread title, and thread details listing tokens and cost for Opus, Sonnet subagents, a workflow and compaction" />
 
 **Settle guard.** Settling a thread that is still working or waiting asks first.
 
