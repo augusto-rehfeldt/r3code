@@ -361,12 +361,12 @@ function TokenRow({
   );
 }
 
-/** What a lone row's tokens were, since its count only repeats the thread's total. */
+/** What all the rows' tokens were; workflows, which report a total only, are not in it. */
 function TokenKinds({ tokens }: { readonly tokens: TokenTotals }) {
   const gt = useGT();
   const locale = useFormattingLocale();
   return (
-    <div className="flex flex-col gap-0.5 py-1 ps-6.5 pe-2">
+    <div className="mx-2 mt-1 flex flex-col gap-0.5 border-t border-border/60 pt-1.5 pb-1">
       <DetailLine
         label={gt`Uncached input`}
         value={formatContextWindowTokens(tokens.input - tokens.cachedInput, locale)}
@@ -937,9 +937,7 @@ export function ThreadDetailsTokens({
               options={{ ...options, metric }}
             />
           ))}
-          {rows.length === 1 && rows[0]!.tokens !== null ? (
-            <TokenKinds tokens={rows[0]!.tokens} />
-          ) : null}
+          {tokenTotal(summary.tokens) > 0 ? <TokenKinds tokens={summary.tokens} /> : null}
         </div>
       ) : null}
     </ThreadDetailsSection>
