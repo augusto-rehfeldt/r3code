@@ -10,6 +10,10 @@
   "fa6d4078ba835d1f": "Issues",
   "3230b4dad06dff84": "Nutzung",
   "1d27750e85c2b8dc": "Konto",
+  "d7a667d5c685068a": "Geplant",
+  "236b11156fe001d7": ["in ", ["minutes"], " Min."],
+  "a36741ba74ea836c": ["in ", ["hours"], " Std."],
+  "ac1a2428ff0192e3": ["in ", ["days"], " T."],
   "a959d634705a5dc5": "Neuer Chat",
   "744985ab3a0d1e4e": "Abbrechen",
   "e65bbe9fcd576a10": "OK",
@@ -14439,9 +14443,5 @@
     "“."
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
-  "d7a667d5c685068a": "Geplant",
-  "236b11156fe001d7": ["in ", ["minutes"], " Min."],
-  "a36741ba74ea836c": ["in ", ["hours"], " Std."],
-  "ac1a2428ff0192e3": ["in ", ["days"], " T."]
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
 }

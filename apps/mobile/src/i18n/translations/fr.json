@@ -10,6 +10,10 @@
   "fa6d4078ba835d1f": "Tickets",
   "3230b4dad06dff84": "Utilisation",
   "1d27750e85c2b8dc": "Compte",
+  "d7a667d5c685068a": "Planifié",
+  "236b11156fe001d7": ["dans ", ["minutes"], " min"],
+  "a36741ba74ea836c": ["dans ", ["hours"], " h"],
+  "ac1a2428ff0192e3": ["dans ", ["days"], " j"],
   "a959d634705a5dc5": "Nouvelle discussion",
   "744985ab3a0d1e4e": "Annuler",
   "e65bbe9fcd576a10": "OK",
@@ -14447,9 +14451,5 @@
     " »."
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
-  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte.",
-  "d7a667d5c685068a": "Planifié",
-  "236b11156fe001d7": ["dans ", ["minutes"], " min"],
-  "a36741ba74ea836c": ["dans ", ["hours"], " h"],
-  "ac1a2428ff0192e3": ["dans ", ["days"], " j"]
+  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte."
 }
