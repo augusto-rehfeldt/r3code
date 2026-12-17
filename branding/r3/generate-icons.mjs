@@ -196,11 +196,10 @@ async function renderIcon(source, textured) {
   // changes across the T, such as the nightly icon's clouds.
   const covered = (x, y) => erase[y * WORK + x] > 0;
   const original = Buffer.from(data);
-  // Offset copy, for textured art (the blueprint grid): each covered pixel is copied from the
-  // art at an offset, one to the left and one to the right, under which the uncovered art around
-  // the T best matches itself. The search runs on the small luminance image. Pixels with no
-  // uncovered copy take the nearest uncovered pixel in each of the four directions, weighted by
-  // inverse distance.
+  // Offset copy, for textured art (the blueprint grid): copy each covered pixel from the left and
+  // right offsets where the uncovered art around the T best matches itself, searched on the small
+  // luminance image. A pixel with no uncovered copy blends the nearest uncovered pixel in each of
+  // the four directions, weighted by inverse distance.
   const coveredSmall = (x, y) =>
     covered(Math.min(WORK - 1, Math.round(x * k)), Math.min(WORK - 1, Math.round(y * k)));
   const bestShift = (sign) => {
