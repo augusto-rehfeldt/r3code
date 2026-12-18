@@ -193,6 +193,15 @@ export type OrchestratorMcpTerminalDelegatedTaskStatus =
 
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
+  router: Schema.optional(
+    Schema.Struct({
+      mode: Schema.Literals(["economy", "fast", "quality"]),
+      difficulty: Schema.Literals(["trivial", "easy", "medium", "hard", "expert"]),
+    }).annotate({
+      description:
+        "Only when the user opts into R3 routing. Estimate difficulty for each local child. May use another provider. Omit target for automatic selection. Explicit targets override routing.",
+    }),
+  ),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
     Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),

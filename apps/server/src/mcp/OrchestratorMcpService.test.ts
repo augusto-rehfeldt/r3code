@@ -4146,6 +4146,49 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const override = [{ id: "reasoningEffort", value: "max" }] as const;
         const cases = [
           {
+            name: "route fast work across providers",
+            target: {},
+            settings: {
+              providerInstances: { [antigravityId]: { driver: "antigravity", enabled: true } },
+            },
+            router: { mode: "fast", difficulty: "medium" },
+            expected: {
+              instanceId: antigravityId,
+              model: "gemini-helium",
+              options: [{ id: "thought_level", value: "xhigh" }],
+            },
+          },
+          {
+            name: "unavailable Ember falls back to Luna without priority billing",
+            router: { mode: "economy", difficulty: "easy" },
+            settings: {
+              providerInstances: { [codexInstanceId]: { driver: "codex", enabled: true } },
+            },
+            parent: { ...inherited, model: "gpt-6-luna" },
+            expected: {
+              instanceId: codexInstanceId,
+              model: "gpt-6-luna",
+              options: [
+                { id: "reasoningEffort", value: "low" },
+                { id: "serviceTier", value: "default" },
+              ],
+            },
+          },
+          {
+            name: "use the configured worker instead of the preset",
+            router: { mode: "quality", difficulty: "hard" },
+            settings: {
+              delegationModels: { hard: { instanceId: codexInstanceId, model: "other-model" } },
+            },
+            expected: { instanceId: codexInstanceId, model: "other-model", options: [] },
+          },
+          {
+            name: "explicit model overrides router",
+            router: { mode: "fast", difficulty: "medium" },
+            target: { model: "other-model" },
+            expected: { instanceId: codexInstanceId, model: "other-model" },
+          },
+          {
             name: "partial override",
             target: { options: override },
             expected: { ...inherited, options: [...override, inherited.options[1]] },
@@ -4279,6 +4322,33 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
               model: inherited.model,
             }),
             models: [
+              {
+                slug: "gpt-6-luna",
+                name: "Luna",
+                isCustom: false,
+                capabilities: {
+                  optionDescriptors: [
+                    {
+                      id: "reasoningEffort",
+                      label: "Effort",
+                      type: "select",
+                      options: [
+                        { id: "low", label: "Low" },
+                        { id: "high", label: "High" },
+                      ],
+                    },
+                    {
+                      id: "serviceTier",
+                      label: "Tier",
+                      type: "select",
+                      options: [
+                        { id: "default", label: "Default" },
+                        { id: "priority", label: "Priority" },
+                      ],
+                    },
+                  ],
+                },
+              },
               ...[inherited.model, "other-model"].map((model) => ({
                 slug: model,
                 name: model,
@@ -4324,6 +4394,22 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             }),
             models: [
               {
+                slug: "gemini-helium",
+                name: "Gemini Helium",
+                isCustom: false,
+                capabilities: {
+                  optionDescriptors: [
+                    {
+                      id: "thought_level",
+                      role: "reasoning",
+                      label: "Thinking",
+                      type: "select",
+                      options: [{ id: "xhigh", label: "Extra High" }],
+                    },
+                  ],
+                },
+              },
+              {
                 slug: "gemini-4-neon",
                 name: "Gemini 4 Neon",
                 isCustom: false,
@@ -4361,7 +4447,8 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             assert.deepEqual(capabilities.inheritedOptions, inherited.options);
             yield* service.delegateTask(scope, {
               task: "Review the change.",
-              target: yield* decodeTarget(testCase.target),
+              ...("router" in testCase ? { router: testCase.router } : {}),
+              ...("target" in testCase ? { target: yield* decodeTarget(testCase.target) } : {}),
               mode: "async",
               clientRequestId: testCase.name,
             });

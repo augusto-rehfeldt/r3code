@@ -327,9 +327,13 @@ export const GuestMessageAttribution = Schema.Struct({
 });
 export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 
+export const DelegationMode = Schema.Literals(["off", "fast", "economy", "quality"]);
+export type DelegationMode = typeof DelegationMode.Type;
+
 /** Structured context riding on a user message. Undecodable records are dropped, not fatal. */
 export const OrchestrationMessageContext = Schema.Struct({
   version: Schema.Literal(1),
+  delegationMode: Schema.optional(DelegationMode),
   guest: Schema.optional(GuestMessageAttribution),
   records: Schema.Array(Schema.Unknown)
     .check(

@@ -86,6 +86,16 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("removes worker pins without changing the default routing mode", () => {
+    const pinned = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      delegationMode: "fast",
+      delegationModels: { easy: createModelSelection(ProviderInstanceId.make("codex"), "worker") },
+    });
+    expect(pinned.delegationModels.easy?.model).toBe("worker");
+    const cleared = applyServerSettingsPatch(pinned, { delegationModels: {} });
+    expect(cleared.delegationModels).toEqual({});
+    expect(cleared.delegationMode).toBe("fast");
+  });
   it("translates a shipped client's idle compaction switch into a mode", () => {
     const off = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { idleCompaction: "off" });
     expect([off.idleCompaction, off.compactIdleThreads]).toEqual(["off", false]);

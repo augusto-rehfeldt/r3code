@@ -23,7 +23,7 @@ import { AppRoot } from "~/AppRoot";
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
@@ -583,6 +583,63 @@ it("Escape in the empty composer shows Stop as Stopping, like a click", async ()
   await expect
     .element(page.getByRole("button", { name: "Stopping" }), { timeout: 2_000 })
     .toBeDisabled();
+});
+
+it("routes a turn from the model picker without inserting instructions in chat", async () => {
+  await page.viewport(1400, 900);
+  const thread = threadWithHistory("router-select", 1);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  await userEvent.click(
+    document.querySelector<HTMLButtonElement>("[data-chat-provider-model-picker]")!,
+  );
+  await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
+  await userEvent.click(page.getByRole("option", { name: "Fast", exact: true }));
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Check routing{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        text: "Check routing",
+        context: expect.objectContaining({ delegationMode: "fast" }),
+      }),
+    ),
+  );
+});
+
+it("sets the thread worker override from the slash menu", async () => {
+  const thread = threadWithHistory("router-policy", 1);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const editor = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
+  await userEvent.click(editor);
+  await insertText("/router");
+  await userEvent.click(page.getByText("/router-fast", { exact: true }));
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  await vi.waitFor(() =>
+    expect(getClientSettings().threadDelegationModes[scopedThreadKey(threadRef)]).toBe("fast"),
+  );
+  expect(readComposerDraftPrompt(threadRef)).toBe("");
 });
 
 it("/side sends the draft's attachments and context, and keeps them when it does not start", async () => {

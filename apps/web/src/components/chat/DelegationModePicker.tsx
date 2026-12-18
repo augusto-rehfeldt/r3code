@@ -1,0 +1,57 @@
+import type { DelegationMode, EnvironmentId } from "@t3tools/contracts";
+import { useGT } from "gt-react";
+import {
+  getClientSettings,
+  useEnvironmentSettings,
+  useUpdateEnvironmentSettings,
+} from "../../hooks/useSettings";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+
+export function useSetDelegationMode(environmentId: EnvironmentId, threadKey?: string) {
+  const update = useUpdateEnvironmentSettings(environmentId);
+  return (next: DelegationMode | "inherit" | null) => {
+    if (!next) return;
+    if (!threadKey) {
+      if (next !== "inherit") update({ delegationMode: next });
+      return;
+    }
+    const threadDelegationModes = { ...getClientSettings().threadDelegationModes };
+    if (next === "inherit") delete threadDelegationModes[threadKey];
+    else threadDelegationModes[threadKey] = next;
+    update({ threadDelegationModes });
+  };
+}
+
+export function DelegationModePicker({
+  environmentId,
+  threadKey,
+  disabled,
+}: {
+  environmentId: EnvironmentId;
+  threadKey?: string;
+  disabled?: boolean;
+}) {
+  const gt = useGT();
+  const { delegationMode: defaultMode, threadDelegationModes: overrides } =
+    useEnvironmentSettings(environmentId);
+  const setMode = useSetDelegationMode(environmentId, threadKey);
+  const labels = { off: gt`Off`, fast: gt`Fast`, economy: gt`Economy`, quality: gt`Quality` };
+  const mode = threadKey ? (overrides[threadKey] ?? "inherit") : defaultMode;
+  const inherited = gt`Default (${{ mode: labels[defaultMode] }})`;
+  const current = mode === "inherit" ? inherited : labels[mode];
+  return (
+    <Select<DelegationMode | "inherit"> value={mode} disabled={disabled} onValueChange={setMode}>
+      <SelectTrigger size="sm" aria-label={gt`Worker routing`}>
+        <SelectValue>{threadKey ? gt`Workers · ${{ mode: current }}` : current}</SelectValue>
+      </SelectTrigger>
+      <SelectPopup align="end" alignItemWithTrigger={false}>
+        {threadKey ? <SelectItem value="inherit">{inherited}</SelectItem> : null}
+        {(["off", "fast", "economy", "quality"] as const).map((value) => (
+          <SelectItem key={value} value={value}>
+            {labels[value]}
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  );
+}

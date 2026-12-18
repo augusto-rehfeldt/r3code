@@ -327,6 +327,20 @@ export function useComposerMenuItems({
               },
             ] as const)
           : []),
+        ...(["fast", "economy", "quality", "off"] as const).map((mode) => ({
+          id: `slash:router-${mode}`,
+          type: "slash-command" as const,
+          command: `router-${mode}` as const,
+          label: `/router-${mode}`,
+          description:
+            mode === "off"
+              ? gt`Stop routing delegated tasks in this thread`
+              : mode === "fast"
+                ? gt`Prioritize speed for delegated tasks`
+                : mode === "economy"
+                  ? gt`Prioritize cost for delegated tasks`
+                  : gt`Prioritize quality for delegated tasks`,
+        })),
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
       const slashMenuSkills = getProviderSkillsForSlashMenu(
         selectedProviderSkills,

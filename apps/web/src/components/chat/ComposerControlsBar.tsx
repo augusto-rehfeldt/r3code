@@ -1,4 +1,6 @@
 import type { ChatComposerProps } from "./ChatComposer";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { DelegationModePicker } from "./DelegationModePicker";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
@@ -233,7 +235,12 @@ export function ComposerControlsBar(props: {
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
           onRuntimeModeChange={handleRuntimeModeChange}
-        />
+        >
+          <DelegationModePicker
+            environmentId={environmentId}
+            threadKey={scopedThreadKey(routeThreadRef)}
+          />
+        </ComposerPickerFooter>
       }
       terminalOpen={terminalOpen}
       open={modelPickerOpen}

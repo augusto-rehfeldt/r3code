@@ -445,6 +445,20 @@ describe("EnvironmentProviderSettings instance removal", () => {
       }),
     );
   });
+  it("sets worker routing and pins an easy-task model on the selected environment", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using _screen = await render(panel());
+    await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
+    await userEvent.click(page.getByRole("option", { name: "Economy", exact: true }));
+    expect(state.updateSettings).toHaveBeenCalledWith({ delegationMode: "economy" });
+    await userEvent.click(page.getByRole("button", { name: "Easy", exact: true }));
+    await userEvent.click(page.getByRole("option", { name: /Chosen/ }).first());
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      delegationModels: { easy: { instanceId: codexId, model: "chosen" } },
+    });
+  });
+
   it("lets a provider manager without settings access turn on automatic CLI updates", async () => {
     await setup();
     state.canWriteSettings = false;
