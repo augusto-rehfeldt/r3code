@@ -1686,20 +1686,20 @@ export const layer = Layer.effect(
             trigger === "scheduled" &&
             active.condition !== undefined &&
             scheduleSource.condition !== undefined;
+          const stop = movedOff || conditionSpent;
           const completed: ScheduledTask = {
             ...scheduleSource,
-            enabled: scheduleSource.enabled && !movedOff && !conditionSpent,
+            ...(conditionSpent ? { conditionMetAt: startedAtIso } : {}),
+            enabled: scheduleSource.enabled && !stop,
             updatedAt: iso(completedAt),
             lastRunAt: startedAtIso,
-            ...(conditionSpent ? { conditionMetAt: startedAtIso } : {}),
-            nextRunAt:
-              movedOff || conditionSpent
-                ? null
-                : nextRunAfterRun(
-                    { ...scheduleSource, lastRunAt: startedAtIso },
-                    completedAt,
-                    trigger === "scheduled" ? scheduleSource.nextRunAt : null,
-                  ),
+            nextRunAt: stop
+              ? null
+              : nextRunAfterRun(
+                  { ...scheduleSource, lastRunAt: startedAtIso },
+                  completedAt,
+                  trigger === "scheduled" ? scheduleSource.nextRunAt : null,
+                ),
             lastRunStatus,
             lastRunError,
             lastRunQueued,
