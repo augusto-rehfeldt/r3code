@@ -46,13 +46,22 @@ export const downloadUpdate = DesktopIpc.makeIpcMethod({
 
 export const installUpdate = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.UPDATE_INSTALL_CHANNEL,
-  /** A version installs only that downloaded build, never one that replaced it. */
-  payload: Schema.UndefinedOr(Schema.String),
+  /**
+   * A version installs only that downloaded build, never one that replaced it. A forced install
+   * does not wait for running tasks.
+   */
+  payload: Schema.Union([
+    Schema.UndefinedOr(Schema.String),
+    Schema.Struct({ expectedVersion: Schema.String, force: Schema.Literal(true) }),
+  ]),
   result: DesktopUpdateActionResultSchema,
-  handler: Effect.fn("desktop.ipc.updates.install")(function* (expectedVersion) {
+  handler: Effect.fn("desktop.ipc.updates.install")(function* (payload) {
     const updates = yield* DesktopUpdates.DesktopUpdates;
-    if (expectedVersion === undefined) return yield* updates.install;
-    const { accepted, completed, state } = yield* updates.installPrepared(expectedVersion);
+    if (payload === undefined) return yield* updates.install;
+    const { accepted, completed, state } =
+      typeof payload === "string"
+        ? yield* updates.installPrepared(payload)
+        : yield* updates.installPrepared(payload.expectedVersion, { whenBusy: "install" });
     return { accepted, completed, state };
   }),
 });

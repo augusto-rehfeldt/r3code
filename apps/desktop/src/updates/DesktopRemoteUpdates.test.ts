@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
@@ -382,6 +383,46 @@ describe("DesktopRemoteUpdates", () => {
           ]),
           [["ready-to-install", newer]],
         );
+      }),
+    );
+  });
+
+  it.effect("refuses a remote install while this machine has running tasks", () => {
+    const harness = makeHarness();
+
+    return runRemoteUpdatesTest(harness, ({ reports, requests, commits }) =>
+      Effect.gen(function* () {
+        yield* Queue.offer(requests, request("req-busy"));
+        yield* settle;
+        harness.emit("update-available", { version: "1.2.4" });
+        yield* settle;
+        harness.emit("update-downloaded", { version: "1.2.4" });
+        yield* settle;
+
+        const { activeWorkSources } = yield* DesktopState.DesktopState;
+        yield* SubscriptionRef.set(activeWorkSources, new Set(["primary"]));
+        yield* Queue.offer(commits, {
+          version: 1,
+          type: "commitDesktopUpdate",
+          requestId: "req-busy",
+        });
+        yield* settle;
+
+        const terminals = terminalReports(reports);
+        assert.deepEqual(
+          terminals.map((report) => report.outcome),
+          ["ready-to-install", "failed"],
+        );
+        assert.equal(
+          terminals[1]?.reason,
+          "T3 Code has running tasks on this machine. Try the update again once they finish.",
+        );
+        // Neither installed nor left waiting to install when the tasks end.
+        assert.equal(harness.quitAndInstalls(), 0);
+        assert.isUndefined(terminals[1]?.state.installDeferred);
+        yield* SubscriptionRef.set(activeWorkSources, new Set());
+        yield* settle;
+        assert.equal(harness.quitAndInstalls(), 0);
       }),
     );
   });

@@ -91,6 +91,33 @@ describe("desktop update button state", () => {
     expect(listeners.size).toBe(0);
   });
 
+  it("returns at once when the install waits for running tasks, and forces it on request", async () => {
+    const deferred: DesktopUpdateState = {
+      ...baseState,
+      status: "downloaded",
+      availableVersion: "1.1.0",
+      downloadedVersion: "1.1.0",
+      installDeferred: true,
+    };
+    const calls: unknown[][] = [];
+    const bridge = {
+      onUpdateState: () => () => undefined,
+      installUpdate: async (...args: unknown[]) => {
+        calls.push(args);
+        return { accepted: true, completed: false, state: deferred };
+      },
+    };
+    const result = await installDesktopUpdate(bridge, "1.1.0");
+    expect(result.state.installDeferred).toBe(true);
+    expect(getDesktopUpdateActionError(result)).toBeNull();
+    expect(getDesktopUpdateButtonTooltip(deferred)).toBe(
+      "Update 1.1.0 will install when tasks finish. Click to install now anyway.",
+    );
+    expect(resolveDesktopUpdateButtonAction(deferred)).toBe("install");
+    await installDesktopUpdate(bridge, "1.1.0", { force: true });
+    expect(calls).toEqual([["1.1.0"], ["1.1.0", { force: true }]]);
+  });
+
   it("prefers a newly available release over a stale downloaded version", () => {
     const state: DesktopUpdateState = {
       ...baseState,

@@ -148,6 +148,11 @@ export function getDesktopUpdateButtonTooltip(
       : resolve(msg("Downloading update"));
   }
   if (state.status === "downloaded") {
+    if (state.installDeferred === true && state.downloadedVersion) {
+      return resolve(
+        msg`Update ${{ version: state.downloadedVersion }} will install when tasks finish. Click to install now anyway.`,
+      );
+    }
     if (state.errorContext === "install" && state.downloadedVersion) {
       return resolve(
         msg`Install failed for ${{ version: state.downloadedVersion }}. Click to retry.`,
@@ -204,7 +209,11 @@ export function getDesktopUpdateCardTitle(
     state.notAppliedVersion !== getDesktopUpdateDownloadedVersion(state)
   ) {
     if (state.status === "available") return resolve(msg("Update ready to download"));
-    if (state.status === "downloaded") return resolve(msg("Update ready to install"));
+    if (state.status === "downloaded") {
+      return state.installDeferred === true
+        ? resolve(msg("Update will install when tasks finish"))
+        : resolve(msg("Update ready to install"));
+    }
   }
   return getDesktopUpdateButtonTooltip(state, resolve);
 }
@@ -250,6 +259,7 @@ export function getDesktopUpdateActionError(
 export async function installDesktopUpdate(
   bridge: Pick<DesktopBridge, "installUpdate" | "onUpdateState">,
   expectedVersion?: string,
+  options?: { readonly force?: boolean },
 ): Promise<DesktopUpdateActionResult> {
   let awaitingFailure = false;
   let reportFailure: (state: DesktopUpdateState) => void = () => {};
@@ -260,8 +270,16 @@ export async function installDesktopUpdate(
     if (awaitingFailure && state.errorContext === "install") reportFailure(state);
   });
   try {
-    const result = await bridge.installUpdate(expectedVersion);
-    if (!result.accepted || result.completed || getDesktopUpdateActionError(result) !== null) {
+    const result = await (options?.force === true
+      ? bridge.installUpdate(expectedVersion, { force: true })
+      : bridge.installUpdate(expectedVersion));
+    // A deferred install waits for running tasks, so no restart follows yet.
+    if (
+      !result.accepted ||
+      result.completed ||
+      result.state.installDeferred === true ||
+      getDesktopUpdateActionError(result) !== null
+    ) {
       return result;
     }
     awaitingFailure = true;

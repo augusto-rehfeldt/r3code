@@ -14,7 +14,10 @@ import * as Stream from "effect/Stream";
 import type * as Electron from "electron";
 import * as NodeEvents from "node:events";
 
+import * as SubscriptionRef from "effect/SubscriptionRef";
+
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as DesktopState from "../app/DesktopState.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
@@ -88,6 +91,7 @@ describe("DesktopTelemetryPublisher", () => {
               layerElectronApp([]),
               layerPower,
               layerHistory,
+              DesktopState.layer,
               Layer.mock(ElectronShell.ElectronShell, {}),
               Layer.succeed(DesktopShellEnvironment.DesktopShellEnvironment, {
                 installIntoProcess: Effect.succeed(true),
@@ -124,6 +128,59 @@ describe("DesktopTelemetryPublisher", () => {
 
         assert.isDefined(closeFiber.pollUnsafe());
       }),
+  );
+});
+
+describe("DesktopTelemetryPublisher active work", () => {
+  it.effect("tracks each backend reporting work until it reports none or goes away", () =>
+    Effect.gen(function* () {
+      const publisher = yield* DesktopTelemetryPublisher.DesktopTelemetryPublisher;
+      const { activeWorkSources } = yield* DesktopState.DesktopState;
+      const sources = () => SubscriptionRef.get(activeWorkSources).pipe(Effect.map((s) => [...s]));
+      const setActiveWork = (sourceId: string, active: boolean) =>
+        publisher.handleControlForSource(sourceId, { version: 1, type: "setActiveWork", active });
+
+      yield* setActiveWork("primary", true);
+      yield* setActiveWork("wsl", true);
+      assert.deepEqual((yield* sources()).sort(), ["primary", "wsl"]);
+      yield* setActiveWork("primary", false);
+      assert.deepEqual(yield* sources(), ["wsl"]);
+      // A backend that stops can no longer report its work ending.
+      yield* publisher.removeControlSource("wsl");
+      assert.deepEqual(yield* sources(), []);
+    }).pipe(
+      Effect.provide(
+        DesktopTelemetryPublisher.layer.pipe(
+          Layer.provideMerge(
+            Layer.mergeAll(
+              layerElectronApp([]),
+              Layer.succeed(
+                ElectronPowerMonitor.ElectronPowerMonitor,
+                ElectronPowerMonitor.ElectronPowerMonitor.of({
+                  isOnBatteryPower: Effect.succeed(false),
+                  getSystemIdleTime: Effect.succeed(0),
+                  getSystemIdleState: () => Effect.succeed("active"),
+                  getCurrentThermalState: Effect.succeed("nominal"),
+                  onSimpleEvent: () => Effect.void,
+                  onThermalStateChange: () => Effect.void,
+                  onSpeedLimitChange: () => Effect.void,
+                }),
+              ),
+              layerHistory,
+              DesktopState.layer,
+              Layer.mock(ElectronShell.ElectronShell, {}),
+              Layer.succeed(DesktopShellEnvironment.DesktopShellEnvironment, {
+                installIntoProcess: Effect.succeed(true),
+                awaitDiscovery: Effect.succeed(true),
+                awaitUserShellDiscovery: Effect.succeed(true),
+                discoveryFinished: Effect.succeed(true),
+                updates: Stream.empty,
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 });
 

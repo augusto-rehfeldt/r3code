@@ -15,7 +15,9 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
+import * as KeepAwake from "../background/KeepAwake.ts";
 import * as ServerConfig from "../config.ts";
+import { forkParked } from "../serverActivation.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 
 const DESKTOP_UPDATE_TIMEOUT = Duration.minutes(20);
@@ -243,3 +245,26 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
 });
 
 export const layer = Layer.effect(DesktopAppUpdate, make());
+
+/** Tells the desktop app whether this server has work an update install would kill. */
+export const layerReportActiveWork = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    if (config.desktopTelemetryControlFd === undefined) return;
+    const receiver = yield* DesktopTelemetryReceiver.DesktopTelemetryReceiver;
+    const active = yield* KeepAwake.activeWork(KeepAwake.hasUpdateBlockingWork);
+    yield* active.pipe(
+      Stream.changes,
+      Stream.runForEach((value) =>
+        receiver
+          .setActiveWork(value)
+          .pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("Could not report active work to the desktop app", { error }),
+            ),
+          ),
+      ),
+      forkParked,
+    );
+  }),
+);

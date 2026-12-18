@@ -20,7 +20,9 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 
+import * as DesktopState from "../app/DesktopState.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
@@ -150,6 +152,7 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   const shell = yield* ElectronShell.ElectronShell;
   const rendererHistory = yield* DesktopRendererHistory.DesktopRendererHistory;
   const shellEnvironment = yield* DesktopShellEnvironment.DesktopShellEnvironment;
+  const { activeWorkSources } = yield* DesktopState.DesktopState;
   yield* electronApp.whenReady;
 
   const initialPowerState: PowerState = {
@@ -348,6 +351,14 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
           active: Duration.millis(message.activeIntervalMs),
           idle: Duration.millis(message.idleIntervalMs),
         }).pipe(Effect.andThen(Queue.offer(sampleTriggers, undefined)), Effect.asVoid);
+      case "setActiveWork":
+        return SubscriptionRef.update(activeWorkSources, (sources) => {
+          if (sources.has(sourceId) === message.active) return sources;
+          const next = new Set(sources);
+          if (message.active) next.add(sourceId);
+          else next.delete(sourceId);
+          return next;
+        });
       case "requestDesktopUpdate":
         return Queue.offer(updateRequestQueue, message).pipe(Effect.asVoid);
       case "commitDesktopUpdate":
@@ -363,12 +374,20 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   const removeControlSource: DesktopTelemetryPublisher["Service"]["removeControlSource"] = (
     sourceId,
   ) =>
-    Ref.modify(diagnosticsDemandSources, (sources) => {
-      const previous = sources.size > 0;
+    SubscriptionRef.update(activeWorkSources, (sources) => {
+      if (!sources.has(sourceId)) return sources;
       const next = new Set(sources);
       next.delete(sourceId);
-      return [[previous, next.size > 0] as const, next] as const;
+      return next;
     }).pipe(
+      Effect.andThen(
+        Ref.modify(diagnosticsDemandSources, (sources) => {
+          const previous = sources.size > 0;
+          const next = new Set(sources);
+          next.delete(sourceId);
+          return [[previous, next.size > 0] as const, next] as const;
+        }),
+      ),
       Effect.flatMap(([previous, enabled]) =>
         previous === enabled
           ? Effect.void

@@ -147,6 +147,14 @@
   "ea99dc48faea2f7d": ["Você está usando o T3 Code ", ["version"], "."],
   "716c7a6c7bba40ad": "Baixar",
   "e821adbeb7085e2f": "Depois",
+  "8d022f27ef9e66f7": "A atualização será instalada quando as tarefas terminarem",
+  "d5d73607fe37b76d": [
+    "O T3 Code ",
+    ["version"],
+    " será instalado quando as tarefas em execução terminarem."
+  ],
+  "1531012c05c964e2": "Instalar agora reinicia o T3 Code e interrompe as tarefas em execução.",
+  "7311c24940fc0c4d": "Instalar agora mesmo assim",
   "6b1b0f96f8c91702": "Baixando atualização",
   "c9d7dc5db1cde9e3": "Uma nova versão do T3 Code já está sendo baixada.",
   "5145d26d268fab9c": ["O T3 Code ", ["version"], " já está sendo baixado."],
