@@ -7,6 +7,7 @@ import {
   toSortableTimestamp,
 } from "./threadSort.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
+import { isThreadWaiting } from "./threadStatus.ts";
 
 type WorkingThreadInput = Pick<
   EnvironmentThreadShell,
@@ -185,6 +186,9 @@ type TrackedInboxThread = WorkingThreadInput &
       | "snoozedAt"
       | "snoozedUntil"
       | "pendingGuestMessageCount"
+      | "blockedOnThreadWait"
+      | "limitRecovery"
+      | "pendingBackgroundTasks"
     >
   >;
 
@@ -211,6 +215,7 @@ const STALE_EXIT_MS = 60_000;
  */
 interface InboxTrackState {
   working: boolean;
+  waiting: boolean;
   pending: { deadline: number; completedAt: number | null } | null;
   hasPlacement: boolean;
   archivedAt: string | null;
@@ -324,6 +329,15 @@ export function createInboxReturnTracker() {
           else seenExisting += 1;
         }
         const actual = isThreadWorking(thread);
+        const waiting = isThreadWaiting(
+          {
+            ...thread,
+            blockedOnThreadWait: thread.blockedOnThreadWait ?? false,
+            pendingGuestMessageCount: thread.pendingGuestMessageCount ?? 0,
+          },
+          // oxlint-disable-next-line effecttsgo/global-date -- Waiting checks compare wall-clock ISO times.
+          (observedAt ??= new Date(at).toISOString()),
+        );
         const hasPlacement = actual || previous?.working === true;
         const archivedAt = hasPlacement ? (thread.archivedAt ?? null) : null;
         const deletedAt = hasPlacement ? (thread.deletedAt ?? null) : null;
@@ -389,6 +403,10 @@ export function createInboxReturnTracker() {
             returns.set(key, returnTime);
             returnsChanged = true;
           }
+        } else if (previous?.waiting && !waiting && !working) {
+          // Leaving Waiting for neither Working nor a request returns the thread to the top too.
+          returns.set(key, at);
+          returnsChanged = true;
         }
         // A move seen after the return replaces it, whatever the client and server clocks say.
         const orderedAt = thread.activeOrderAt ?? null;
@@ -403,6 +421,7 @@ export function createInboxReturnTracker() {
           workingChanged = true;
           states.set(key, {
             working,
+            waiting,
             pending: nextPending,
             hasPlacement,
             archivedAt,
@@ -421,6 +440,7 @@ export function createInboxReturnTracker() {
         } else {
           if (previous.working !== working) workingChanged = true;
           previous.working = working;
+          previous.waiting = waiting;
           previous.pending = nextPending;
           previous.hasPlacement = hasPlacement;
           previous.archivedAt = archivedAt;

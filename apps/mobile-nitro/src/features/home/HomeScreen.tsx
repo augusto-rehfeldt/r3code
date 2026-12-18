@@ -193,7 +193,7 @@ import {
 } from "./ThreadListRow.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
-type ShelfKind = "working" | "snoozed" | "settled";
+type ShelfKind = "working" | "waiting" | "snoozed" | "settled";
 
 const SELECTION_DISMISS_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "back",
@@ -257,6 +257,7 @@ type Rows = {
 
 const SHELF_PREFERENCE = {
   working: "threadListWorkingShelfExpanded",
+  waiting: "threadListWaitingShelfExpanded",
   snoozed: "threadListSnoozedShelfExpanded",
   settled: "threadListSettledShelfExpanded",
 } as const;
@@ -876,6 +877,7 @@ function ChatsContent() {
   ]);
   const {
     threadListWorkingShelfExpanded: workingShelfExpanded,
+    threadListWaitingShelfExpanded: waitingShelfExpanded,
     threadListSnoozedShelfExpanded: snoozedShelfExpanded,
     threadListSettledShelfExpanded: settledShelfExpanded,
     threadListToggledGroups,
@@ -933,6 +935,7 @@ function ChatsContent() {
         now: layoutTime,
         workingShelfEnabled,
         workingShelfExpanded,
+        waitingShelfExpanded,
         projectFolders,
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
@@ -957,6 +960,7 @@ function ChatsContent() {
       layoutTime,
       workingShelfEnabled,
       workingShelfExpanded,
+      waitingShelfExpanded,
       projectFolders,
       inbox,
       snoozedShelfExpanded,
@@ -994,6 +998,9 @@ function ChatsContent() {
         workingCount: layout.workingCount,
         workingShelfExpanded,
         workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+        waitingCount: layout.waitingCount,
+        waitingShelfExpanded,
+        waitingShelfHeaderIndex: layout.waitingShelfHeaderIndex,
         snoozedCount: layout.snoozedCount,
         snoozedShelfExpanded,
         snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,
@@ -1010,6 +1017,7 @@ function ChatsContent() {
       layout,
       pendingTasks,
       workingShelfExpanded,
+      waitingShelfExpanded,
       snoozedShelfExpanded,
       settledShelfExpanded,
       snoozeLabelNow,
@@ -1328,7 +1336,10 @@ function ChatsContent() {
   // avoiding re-renders at cold launch and on every navigation-bar collapse frame while scrolling.
   const mightFitShelves =
     items.length * SHELF_MIN_HEIGHT < height &&
-    (layout.workingCount > 0 || layout.snoozedCount > 0 || layout.settledCount > 0);
+    (layout.workingCount > 0 ||
+      layout.waitingCount > 0 ||
+      layout.snoozedCount > 0 ||
+      layout.settledCount > 0);
   const verticalInsets = useSafeArea(
     ...(Platform.OS === "android"
       ? (["bottom"] as const)
@@ -1489,9 +1500,11 @@ function ChatsContent() {
         const kind: ShelfKind =
           entry.type === "list-working-shelf"
             ? "working"
-            : entry.type === "list-snoozed-shelf"
-              ? "snoozed"
-              : "settled";
+            : entry.type === "list-waiting-shelf"
+              ? "waiting"
+              : entry.type === "list-snoozed-shelf"
+                ? "snoozed"
+                : "settled";
         listRows.push({
           type: "shelf",
           key: entry.key,

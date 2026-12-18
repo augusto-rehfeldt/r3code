@@ -4700,6 +4700,16 @@
   "20f581223726cde5": "Could not link: the other environment refused",
   "d68415f421614d0b": ["Could not link: ", ["failure"]],
   "008aed57fa05dfe6": "Request ended",
+  "0668127573310264": "Waiting",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " waiting thread"], "other": [["count"], " waiting threads"] }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Collapses the waiting threads.",
+  "d5b7c7300bde3c23": "Expands the waiting threads.",
   "27fa584b3d179633": "Could not answer the request. Try again.",
   "19f516bedbfd712b": ["Could not read this thread through ", ["via"]],
   "7f700cec3baf64a3": [["via"], " may need an update before it can read linked threads."],

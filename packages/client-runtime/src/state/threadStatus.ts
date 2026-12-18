@@ -109,6 +109,60 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   return "ready";
 }
 
+export type ThreadWaitingInput = ThreadListStatusInput &
+  Pick<EnvironmentThreadShell, "latestRun"> & {
+    readonly limitRecovery?: EnvironmentThreadShell["limitRecovery"];
+    readonly interactionMode?: EnvironmentThreadShell["interactionMode"];
+    readonly hasActionableProposedPlan?: boolean;
+    readonly runningSubagentCount?: number | undefined;
+    readonly lastVisitedAt?: string | null | undefined;
+    /** An enabled scheduled task continues this thread, or its last run has not finished. */
+    readonly hasScheduledRun?: boolean | undefined;
+    readonly source?:
+      | Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest" | "latestRunQuiet">
+      | undefined;
+  };
+
+/**
+ * Stalled rather than at work: blocked on another thread, held by background work it waits on,
+ * out of usage until a reset it will resume at by itself, or done for now but still owning
+ * background shells, monitors, queued subagents or a scheduled run. A result the user has not
+ * seen yet stays in Active first.
+ */
+export function isThreadWaiting(thread: ThreadWaitingInput, now: string): boolean {
+  // The shelf follows what the thread waits on, not whether its connection is up right now.
+  const status = resolveThreadListStatus({ ...thread, connectionPhase: undefined });
+  // A settled plan waits on the user, not on its background work, as in isThreadWorking.
+  const run = thread.latestRun;
+  if (
+    thread.interactionMode === "plan" &&
+    thread.hasActionableProposedPlan === true &&
+    run !== null &&
+    !["preparing", "queued", "starting", "running", "waiting"].includes(run.status) &&
+    thread.runtime?.activeRunId !== run.runId
+  ) {
+    return false;
+  }
+  if (status === "waiting") return true;
+  if (status === "ready") {
+    // Background work that does not hold the run (dev servers, monitors, unawaited shells) and
+    // work outside the shell's roster still keep the thread busy.
+    return (
+      ((thread.pendingBackgroundTasks?.length ?? 0) > 0 ||
+        (thread.runningSubagentCount ?? 0) > 0 ||
+        thread.hasScheduledRun === true) &&
+      !hasUnseenCompletion(thread)
+    );
+  }
+  if (status !== "limited") return false;
+  const recovery = thread.limitRecovery;
+  return (
+    recovery?.autoResume === true &&
+    recovery.runId === thread.latestRun?.runId &&
+    Date.parse(recovery.resetAt) > Date.parse(now)
+  );
+}
+
 /** Row status: a failure the user has already opened settles to ready, like Done. */
 export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
   const status = resolveThreadListStatus(thread);

@@ -1,0 +1,66 @@
+import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
+/**
+ * Subagent threads opened as tabs beside the thread that started them, by that thread's key.
+ * The chat shows them as browser-style tabs; the right panel no longer hosts subagents.
+ */
+interface ChatTabsState {
+  readonly tabsByHostKey: Readonly<Record<string, ReadonlyArray<ThreadId>>>;
+  /** Whether the subagent list above the composer is open. One setting for every thread. */
+  readonly subagentStripExpanded: boolean;
+  readonly openTab: (host: ScopedThreadRef, threadId: ThreadId) => void;
+  readonly closeTab: (host: ScopedThreadRef, threadId: ThreadId) => void;
+  readonly setSubagentStripExpanded: (expanded: boolean) => void;
+}
+
+export const useChatTabsStore = create<ChatTabsState>()(
+  persist(
+    (set) => ({
+      tabsByHostKey: {},
+      subagentStripExpanded: false,
+      openTab: (host, threadId) =>
+        set((state) => {
+          if (host.threadId === threadId) return state;
+          const key = scopedThreadKey(host);
+          const tabs = state.tabsByHostKey[key] ?? [];
+          if (tabs.includes(threadId)) return state;
+          return { tabsByHostKey: { ...state.tabsByHostKey, [key]: [...tabs, threadId] } };
+        }),
+      closeTab: (host, threadId) =>
+        set((state) => {
+          const key = scopedThreadKey(host);
+          const tabs = state.tabsByHostKey[key];
+          if (!tabs?.includes(threadId)) return state;
+          const rest = tabs.filter((id) => id !== threadId);
+          const { [key]: _closed, ...others } = state.tabsByHostKey;
+          return { tabsByHostKey: rest.length > 0 ? { ...others, [key]: rest } : others };
+        }),
+      setSubagentStripExpanded: (expanded) => set({ subagentStripExpanded: expanded }),
+    }),
+    {
+      name: "t3code:chat-tabs",
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        tabsByHostKey: state.tabsByHostKey,
+        subagentStripExpanded: state.subagentStripExpanded,
+      }),
+    },
+  ),
+);
+
+/** The thread whose tab row lists `ref`: `ref` itself, or the host that opened it as a tab. */
+export function resolveChatTabHost(
+  tabsByHostKey: ChatTabsState["tabsByHostKey"],
+  ref: ScopedThreadRef,
+): ScopedThreadRef {
+  if (tabsByHostKey[scopedThreadKey(ref)] !== undefined) return ref;
+  for (const [hostKey, tabs] of Object.entries(tabsByHostKey)) {
+    const host = parseScopedThreadKey(hostKey);
+    if (host?.environmentId === ref.environmentId && tabs.includes(ref.threadId)) return host;
+  }
+  return ref;
+}
