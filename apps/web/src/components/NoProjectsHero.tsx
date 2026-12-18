@@ -1,3 +1,4 @@
+import { UsageBar } from "./usage/UsageBar";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { T, useGT } from "gt-react";
 import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
@@ -58,6 +59,7 @@ export function NoProjectsHero() {
           </div>
         </Empty>
       </div>
+      <UsageBar />
     </SidebarInset>
   );
 }

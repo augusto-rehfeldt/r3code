@@ -1,3 +1,4 @@
+import { UsageBar } from "./usage/UsageBar";
 import { T } from "gt-react";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -35,6 +36,7 @@ export function NoActiveThreadState() {
           </div>
         </Empty>
       </div>
+      <UsageBar />
     </SidebarInset>
   );
 }

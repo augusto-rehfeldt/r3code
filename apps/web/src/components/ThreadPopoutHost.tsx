@@ -40,6 +40,7 @@ import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { PortalContainerContext } from "./ui/portal-container";
+import { UsageBar } from "./usage/UsageBar";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 
 /**
@@ -169,6 +170,7 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
                   routeKind="server"
                 />
               </ComposerHandleContext>
+              <UsageBar />
             </SharedTooltipProvider>
           </PortalContainerContext>
         </OwnerWindowContext>
