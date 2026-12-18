@@ -452,10 +452,15 @@ describe("EnvironmentProviderSettings instance removal", () => {
     await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
     await userEvent.click(page.getByRole("option", { name: "Economy", exact: true }));
     expect(state.updateSettings).toHaveBeenCalledWith({ delegationMode: "economy" });
+    await userEvent.click(page.getByRole("combobox", { name: "Edit preset" }));
+    await userEvent.click(page.getByRole("option", { name: "Economy", exact: true }));
+    await expect
+      .element(page.getByText(/opencode-go\/muse-ember-1.1.*gpt-6-luna/).first())
+      .toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Easy", exact: true }));
     await userEvent.click(page.getByRole("option", { name: /Chosen/ }).first());
     expect(state.updateSettings).toHaveBeenCalledWith({
-      delegationModels: { easy: { instanceId: codexId, model: "chosen" } },
+      delegationModels: { economy: { easy: { instanceId: codexId, model: "chosen" } } },
     });
   });
 

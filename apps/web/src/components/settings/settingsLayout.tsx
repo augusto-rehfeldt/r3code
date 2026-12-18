@@ -5,7 +5,7 @@ import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/envi
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
 import { InfoIcon, Undo2Icon } from "lucide-react";
-import { isManagedSettingPath, type ServerSettings } from "@t3tools/contracts";
+import { isManagedSettingPath, type DelegationMode, type ServerSettings } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
@@ -51,6 +51,7 @@ const EMPTY_MANAGED_PATHS: readonly string[] = [];
 declare module "@tanstack/react-router" {
   interface HistoryState {
     settingsTargetHighlight?: boolean;
+    workerPreset?: DelegationMode;
   }
 }
 

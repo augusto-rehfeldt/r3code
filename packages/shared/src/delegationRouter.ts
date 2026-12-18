@@ -2,6 +2,7 @@ import type {
   OrchestratorMcpDelegateTaskInput,
   OrchestratorMcpTarget,
   ServerProvider,
+  ServerSettings,
 } from "@t3tools/contracts";
 
 type Route = NonNullable<OrchestratorMcpDelegateTaskInput["router"]>;
@@ -48,6 +49,26 @@ const routes = {
   Record<Route["difficulty"] | "review", readonly (keyof typeof models)[]>
 >;
 
+export type WorkerPreset = Route["mode"];
+export type WorkerTier = keyof typeof routes.fast;
+
+export function workerPins(settings: ServerSettings["delegationModels"], mode: WorkerPreset) {
+  const { fast, economy, quality, ...legacy } = settings;
+  return { fast, economy, quality }[mode] ?? legacy;
+}
+
+export function workerCandidates(mode: WorkerPreset, tier: WorkerTier) {
+  return routes[mode][tier].map((key) => models[key]);
+}
+
+export function workerReasoning(entry: ServerProvider["models"][number]) {
+  return entry.capabilities?.optionDescriptors?.find(
+    (option) =>
+      option.role === "reasoning" ||
+      ["reasoningEffort", "thought_level", "effort", "variant"].includes(option.id),
+  );
+}
+
 export function routeDelegation(
   route: Route,
   role: OrchestratorMcpDelegateTaskInput["role"],
@@ -59,19 +80,14 @@ export function routeDelegation(
     ? [preferred, ...providers.filter((provider) => provider !== preferred)]
     : providers;
   const tier = role === "review" && route.difficulty !== "expert" ? "review" : route.difficulty;
-  for (const key of routes[route.mode][tier]) {
-    const [driver, model, effort] = models[key];
+  for (const [driver, model, effort] of workerCandidates(route.mode, tier)) {
     for (const provider of ordered) {
       if (provider.driver !== driver) continue;
       const entry = provider.models.find(
         (candidate) => candidate.slug === model && !candidate.isLegacy,
       );
       if (!entry) continue;
-      const reasoning = entry.capabilities?.optionDescriptors?.find(
-        (option) =>
-          option.role === "reasoning" ||
-          ["reasoningEffort", "thought_level", "effort", "variant"].includes(option.id),
-      );
+      const reasoning = workerReasoning(entry);
       if (reasoning?.type !== "select" || !reasoning.options.some((option) => option.id === effort))
         continue;
       const options = [{ id: reasoning.id, value: effort as string }];

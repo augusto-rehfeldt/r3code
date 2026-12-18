@@ -1480,13 +1480,20 @@ export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string 
   return JSON.stringify([approval.projectId, approval.instanceId, approval.server, approval.tool]);
 }
 
-const DelegationModels = Schema.Struct({
+const DelegationTiers = Schema.Struct({
   trivial: Schema.optionalKey(ModelSelection),
   easy: Schema.optionalKey(ModelSelection),
   medium: Schema.optionalKey(ModelSelection),
   hard: Schema.optionalKey(ModelSelection),
   expert: Schema.optionalKey(ModelSelection),
   review: Schema.optionalKey(ModelSelection),
+});
+
+const DelegationModels = Schema.Struct({
+  ...DelegationTiers.fields,
+  fast: Schema.optionalKey(DelegationTiers),
+  economy: Schema.optionalKey(DelegationTiers),
+  quality: Schema.optionalKey(DelegationTiers),
 });
 
 export const ServerSettings = Schema.Struct({

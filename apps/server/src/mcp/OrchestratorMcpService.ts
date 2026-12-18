@@ -155,7 +155,7 @@ import {
   runtimeModeRank,
   taskPrompt,
 } from "./delegatedTaskModes.ts";
-import { routeDelegation } from "./delegationRouter.ts";
+import { routeDelegation, workerPins } from "@t3tools/shared/delegationRouter";
 import {
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
@@ -3409,9 +3409,9 @@ const make = Effect.gen(function* () {
               settings.providerModelPreferences?.[provider.instanceId],
             ),
           }));
+        const pins = workerPins(settings.delegationModels, input.router.mode);
         const pin =
-          (input.role === "review" ? settings.delegationModels.review : undefined) ??
-          settings.delegationModels[input.router.difficulty];
+          (input.role === "review" ? pins.review : undefined) ?? pins[input.router.difficulty];
         requested = pin
           ? {
               providerInstanceId: pin.instanceId,

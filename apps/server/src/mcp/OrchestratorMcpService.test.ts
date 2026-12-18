@@ -4183,6 +4183,17 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             expected: { instanceId: codexInstanceId, model: "other-model", options: [] },
           },
           {
+            name: "a preset pin overrides a legacy pin only in that preset",
+            router: { mode: "fast", difficulty: "medium" },
+            settings: {
+              delegationModels: {
+                medium: { instanceId: codexInstanceId, model: "gpt-6-luna" },
+                fast: { medium: { instanceId: codexInstanceId, model: "other-model" } },
+              },
+            },
+            expected: { instanceId: codexInstanceId, model: "other-model", options: [] },
+          },
+          {
             name: "explicit model overrides router",
             router: { mode: "fast", difficulty: "medium" },
             target: { model: "other-model" },

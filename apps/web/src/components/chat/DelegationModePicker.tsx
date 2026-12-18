@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { Button } from "../ui/button";
 import type { DelegationMode, EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import {
@@ -40,18 +42,39 @@ export function DelegationModePicker({
   const inherited = gt`Default (${{ mode: labels[defaultMode] }})`;
   const current = mode === "inherit" ? inherited : labels[mode];
   return (
-    <Select<DelegationMode | "inherit"> value={mode} disabled={disabled} onValueChange={setMode}>
-      <SelectTrigger size="sm" aria-label={gt`Worker routing`}>
-        <SelectValue>{threadKey ? gt`Workers · ${{ mode: current }}` : current}</SelectValue>
-      </SelectTrigger>
-      <SelectPopup align="end" alignItemWithTrigger={false}>
-        {threadKey ? <SelectItem value="inherit">{inherited}</SelectItem> : null}
-        {(["off", "fast", "economy", "quality"] as const).map((value) => (
-          <SelectItem key={value} value={value}>
-            {labels[value]}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
+    <>
+      <Select<DelegationMode | "inherit"> value={mode} disabled={disabled} onValueChange={setMode}>
+        <SelectTrigger size="sm" aria-label={gt`Worker routing`}>
+          <SelectValue>{threadKey ? gt`Workers · ${{ mode: current }}` : current}</SelectValue>
+        </SelectTrigger>
+        <SelectPopup align="end" alignItemWithTrigger={false}>
+          {threadKey ? <SelectItem value="inherit">{inherited}</SelectItem> : null}
+          {(["off", "fast", "economy", "quality"] as const).map((value) => (
+            <SelectItem key={value} value={value}>
+              {labels[value]}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+      {threadKey ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          render={
+            <Link
+              to="/settings/providers"
+              search={{ environmentId }}
+              hash="worker-routing"
+              state={{
+                settingsTargetHighlight: true,
+                workerPreset: mode === "inherit" ? defaultMode : mode,
+              }}
+            />
+          }
+        >
+          {gt`Edit presets`}
+        </Button>
+      ) : null}
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { workerPins } from "./delegationRouter.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
@@ -86,6 +87,15 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("keeps legacy pins for untouched presets and honors an empty preset reset", () => {
+    const easy = createModelSelection(ProviderInstanceId.make("codex"), "worker");
+    const { delegationModels } = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      delegationModels: { easy, fast: {}, economy: { easy: { ...easy, model: "cheaper" } } },
+    });
+    expect(workerPins(delegationModels, "quality")).toEqual({ easy });
+    expect(workerPins(delegationModels, "fast")).toEqual({});
+    expect(workerPins(delegationModels, "economy").easy?.model).toBe("cheaper");
+  });
   it("removes worker pins without changing the default routing mode", () => {
     const pinned = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       delegationMode: "fast",

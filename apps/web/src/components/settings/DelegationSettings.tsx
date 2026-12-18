@@ -1,4 +1,13 @@
+import { useLocation } from "@tanstack/react-router";
 import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
+import {
+  workerReasoning,
+  workerPins,
+  workerCandidates,
+  type WorkerPreset,
+} from "@t3tools/shared/delegationRouter";
+import { useState } from "react";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { useGT } from "gt-react";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
@@ -29,6 +38,25 @@ export function DelegationSettings({
   const entries = providerInstanceEntriesFor(providers, settings, null);
   const options = getCustomModelOptionsByInstance(settings, providers);
   const first = entries[0];
+  const requested = useLocation({ select: (location) => location.state.workerPreset });
+  const [editing, setEditing] = useState<WorkerPreset | null>(
+    requested === "fast" || requested === "economy" || requested === "quality" ? requested : null,
+  );
+  const mode = editing ?? (settings.delegationMode === "off" ? "fast" : settings.delegationMode);
+  const modes = { fast: gt`Fast`, economy: gt`Economy`, quality: gt`Quality` };
+  const pins = workerPins(settings.delegationModels, mode);
+  const save = (next: typeof pins) =>
+    update({
+      delegationModels: { ...settings.delegationModels, [mode]: next },
+    });
+  const examples = {
+    trivial: gt`A lookup or a mechanical edit.`,
+    easy: gt`A small, well-defined change.`,
+    medium: gt`A change across several files with tests.`,
+    hard: gt`Complex debugging or a cross-component change.`,
+    expert: gt`High-risk work or unfamiliar architecture.`,
+    review: gt`A review pin overrides difficulty. Otherwise a difficulty pin wins, then expert reviews use Expert and other reviews use this list.`,
+  };
   const labels = {
     trivial: gt`Trivial`,
     easy: gt`Easy`,
@@ -40,50 +68,140 @@ export function DelegationSettings({
   return (
     <SettingsSection
       {...searchableSetting("worker-routing")}
-      description={gt`The chat model leads. Delegated tasks may go to other enabled providers. Choose a preset or pin individual workers across presets.`}
+      description={gt`The chat model estimates task difficulty. An explicit target overrides a pin. Automatic routing tries models from left to right, skipping unavailable models and unsupported effort levels.`}
     >
       <SettingsRow
         title={gt`Default routing`}
         settingKeys={["delegationMode"]}
         control={<DelegationModePicker environmentId={environmentId} disabled={disabled} />}
       />
+      <SettingsRow
+        title={gt`Edit preset`}
+        description={gt`Edits apply to all chats using this preset. Changing the preview leaves the default unchanged.`}
+        control={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Select<WorkerPreset>
+              value={mode}
+              onValueChange={(value) => {
+                if (value) setEditing(value);
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Edit preset`}>
+                <SelectValue>{modes[mode]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end">
+                {(["fast", "economy", "quality"] as const).map((key) => (
+                  <SelectItem key={key} value={key}>
+                    {modes[key]}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+            {Object.keys(pins).length > 0 && !disabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset preset to automatic`}
+                onClick={() => save({})}
+              />
+            ) : null}
+          </div>
+        }
+      />
       {(["trivial", "easy", "medium", "hard", "expert", "review"] as const).map((tier) => {
-        const pin = settings.delegationModels[tier];
-        if (!first && !pin) return null;
+        const pin = pins[tier];
+        const pinnedModel = providers
+          .find((provider) => provider.instanceId === pin?.instanceId)
+          ?.models.find((model) => model.slug === pin?.model);
+        const reasoning = pinnedModel && workerReasoning(pinnedModel);
+        const effort = pin?.options?.find((option) => option.id === reasoning?.id)?.value;
+        const candidates = workerCandidates(mode, tier);
+        const chain = candidates
+          .map(([driver, model, effort]) => {
+            const provider = providers.find(
+              (item) => item.driver === driver && item.models.some((entry) => entry.slug === model),
+            );
+            const name = provider?.models.find((entry) => entry.slug === model)?.name ?? model;
+            return `${name} (${driver}, ${effort})`;
+          })
+          .join(" → ");
+        const primary = candidates[0];
+        const preferred = entries.find(
+          (provider) =>
+            primary &&
+            provider.driverKind === primary[0] &&
+            provider.models.some((model) => model.slug === primary[1]),
+        );
+        const active = pin?.instanceId ?? preferred?.instanceId ?? first?.instanceId;
         return (
           <SettingsRow
             key={tier}
             title={labels[tier]}
+            description={examples[tier]}
+            status={
+              <span className="break-words">
+                {pin
+                  ? gt`Pinned to ${{ model: pin.model }} · ${{ provider: pin.instanceId }}`
+                  : gt`Automatic · ${{ chain }}`}
+              </span>
+            }
             settingKeys={["delegationModels"]}
             control={
-              <div className="flex items-center gap-1.5">
-                <ProviderModelPicker
-                  environmentId={environmentId}
-                  activeInstanceId={pin?.instanceId ?? first!.instanceId}
-                  model={pin?.model ?? ""}
-                  lockedProvider={null}
-                  instanceEntries={entries}
-                  modelOptionsByInstance={options}
-                  disabled={disabled || !first}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  triggerAriaLabel={labels[tier]}
-                  {...(!pin ? { triggerLabel: gt`Automatic` } : {})}
-                  onInstanceModelChange={(instanceId, model) =>
-                    update({
-                      delegationModels: {
-                        ...settings.delegationModels,
-                        [tier]: { instanceId, model },
-                      },
-                    })
-                  }
-                />
+              <div className="flex flex-wrap items-center gap-1.5">
+                {active ? (
+                  <ProviderModelPicker
+                    environmentId={environmentId}
+                    activeInstanceId={active}
+                    model={pin?.model ?? ""}
+                    popupAlign="end"
+                    lockedProvider={null}
+                    instanceEntries={entries}
+                    modelOptionsByInstance={options}
+                    disabled={disabled || !first}
+                    triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                    triggerAriaLabel={labels[tier]}
+                    {...(!pin ? { triggerLabel: gt`Choose model` } : {})}
+                    onInstanceModelChange={(instanceId, model) =>
+                      save({ ...pins, [tier]: { instanceId, model } })
+                    }
+                  />
+                ) : (
+                  gt`Enable a provider to choose a model.`
+                )}
+                {pin && reasoning?.type === "select" && reasoning.options.length > 0 ? (
+                  <Select<string>
+                    disabled={disabled}
+                    value={typeof effort === "string" ? effort : ""}
+                    onValueChange={(value) => {
+                      if (value === null) return;
+                      const options = (pin.options ?? []).filter(
+                        (option) => option.id !== reasoning.id,
+                      );
+                      if (value) options.push({ id: reasoning.id, value });
+                      save({ ...pins, [tier]: { ...pin, options } });
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label={gt`${{ tier: labels[tier] }} effort`}>
+                      <SelectValue>
+                        {reasoning.options.find((option) => option.id === effort)?.label ??
+                          gt`Default effort`}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup align="end">
+                      <SelectItem value="">{gt`Default effort`}</SelectItem>
+                      {reasoning.options.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                ) : null}
                 {pin && !disabled ? (
                   <SettingResetButton
                     ariaLabel={gt`Reset ${{ tier: labels[tier] }} to automatic`}
                     onClick={() => {
-                      const delegationModels = { ...settings.delegationModels };
+                      const delegationModels = { ...pins };
                       delete delegationModels[tier];
-                      update({ delegationModels });
+                      save(delegationModels);
                     }}
                   />
                 ) : null}
