@@ -1,4 +1,10 @@
 {
+  "eee57f650eb1adb9": ["Attend que la RAM passe sous ", ["percent"], "%"],
+  "33d4f99803a32556": ["La RAM est passée sous ", ["percent"], "% à ", ["time"]],
+  "325bce58566f4181": "reprise en file d’attente",
+  "f8a67de2016552d7": "agent repris",
+  "76f71761eb58094a": "agent terminé",
+  "b4f05b0d79035b0b": "échec de la reprise",
   "50b334d6f70f8d11": "Audio brut",
   "e5b62c3f63ffccc9": "Joignez un enregistrement sans le transcrire si le modèle accepte les fichiers audio.",
   "a412efdadf33bfca": "Ce modèle accepte les fichiers audio. Vous pouvez activer l’audio brut dans les paramètres vocaux.",

@@ -1,4 +1,8 @@
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react-native";
+import {
+  isSpentScheduledTaskCondition,
+  scheduledTaskConditionLabel,
+} from "@t3tools/client-runtime/scheduled-task-condition";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { weekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
 import * as Dialog from "../../components/ui/Dialog";
@@ -160,6 +164,10 @@ function formatTime(value: string): string {
     minute: "2-digit",
     timeZone: "UTC",
   });
+}
+
+function formatConditionTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 function formatRunAtDate(value: Date): string {
@@ -1724,12 +1732,19 @@ function EnvironmentTasks({
                 {task.title}
               </Text>
               <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-                {!task.enabled
-                  ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
-                  : task.nextRunAt
-                    ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
-                    : describeSchedule(task, tasks.data?.timeZone, m, locale)}
+                {isSpentScheduledTaskCondition(task)
+                  ? describeSchedule(task, tasks.data?.timeZone, m, locale)
+                  : !task.enabled
+                    ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
+                    : task.nextRunAt
+                      ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
+                      : describeSchedule(task, tasks.data?.timeZone, m, locale)}
               </Text>
+              {task.condition ? (
+                <Text className="text-sm text-foreground-muted" numberOfLines={2}>
+                  {scheduledTaskConditionLabel(task, formatConditionTime, m)}
+                </Text>
+              ) : null}
               {task.blockedByPolicy ? (
                 <Text className="text-sm text-foreground-muted" numberOfLines={2}>
                   {task.blockedByPolicy}

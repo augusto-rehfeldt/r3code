@@ -1,4 +1,10 @@
 {
+  "eee57f650eb1adb9": ["Waits for RAM below ", ["percent"], "%"],
+  "33d4f99803a32556": ["RAM fell below ", ["percent"], "% at ", ["time"]],
+  "325bce58566f4181": "resume queued",
+  "f8a67de2016552d7": "agent resumed",
+  "76f71761eb58094a": "agent finished",
+  "b4f05b0d79035b0b": "resume failed",
   "50b334d6f70f8d11": "Raw audio",
   "e5b62c3f63ffccc9": "Attach a recording instead of transcribing it when the model supports audio.",
   "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",

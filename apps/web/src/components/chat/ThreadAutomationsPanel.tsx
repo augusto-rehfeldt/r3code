@@ -24,7 +24,12 @@ import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { ScheduledRelativeLabel } from "../settings/ScheduledRelativeLabel";
+import {
+  isSpentScheduledTaskCondition,
+  scheduledTaskConditionLabel,
+} from "@t3tools/client-runtime/scheduled-task-condition";
 import { scheduleLabel } from "../settings/scheduledTasksSettings.logic";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -52,17 +57,30 @@ function taskScheduleLine(
   timeZone: string | undefined,
   resolve: MessageResolver,
 ) {
+  const condition = scheduledTaskConditionLabel(
+    task,
+    (iso) => formatDateTimeTimestamp(iso, timestampFormat),
+    resolve,
+  );
+  if (isSpentScheduledTaskCondition(task)) return condition;
   return (
     <>
-      {scheduleLabel(task.schedule, timestampFormat, timeZone, task.nextRunAt, resolve)}
+      {condition ??
+        scheduleLabel(task.schedule, timestampFormat, timeZone, task.nextRunAt, resolve)}
       {task.blockedByPolicy !== undefined ? (
         ` · ${task.blockedByPolicy}`
       ) : task.enabled && task.nextRunAt !== null ? (
         <>
           {" · "}
-          <T>
-            next <ScheduledRelativeLabel value={task.nextRunAt} />
-          </T>
+          {condition === null ? (
+            <T>
+              next <ScheduledRelativeLabel value={task.nextRunAt} />
+            </T>
+          ) : (
+            <T>
+              next check <ScheduledRelativeLabel value={task.nextRunAt} />
+            </T>
+          )}
         </>
       ) : task.enabled ? (
         ""

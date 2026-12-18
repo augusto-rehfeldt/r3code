@@ -228,6 +228,18 @@ export const ScheduledTaskUpsertSchedule = Schema.Union([
 ]);
 export type ScheduledTaskUpsertSchedule = typeof ScheduledTaskUpsertSchedule.Type;
 
+/** Checked on each scheduled slot in place of a gate script; the first run it lets through ends the wait. */
+export const ScheduledTaskCondition = Schema.Struct({
+  kind: Schema.Literal("memory_below"),
+  percent: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 99 })).annotate({
+    description: "System RAM in use, as Task Manager shows it.",
+  }),
+}).annotate({
+  description:
+    "Wait for system RAM in use to drop below `percent`. Each slot checks it; the first passing run turns the task off, so the thread resumes once.",
+});
+export type ScheduledTaskCondition = typeof ScheduledTaskCondition.Type;
+
 export const ScheduledTaskRunStatus = Schema.Literals(["never", "running", "succeeded", "failed"]);
 export type ScheduledTaskRunStatus = typeof ScheduledTaskRunStatus.Type;
 
@@ -294,6 +306,9 @@ export const ScheduledTask = Schema.Struct({
   runCount: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   /** Shell command run before each scheduled run; the run starts only if it exits 0. */
   gateScript: Schema.optional(TrimmedNonEmptyString),
+  condition: Schema.optional(ScheduledTaskCondition),
+  /** When the condition last let a run through; set only on a task it has turned off. */
+  conditionMetAt: Schema.optional(IsoDateTime),
   webhook: Schema.optional(ScheduledTaskWebhookEndpoint),
   /** Why the task cannot run regardless of `enabled`, such as a managed policy refusing webhooks. */
   blockedByPolicy: Schema.optionalKey(Schema.String),
@@ -347,6 +362,8 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   interactionMode: ProviderInteractionMode,
   /** Omitted: keep the stored command, or none for a new task. Null clears it. */
   gateScript: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  /** Omitted: keep the stored condition, or none for a new task. Null clears it. */
+  condition: Schema.optional(Schema.NullOr(ScheduledTaskCondition)),
   createdBy: Schema.optional(OrchestrationV2Actor),
   creationSource: Schema.optional(OrchestrationV2CreationSource),
 });
