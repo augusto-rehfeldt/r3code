@@ -1,4 +1,3 @@
-import { UsageBar } from "./usage/UsageBar";
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { KeybindingCommand, ScopedThreadRef } from "@t3tools/contracts";
@@ -38,6 +37,7 @@ import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { PortalContainerContext } from "./ui/portal-container";
+import { UsageBar } from "./usage/UsageBar";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 
 /**
