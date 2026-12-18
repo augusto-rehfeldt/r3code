@@ -47,6 +47,7 @@ build is current upstream plus the branches below.
 | `feat/r3-lazy-main`          | Loads rarely used desktop libraries on first use, so the app starts faster.                                                                                                                                                  |
 | `feat/command-code-provider` | Adds Command Code as a built-in provider, with its usage limits and token prices.                                                                                                                                            |
 | `feat/r3-resource-wait`      | Shows a thread whose job waits for memory or a lock as Waiting, with the resource and elapsed time, or as Blocked once the job is stopped, even after the agent replies. Jobs opt in by reporting their waits.               |
+| `feat/r3-routing`            | Sets worker models by task difficulty in Providers, with a routing override in the chat model picker. |
 
 [`.github/r3-branches.txt`](./.github/r3-branches.txt) lists the branches every build carries.
 

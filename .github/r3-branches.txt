@@ -18,3 +18,4 @@ feat/r3-lazy-main
 feat/r3-followup-rule
 feat/command-code-provider
 feat/r3-resource-wait
+feat/r3-routing
