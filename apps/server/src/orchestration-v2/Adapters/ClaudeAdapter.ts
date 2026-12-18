@@ -6028,6 +6028,8 @@ interface ClaudeLiveQueryContext {
   claudeCodeVersion: string | undefined;
   permissionMode: PermissionMode;
   stopping: boolean;
+  // The CLI reports a rejection once; a later turn that never calls the model is still limited.
+  usageLimit: OrchestrationV2ProviderFailure | undefined;
   // A turn that had not attached when the CLI exited fails its start with this cause.
   exitCause: Cause.Cause<ClaudeAgentSdkQueryRunnerError> | undefined;
   readonly subagentsFromEarlierProcesses: ReadonlySet<ActiveClaudeSubagent>;
@@ -14150,20 +14152,35 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               usageLimited && message.subtype === "success" && message.local_command === "compact"
                 ? context.compactionFailure
                 : null;
+            const noModelCall =
+              !interrupted &&
+              !usageLimited &&
+              message.subtype === "success" &&
+              !message.is_error &&
+              message.num_turns === 0 &&
+              message.local_command === undefined;
+            const heldLimit =
+              noModelCall &&
+              liveQuery.usageLimit?.resetAt != null &&
+              Date.parse(liveQuery.usageLimit.resetAt) > DateTime.toEpochMillis(completedAt)
+                ? liveQuery.usageLimit
+                : null;
             const resultFailure = interrupted
               ? null
-              : limitedCompaction !== null
-                ? makeProviderFailure({
-                    class: "usage_limit",
-                    message: limitedCompaction.message ?? failureHint,
-                    code: "compaction_failed",
-                  })
-                : providerFailureFromResult(
-                    message,
-                    bufferedResultArrivals.get(message) ?? completedAt,
-                    failureHint,
-                    usageLimited,
-                  );
+              : heldLimit !== null
+                ? heldLimit
+                : limitedCompaction !== null
+                  ? makeProviderFailure({
+                      class: "usage_limit",
+                      message: limitedCompaction.message ?? failureHint,
+                      code: "compaction_failed",
+                    })
+                  : providerFailureFromResult(
+                      message,
+                      bufferedResultArrivals.get(message) ?? completedAt,
+                      failureHint,
+                      usageLimited,
+                    );
             const resultResetAt =
               resultFailure?.class === "usage_limit" ? resultFailure.resetAt : null;
             // An untyped rejection without a reset is the gateway's own 429; its text names the reset.
@@ -14192,9 +14209,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 : resultFailure;
             const status = interrupted
               ? "interrupted"
-              : limitedCompaction !== null
+              : limitedCompaction !== null || heldLimit !== null
                 ? "failed"
                 : terminalStatusFromResult(message, failureHint);
+            if (terminalFailure?.class === "usage_limit") {
+              liveQuery.usageLimit = terminalFailure;
+            } else if (!noModelCall && !interrupted) {
+              liveQuery.usageLimit = undefined;
+            }
             // Claude answers a steer it has not read yet as the next native turn, which echoes
             // the steer. A result without echoes cannot prove that turn will come.
             if (
@@ -14219,7 +14241,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               return;
             }
             const preInitFailure =
-              status === "failed" && message.num_turns === 0 && claudeQueryLeftNoSession(liveQuery);
+              status === "failed" &&
+              heldLimit === null &&
+              message.num_turns === 0 &&
+              claudeQueryLeftNoSession(liveQuery);
             if (preInitFailure) {
               liveQuery.stopping = true;
               yield* Ref.update(queryContext, (current) =>
@@ -15660,6 +15685,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             claudeCodeVersion: undefined,
             permissionMode: queryOptions.permissionMode,
             stopping: false,
+            usageLimit: undefined,
             exitCause: undefined,
             handedOffSubagents: new Set(),
             subagentsFromEarlierProcesses: new Set(

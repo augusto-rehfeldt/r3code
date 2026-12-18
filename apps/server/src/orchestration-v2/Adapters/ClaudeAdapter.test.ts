@@ -8413,7 +8413,17 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         const h = yield* makeClaudeHarness();
         const resetsAt = 1790298600;
         yield* h.startTurn("Run the build in the background.");
-        yield* h.claude.emitAll([wakeTaskStarted, turnOneResult]);
+        const secondTask = { taskId: "blimitwake", toolUseId: "toolu_limit_wake_second" };
+        yield* h.claude.emitAll([
+          wakeTaskStarted,
+          F.taskStarted({
+            ...secondTask,
+            description: WAKE_TASK_DESCRIPTION,
+            isBackgrounded: true,
+            taskType: "local_bash",
+          }),
+          turnOneResult,
+        ]);
         yield* h.awaitTerminal(1);
 
         yield* h.claude.emit(wakeNotification);
@@ -8471,6 +8481,52 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
             e.turnItem.message.includes("This turn is paused until the 5-hour limit"),
         );
         assert.equal(pause.turnItem.type, "system_notice");
+
+        // The CLI does not repeat the rejection, and a wake while it holds never reaches the
+        // model; completing that wake would drop the thread's auto-resume.
+        yield* h.claude.emitAndWait(F.taskNotification({ ...secondTask, summary: WAKE_SUMMARY }));
+        yield* h.claude.emitAndWait(F.init());
+        yield* h.claude.emitAndWait(
+          F.result({
+            result: "",
+            numTurns: 0,
+            origin: { kind: "task-notification" },
+            terminalReason: null,
+          }),
+        );
+        yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: 3 });
+        const limitedWake = yield* h.awaitTerminal(3);
+        assert.equal(limitedWake.status, "failed");
+        if (limitedWake.status !== "failed") return;
+        assert.equal(limitedWake.failure.class, "usage_limit");
+        assert.equal(limitedWake.failure.resetAt, "2026-09-25T01:10:00.000Z");
+
+        // A turn that reaches the model ends the limit; a later no-call wake completes.
+        const thirdTask = { taskId: "bafterlimit", toolUseId: "toolu_after_limit" };
+        yield* h.startTurn("Continue where you left off.", { providerTurnOrdinal: 4 });
+        yield* h.claude.emitAll([
+          F.taskStarted({
+            ...thirdTask,
+            description: WAKE_TASK_DESCRIPTION,
+            isBackgrounded: true,
+            taskType: "local_bash",
+          }),
+          F.assistantText("Resumed."),
+          F.result({ result: "Resumed." }),
+        ]);
+        assert.equal((yield* h.awaitTerminal(4)).status, "completed");
+        yield* h.claude.emitAndWait(F.taskNotification({ ...thirdTask, summary: WAKE_SUMMARY }));
+        yield* h.claude.emitAndWait(F.init());
+        yield* h.claude.emitAndWait(
+          F.result({
+            result: "",
+            numTurns: 0,
+            origin: { kind: "task-notification" },
+            terminalReason: null,
+          }),
+        );
+        yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: 5 });
+        assert.equal((yield* h.awaitTerminal(5)).status, "completed");
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
