@@ -64,6 +64,44 @@ jobs:
           done
           echo "matrix=$(printf '%s\n' "${items[@]}" | jq -sc '{include: .}')" >> "$GITHUB_OUTPUT"
 
+  validate:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.matrix).include[0] != null
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: Validate ${{ matrix.channel }} ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+      T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Assemble upstream base and feature branches
+        run: |
+          cp .github/scripts/r3-release.sh "$RUNNER_TEMP/r3-release.sh"
+          cp .github/r3-branches.txt "$RUNNER_TEMP/r3-branches.txt"
+          bash "$RUNNER_TEMP/r3-release.sh" assemble "${{ matrix.base }}" "${{ matrix.branches }}"
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Install headless Chromium
+        working-directory: apps/web
+        run: vp exec playwright install --with-deps chromium
+      - name: Check worker routing changes
+        run: vp run check:changed "$(git rev-parse HEAD^1)" --concurrency 1 --compact
+      - name: Verify memory waits and interval edits
+        if: always()
+        run: vp test run apps/server/src/scheduledTasks/ScheduledTaskService.interval.test.ts --maxWorkers=1
+
   build:
     needs: plan
     if: fromJSON(needs.plan.outputs.matrix).include[0] != null
