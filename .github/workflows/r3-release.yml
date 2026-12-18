@@ -179,6 +179,6 @@ jobs:
           # workflow files differ from the default branch (HTTP 403), which a tag at this
           # run's own commit does once main has moved on. The notes record the real sources.
           target="$(gh api "repos/$GITHUB_REPOSITORY/commits/${{ github.event.repository.default_branch }}" --jq .sha)"
-          gh release create "${{ matrix.tag }}" "${files[@]}" \
+          gh release create --draft "${{ matrix.tag }}" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" --target "$target" \
             --title "R3 Code ${{ matrix.version }}" --notes-file "$notes" "${flags[@]}"
