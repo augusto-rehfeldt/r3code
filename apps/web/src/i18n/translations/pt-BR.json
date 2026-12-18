@@ -7134,6 +7134,7 @@
     ]
   ],
   "c81b748d11429657": "Publicar repositório",
+  "61c9aa4572760516": "Agendado",
   "7f15d170cbbd82d3": [
     "Push e criar ",
     [
@@ -23671,6 +23672,5 @@
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
-  "61c9aa4572760516": "Agendado"
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
 }

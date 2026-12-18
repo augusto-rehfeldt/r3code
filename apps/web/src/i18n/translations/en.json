@@ -6999,6 +6999,7 @@
     ]
   ],
   "c81b748d11429657": "Publish repository",
+  "61c9aa4572760516": "Scheduled",
   "7f15d170cbbd82d3": [
     "Push & create ",
     [
@@ -23358,6 +23359,5 @@
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
-  "3f03e263cdc77407": "Send again once they appear in the draft.",
-  "61c9aa4572760516": "Scheduled"
+  "3f03e263cdc77407": "Send again once they appear in the draft."
 }
