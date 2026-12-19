@@ -581,7 +581,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.diffLayout !== DEFAULT_UNIFIED_SETTINGS.diffLayout ? [gt`Diff layout`] : []),
     ...(settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled
-      ? [gt`Open subagents, pull requests, and changes panels proactively`]
+      ? [gt`Open pull requests and changes panels proactively`]
       : []),
     ...(settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu
       ? [gt`Show skills in slash menu`]
@@ -597,7 +597,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Follow-up behavior`]
       : []),
     ...(settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget
-      ? [gt`Open subagents and side chats in`]
+      ? [gt`Open side chats in`]
       : []),
     ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
       ? [gt`Tool calls in chat`]
@@ -1478,13 +1478,13 @@ export function ChatSettingsPanel() {
           {...setting("side-thread-open-target")}
           description={
             settings.sideThreadOpenTarget === "panel"
-              ? gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
-              : gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
+              ? gt`Where a click opens a side chat or a thread on a linked environment. Subagents always open as chat tabs. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
+              : gt`Where a click opens a side chat or a thread on a linked environment. Subagents always open as chat tabs. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
           }
           resetAction={
             settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget ? (
               <SettingResetButton
-                ariaLabel={gt`Reset where subagents and side chats open to default`}
+                ariaLabel={gt`Reset where side chats open to default`}
                 onClick={() =>
                   updateSettings({
                     sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,
@@ -1505,7 +1505,7 @@ export function ChatSettingsPanel() {
               <SelectTrigger
                 size="sm"
                 className="w-auto min-w-0"
-                aria-label={gt`Open subagents and side chats in`}
+                aria-label={gt`Open side chats in`}
               >
                 <SelectValue>
                   {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
@@ -1892,7 +1892,7 @@ export function DiffsSettingsPanel() {
       <SettingsSection id="pull-requests" title={gt`Pull requests`}>
         <SettingsRow
           {...setting("proactive-panels")}
-          description={gt`Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.`}
+          description={gt`Open linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.`}
           resetAction={
             settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled ? (
               <SettingResetButton
@@ -1911,7 +1911,7 @@ export function DiffsSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ proactivePanelsEnabled: Boolean(checked) })
               }
-              aria-label={gt`Open subagents, pull requests, and changes panels proactively`}
+              aria-label={gt`Open pull requests and changes panels proactively`}
             />
           }
         />

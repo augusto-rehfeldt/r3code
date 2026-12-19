@@ -5409,6 +5409,21 @@
       }
     ]
   ],
+  "0668127573310264": "Oczekujące",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " oczekujące wątki"],
+        "many": [["count"], " oczekujących wątków"],
+        "one": [["count"], " oczekujący wątek"],
+        "other": [["count"], " oczekujących wątków"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Zwija oczekujące wątki.",
+  "d5b7c7300bde3c23": "Rozwija oczekujące wątki.",
   "6e50bccd02e38b4f": [
     [
       "count",
