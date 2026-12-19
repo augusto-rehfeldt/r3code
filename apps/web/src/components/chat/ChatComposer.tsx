@@ -155,6 +155,9 @@ import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threa
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
+import { isKnownWorkerPreset } from "@t3tools/shared/delegationRouter";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { useSetDelegationMode } from "./DelegationModePicker";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 import {
@@ -855,6 +858,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const isLiteralPendingAnswer = activePendingProgress?.activeQuestion?.initialAnswer !== undefined;
   const isEditingQueuedMessage = editingQueuedAttachments !== null;
   const applyThreadModelPick = useApplyThreadModelPick();
+  const setDelegationMode = useSetDelegationMode(environmentId, scopedThreadKey(routeThreadRef));
+  const delegationModels = useEnvironmentSettings(
+    environmentId,
+    (settings) => settings.delegationModels,
+  );
   const composerDraft = useComposerThreadDraft(composerDraftTarget);
   const composerDraftTargetKeyRef = useRef("");
   const committedComposerDraftTargetRef = useRef(composerDraftTarget);
@@ -2617,6 +2625,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return;
     }
     if (item.type === "slash-command") {
+      if (item.command.startsWith("router-")) {
+        const mode = item.command.slice("router-".length);
+        if (mode !== "off" && !isKnownWorkerPreset(delegationModels, mode)) return;
+        if (
+          applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+            expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+          })
+        ) {
+          setDelegationMode(mode);
+          setComposerHighlightedItemId(null);
+          toastManager.add({ type: "success", title: item.description });
+        }
+        return;
+      }
       if (item.command === "model") {
         const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
           expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),

@@ -44,6 +44,7 @@ import {
   ProviderOptionSelections,
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { BuiltinDelegationMode, DelegationMode, DelegationPresetId } from "./composerContext.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
@@ -438,6 +439,9 @@ export const VoiceTranscriptionDestination = Schema.Union([
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
 export const ClientSettingsSchema = Schema.Struct({
+  threadDelegationModes: Schema.Record(Schema.String, DelegationMode).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
   ),
@@ -1485,6 +1489,51 @@ export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string 
   return JSON.stringify([approval.projectId, approval.instanceId, approval.server, approval.tool]);
 }
 
+export const MAX_CUSTOM_WORKER_PRESETS = 20;
+export const CUSTOM_WORKER_PRESET_NAME_MAX_CHARS = 64;
+const RESERVED_CUSTOM_WORKER_PRESET_IDS = new Set(["off", "fast", "economy", "quality", "inherit"]);
+
+export const CustomWorkerPresetId = DelegationPresetId.check(
+  Schema.makeFilter((id) => !RESERVED_CUSTOM_WORKER_PRESET_IDS.has(id.toLowerCase()), {
+    message: "Custom preset id cannot use a reserved preset name.",
+  }),
+);
+export type CustomWorkerPresetId = typeof CustomWorkerPresetId.Type;
+
+export const DelegationTiers = Schema.Struct({
+  trivial: Schema.optionalKey(ModelSelection),
+  easy: Schema.optionalKey(ModelSelection),
+  medium: Schema.optionalKey(ModelSelection),
+  hard: Schema.optionalKey(ModelSelection),
+  expert: Schema.optionalKey(ModelSelection),
+  review: Schema.optionalKey(ModelSelection),
+});
+export type DelegationTiers = typeof DelegationTiers.Type;
+
+export const CustomWorkerPreset = Schema.Struct({
+  id: CustomWorkerPresetId,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(CUSTOM_WORKER_PRESET_NAME_MAX_CHARS)),
+  fallback: Schema.optionalKey(BuiltinDelegationMode),
+  models: DelegationTiers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+});
+export type CustomWorkerPreset = typeof CustomWorkerPreset.Type;
+
+const DelegationModels = Schema.Struct({
+  ...DelegationTiers.fields,
+  fast: Schema.optionalKey(DelegationTiers),
+  economy: Schema.optionalKey(DelegationTiers),
+  quality: Schema.optionalKey(DelegationTiers),
+  custom: Schema.optionalKey(
+    Schema.Array(CustomWorkerPreset).check(
+      Schema.isMaxLength(MAX_CUSTOM_WORKER_PRESETS),
+      Schema.makeFilter(
+        (presets) => new Set(presets.map((preset) => preset.id)).size === presets.length,
+        { message: "Custom worker preset ids must be unique." },
+      ),
+    ),
+  ),
+});
+
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1510,6 +1559,8 @@ export const ServerSettings = Schema.Struct({
     mode: AgentFeedbackMode.pipe(Schema.withDecodingDefaultKey(Effect.succeed("off" as const))),
   }).pipe(Schema.withDecodingDefault(Effect.succeed({ mode: "off" as const }))),
   enableProviderUpdateChecks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  delegationMode: DelegationMode.pipe(Schema.withDecodingDefault(Effect.succeed("off" as const))),
+  delegationModels: DelegationModels.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   autoUpdateProviders: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
@@ -2330,6 +2381,8 @@ export const ServerSettingsPatch = Schema.Struct({
   agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   autoUpdateProviders: Schema.optionalKey(Schema.Boolean),
+  delegationMode: Schema.optionalKey(DelegationMode),
+  delegationModels: Schema.optionalKey(DelegationModels),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
@@ -2540,6 +2593,8 @@ export function requiredScopesForServerSettingsPatch(
       key === "textGenerators" ||
       key === "secretProviders" ||
       key === "autoUpdateProviders" ||
+      key === "delegationMode" ||
+      key === "delegationModels" ||
       // A server is a command T3 runs for every agent, like a provider binary.
       key === "mcpServers"
     ) {

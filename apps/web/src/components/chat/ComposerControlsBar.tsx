@@ -1,9 +1,13 @@
+import { useState } from "react";
+import type { WorkerPreset } from "@t3tools/shared/delegationRouter";
 import type { ChatComposerProps } from "./ChatComposer";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { DelegationModePicker, useDelegationDisplay } from "./DelegationModePicker";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
 import { useGT, useMessages } from "gt-react";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, NetworkIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerControl } from "./ComposerControl";
 import {
@@ -149,6 +153,13 @@ export function ComposerControlsBar(props: {
   });
   const controlSize = composerControlsCollapsed ? "xs" : "sm";
   const gt = useGT();
+  const threadKey = scopedThreadKey(routeThreadRef);
+  const [previousWorkers, setPreviousWorkers] = useState<
+    Partial<Record<string, WorkerPreset | "inherit">>
+  >({});
+  const { labels, effective } = useDelegationDisplay(environmentId, threadKey);
+  const effectiveLabel = labels[effective] ?? effective;
+  const routingLabel = effective === "off" ? null : gt`Workers · ${{ mode: effectiveLabel }}`;
   const m = useMessages();
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
@@ -221,8 +232,25 @@ export function ComposerControlsBar(props: {
         MODEL_TRIGGER_STATES,
         composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
-      triggerSuffix={effort.suffix}
-      triggerDetail={effort.detail}
+      triggerSuffix={
+        <>
+          {effort.suffix}
+          {routingLabel && (
+            <span
+              aria-hidden="true"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-info/12 px-1.5 py-0.5 text-2xs font-medium text-info"
+            >
+              <NetworkIcon className="mx-0! size-3" />
+              {!composerControlsCollapsed && (
+                <span className="@max-[28rem]/composer-surface:hidden">{effectiveLabel}</span>
+              )}
+            </span>
+          )}
+        </>
+      }
+      triggerDetail={
+        routingLabel ? [effort.detail, routingLabel].filter(Boolean).join(", ") : effort.detail
+      }
       triggerShortcuts={
         pickerOwnsModeShortcut ? "composer.effort composer.mode" : "composer.effort"
       }
@@ -233,7 +261,16 @@ export function ComposerControlsBar(props: {
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
           onRuntimeModeChange={handleRuntimeModeChange}
-        />
+        >
+          <DelegationModePicker
+            environmentId={environmentId}
+            threadKey={threadKey}
+            entries={providerInstanceEntries}
+            preferred={selectedInstanceId}
+            previous={previousWorkers[threadKey]}
+            remember={(mode) => setPreviousWorkers((prev) => ({ ...prev, [threadKey]: mode }))}
+          />
+        </ComposerPickerFooter>
       }
       terminalOpen={terminalOpen}
       open={modelPickerOpen}

@@ -1,3 +1,4 @@
+import "~/index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -23,7 +24,7 @@ import { AppRoot } from "~/AppRoot";
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
@@ -147,15 +148,6 @@ it("a new draft does not load its reserved thread before the server lists it", a
 
 it("a first New worktree send reaches launch while Git status is pending", async () => {
   using _environment = installFakeEnvironment([]);
-  using _refs = answerRpc(WS_METHODS.vcsListRefs, () =>
-    Effect.succeed({
-      refs: [],
-      isRepo: true,
-      hasPrimaryRemote: false,
-      nextCursor: null,
-      totalCount: 0,
-    }),
-  );
   using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
     Effect.succeed({ commands: [] }),
   );
@@ -592,6 +584,123 @@ it("Escape in the empty composer shows Stop as Stopping, like a click", async ()
   await expect
     .element(page.getByRole("button", { name: "Stopping" }), { timeout: 2_000 })
     .toBeDisabled();
+});
+
+it("routes a turn from the model picker without inserting instructions in chat", async () => {
+  await page.viewport(1400, 900);
+  const thread = threadWithHistory("router-select", 1);
+  const pin = { instanceId: "codex", model: "gpt-5.5" };
+  using _environment = installFakeEnvironment([thread], {
+    acceptCommands: true,
+    providers: [
+      {
+        ...CODEX_PROVIDER,
+        usageLimits: {
+          checkedAt: "2026-03-17T19:12:28.000Z",
+          windows: [
+            {
+              id: "primary",
+              label: "Session",
+              kind: "session",
+              modelIds: ["gpt-5.5"],
+              usedPercent: 100,
+            },
+            {
+              id: "secondary",
+              label: "Weekly",
+              kind: "weekly",
+              modelIds: ["gpt-5.4"],
+              usedPercent: 100,
+              resetsAt: "2026-03-18T19:12:28.000Z",
+            },
+          ],
+        },
+      },
+    ],
+    settings: { delegationModels: { fast: { easy: pin, hard: pin } } },
+  });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const trigger = () =>
+    document.querySelector<HTMLButtonElement>("[data-chat-provider-model-picker]")!;
+  expect(trigger().getAttribute("aria-label")).not.toContain("Workers ·");
+  expect(trigger().getAttribute("aria-label")).not.toContain("Usage limit reached");
+  await userEvent.click(trigger());
+  await expect
+    .element(page.getByRole("img", { name: "Usage limit reached", exact: true }))
+    .toBeVisible();
+  const workers = page.getByRole("switch", { name: "Worker routing" });
+  await expect.element(workers).not.toBeChecked();
+  await userEvent.click(workers);
+  await expect.element(workers).toBeChecked();
+  await userEvent.click(workers);
+  await expect.element(workers).not.toBeChecked();
+  await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
+  const fast = page.getByRole("option", { name: "Fast", exact: true });
+  await expect.element(fast.getByText("GPT-5.5", { exact: true })).toBeVisible();
+  await expect.element(fast.getByRole("img", { name: "Usage limit reached" })).toBeVisible();
+  await userEvent.click(fast);
+  await expect.element(workers).toBeChecked();
+  await userEvent.click(workers);
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(trigger());
+  await expect.element(workers).not.toBeChecked();
+  await userEvent.click(workers);
+  await userEvent.click(page.getByRole("option", { name: /GPT-5\.5/ }));
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(trigger().getAttribute("aria-label")).toContain("Workers · Fast"));
+  expect(trigger().getAttribute("aria-label")).toContain("Usage limit reached");
+  await expect
+    .element(
+      page.elementLocator(trigger()).getByRole("img", { name: "Usage limit reached", exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(page.elementLocator(trigger()).getByText("Fast", { exact: true }))
+    .toBeVisible();
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Check routing{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        text: "Check routing",
+        context: expect.objectContaining({ delegationMode: "fast" }),
+      }),
+    ),
+  );
+});
+
+it("sets the thread worker override from the slash menu", async () => {
+  const thread = threadWithHistory("router-policy", 1);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const editor = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
+  await userEvent.click(editor);
+  await insertText("/router");
+  await userEvent.click(page.getByText("/router-fast", { exact: true }));
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  await vi.waitFor(() =>
+    expect(getClientSettings().threadDelegationModes[scopedThreadKey(threadRef)]).toBe("fast"),
+  );
+  expect(readComposerDraftPrompt(threadRef)).toBe("");
 });
 
 it("/side sends the draft's attachments and context, and keeps them when it does not start", async () => {

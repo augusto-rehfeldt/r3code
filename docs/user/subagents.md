@@ -11,6 +11,22 @@ T3 Code supports running parallel agents—either spawned natively by a provider
 
 > Tip: Type `@` and part of a model name (such as `@opus` or `@opus:opencode`) in your prompt to tell the agent which model to delegate to without changing the current thread's model.
 
+## Route workers by difficulty
+
+On web and desktop, open **Settings → Providers → Worker routing**. Choose a default for the selected environment. Routing starts off. Enabling it lets the lead model send delegated tasks and workspace context to other enabled providers.
+
+- **Fast** favors Helium for routine work.
+- **Economy** starts small tasks on Luna or Ember.
+- **Quality** favors Neon and Fable for difficult work.
+
+Leave a difficulty on **Automatic** to use the preset, or pick a provider and model for that difficulty across all presets. A pinned **Review** model takes precedence over difficulty for reviews. Reset a pin to restore automatic selection. If a pinned model is unavailable, the delegation fails instead of silently switching.
+
+In chat, open the model picker to choose the lead. Use **Workers** in its footer to override the mode for this thread on this device. Choose **Default** to follow the environment again. The slash menu shortcuts `/router-fast`, `/router-economy`, `/router-quality` and `/router-off` set the same override.
+
+For example, select Antigravity’s **Orchestrator (Neon)** as lead, choose **Fast**, and pin Helium for easy and medium work. Ask the lead to split two routine fixes between workers. Name a model with `@` to override a pin for a task.
+
+The mode applies to new chat turns. Existing workers keep their assignments. The lead decides when to delegate, estimates difficulty and requests a route. R3 selects an eligible model for each routed local delegation. Native swarms and linked-machine tasks use their own model selection. Presets use fixed preferences and do not track live prices or remaining quotas.
+
 ## Follow and manage subagents
 
 - Expand the work duration and select a subagent to see its timeline. Use **Show more** to reveal the remaining agents in place and **Show less** to shorten the list. On mobile, tap the agent count beside the collapsed duration to open **Agents**.

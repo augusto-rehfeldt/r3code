@@ -68,9 +68,17 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
           : text;
       })
       .join("\n\n");
+    const mode = providerMessage.context?.delegationMode;
+    const routed =
+      mode &&
+      mode !== "off" &&
+      !isSlashCommandMessage(providerMessage) &&
+      !isProviderCommand(providerMessage);
     const promptAttachments = promptMessages.flatMap((part) => part.attachments);
     return {
-      promptText,
+      promptText: routed
+        ? `${promptText}\n\n[R3 routing for this turn: For local subagents use delegate_task with router.mode="${mode}" and estimate router.difficulty (trivial, easy, medium, hard, expert). Set role=review for reviews. Omit target unless the user specifies a provider or model. Up to two workers. Verify results.]`
+        : promptText,
       promptAttachments,
       carriedSteerMessageIds: carriedSteers.map((steer) => steer.messageId),
     };

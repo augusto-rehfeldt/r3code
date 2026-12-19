@@ -25,6 +25,7 @@ import {
   filterComposerPullRequestMatches,
   withLinkedComposerPullRequestsFirst,
 } from "@t3tools/shared/composerPullRequestMatches";
+import { customWorkerPresets } from "@t3tools/shared/delegationRouter";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 
 import type { ComposerTrigger } from "../../composer-logic";
@@ -36,6 +37,7 @@ import {
   getProviderSlashCommandsForSlashMenu,
 } from "@t3tools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
@@ -122,6 +124,9 @@ export function useComposerMenuItems({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const customPresets = useEnvironmentSettings(environmentId, (settings) =>
+    customWorkerPresets(settings.delegationModels),
+  );
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
@@ -327,6 +332,27 @@ export function useComposerMenuItems({
               },
             ] as const)
           : []),
+        ...(["fast", "economy", "quality", "off"] as const).map((mode) => ({
+          id: `slash:router-${mode}`,
+          type: "slash-command" as const,
+          command: `router-${mode}` as const,
+          label: `/router-${mode}`,
+          description:
+            mode === "off"
+              ? gt`Stop routing delegated tasks in this thread`
+              : mode === "fast"
+                ? gt`Prioritize speed for delegated tasks`
+                : mode === "economy"
+                  ? gt`Prioritize cost for delegated tasks`
+                  : gt`Prioritize quality for delegated tasks`,
+        })),
+        ...customPresets.map((preset) => ({
+          id: `slash:router-${preset.id}`,
+          type: "slash-command" as const,
+          command: `router-${preset.id}` as const,
+          label: `/router-${preset.id}`,
+          description: gt`Use ${{ preset: preset.name }} preset for delegated tasks`,
+        })),
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
       const slashMenuSkills = getProviderSkillsForSlashMenu(
         selectedProviderSkills,

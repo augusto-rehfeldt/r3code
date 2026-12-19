@@ -210,6 +210,7 @@ async function submitQueuedRunEdit(input: {
           attachments: uploads,
           context: {
             version: 1,
+            delegationMode: editing.context?.delegationMode,
             records: [
               ...new Map(
                 [...keptRecords, ...newRecords].map(

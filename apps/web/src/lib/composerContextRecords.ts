@@ -627,6 +627,7 @@ export function attachmentContextRecord(
 }
 
 export function buildMessageContext(input: {
+  delegationMode?: OrchestrationMessageContext["delegationMode"];
   terminalContexts: ReadonlyArray<TerminalContextDraft>;
   reviewComments: ReadonlyArray<ReviewCommentContext>;
   previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
@@ -653,6 +654,9 @@ export function buildMessageContext(input: {
     ),
     ...(input.attachments ?? []).map(attachmentContextRecord),
   ];
+  if (input.delegationMode && input.delegationMode !== "off") {
+    return { version: 1, records, delegationMode: input.delegationMode };
+  }
   return records.length === 0 ? undefined : { version: 1, records };
 }
 

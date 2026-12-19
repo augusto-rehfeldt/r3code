@@ -8474,7 +8474,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitação de alteração", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitação de alteração",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8483,7 +8487,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitações de alteração", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitações de alteração",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -11602,6 +11610,45 @@
   "fc03ea4f0b8998b7": "Igual a /side",
   "18617c48ad63b6fb": "Criar fork a partir da última resposta",
   "cdba0f49a3696806": "Iniciar uma nova sessão; as mensagens anteriores continuam visíveis",
+  "560ab0a02cccab33": "Desativar o roteamento de tarefas delegadas nesta conversa",
+  "6eed53cd8d95306e": "Priorizar a rapidez nas tarefas delegadas",
+  "2a4fd82e4ffe9984": "Priorizar a economia nas tarefas delegadas",
+  "060d1dea85a3815c": "Priorizar a qualidade nas tarefas delegadas",
+  "1e6c14d69b825a29": ["Use ", ["preset"], " preset for delegated tasks"],
+  "902fe469f4106996": "Trivial",
+  "d5b14dce4da94d53": "Fácil",
+  "1385dbf1d12edecf": "Média",
+  "d64e5b49472ca8b1": "Difícil",
+  "f2c362c9daa3c098": "Especialista",
+  "80eea8bf570080ab": "Revisão",
+  "0dcd671bf51130c3": "Editar perfis",
+  "fb66bf93b04e9b5e": "Consulta ou edição mecânica.",
+  "8ab7a331336ba47b": "Alteração pequena e bem definida.",
+  "4a30da5f64ed950a": "Vários arquivos com testes.",
+  "f876b164a7e53543": "Depuração complexa ou vários componentes.",
+  "9d5b022c5e1af016": "Alto risco ou arquitetura desconhecida.",
+  "1f87a2caf8600d5a": "O modelo fixado para revisão tem prioridade, seguido pelo da dificuldade. Caso contrário, revisões especializadas usam Especialista e as demais seguem esta lista.",
+  "860cdf09c9e6be46": "O modelo do chat estima a dificuldade. A escolha explícita prevalece sobre o modelo fixado. O modo automático tenta da esquerda para a direita e ignora modelos indisponíveis ou sem o esforço indicado.",
+  "90ecc2cc8355f194": "Editar perfil",
+  "bb3a27e39f7eabbc": "As alterações afetam todos os chats deste perfil. A prévia não altera o padrão.",
+  "0475363ab0dea4b0": "New",
+  "159782ff666da395": "Restaurar perfil automático",
+  "53c8399aefddae78": "Preset name",
+  "243922508cd718a0": "New preset name",
+  "10a04d1f73f27ae7": "Fallback",
+  "eb85d32a57cfc392": "Automatic fallback",
+  "08c9d9151bfc273d": "Delete preset",
+  "c74313977a7079a9": ["Fixado em ", ["model"], " · ", ["provider"]],
+  "6dc72b0eb3094f4f": ["Automático · ", ["chain"]],
+  "9bf55ab9c179f875": "Ative um provedor para escolher um modelo.",
+  "1cb299a4af14d5e7": ["Esforço para ", ["tier"]],
+  "ebe3256c0f89f1a3": "Esforço padrão",
+  "dbae0341abf8c874": "Roteamento padrão",
+  "357272861f901914": ["Restaurar seleção automática de ", ["tier"]],
+  "1cce9eedbacabd07": "Roteamento de agentes",
+  "1fab27b9237d0ed8": ["Agentes · ", ["mode"]],
+  "d22b8c76a948336a": "Economia",
+  "68988f2797beec94": "Qualidade",
   "5b64e8bec77304dd": "Executar comando do provedor",
   "e9be2b28ba668425": ["Skill ", ["scope"]],
   "574819fc38a37ad1": "Executar skill do provedor",
@@ -13758,7 +13805,17 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "2fa87a620c5db1e0": "Vincular pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quer mesclar em ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quer mesclar em ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Não foi possível salvar o acesso dos mantenedores",
   "0132728080519974": [
     "Falha ao copiar o link ",
@@ -14736,6 +14793,7 @@
   ],
   "878157f103d02582": "Modo do editor Markdown",
   "52c1065afd9755da": "Escrever",
+  "a375dcd0b23c850d": "Pré-visualizar",
   "40c823d072934fae": "Pré-visualizar",
   "af62cbfbc072050b": "Nada para pré-visualizar.",
   "981bf38a0194ba8d": "Issue aberta",
@@ -15417,7 +15475,14 @@
   "90084d8fffa782d8": "Vinculado por você",
   "d7ed527e069220cf": "Criado a partir desta thread",
   "8f6d43742110dd63": "Vinculado pelo agente",
-  "a3d03da7c8b9912e": ["vinculado", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculado",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Encontrado na pilha",
   "edd5611a96a67013": "Dispensado",
   "3d6039f3e56f6448": "Aguardando o estado do host",
@@ -15450,10 +15515,24 @@
   "5f029a6440de2840": "Itens vinculados indisponíveis",
   "f4c3f09d10b451b3": "O ambiente da thread não está disponível.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculado"], "other": [["count"], " vinculados"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculado"],
+        "other": [["count"], " vinculados"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " aberto"], "other": [["count"], " abertos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aberto"],
+        "other": [["count"], " abertos"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Acompanhando: o agente é ativado quando as verificações terminam, alguém comenta ou o branch entra em conflito",
   "15a560968264b0ed": "Abrir",
@@ -16146,7 +16225,16 @@
   "e05df18a60c4310e": "Política compartilhada",
   "1a242d5421628927": "Controla se o trabalho em segundo plano pode rodar depois que um intervalo inscrito dispara.",
   "77fdf9a4e5c0285d": "Atualiza o status dos branches remotos em segundo plano.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de saúde dos provedores",
   "bae66b38e31db722": "Atualiza a disponibilidade, as versões e o estado de autenticação dos provedores. As atualizações do catálogo de modelos seguem as verificações de atualização dos provedores.",
   "4105164e21ea3baf": "Monitor de energia do host",
@@ -23838,8 +23926,21 @@
   "a0a40e4f3b7652dd": ["Entradas do ", ["label"]],
   "6bfbb7478e35f0f6": "dicionário",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "c626556267b04869": "O ditado não foi enviado. Proteja ou remova as chaves do rascunho original e envie novamente.",
@@ -23863,11 +23964,21 @@
     " nas configurações de Controle de versão."
   ],
   "a21254b9f28477f8": ["Conta do ", ["label"], " para ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Padrão (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Padrão (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Padrão",
   "9074ac3bf0bf490a": [
     "Este login não está mais conectado, então ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " usa a conta padrão."
   ],
   "4e1b110c75783939": "Remover substituição",

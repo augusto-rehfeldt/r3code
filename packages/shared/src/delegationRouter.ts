@@ -1,0 +1,211 @@
+import {
+  WORKER_PRESET_ID_MAX_CHARS,
+  type BuiltinDelegationMode,
+  type CustomWorkerPreset,
+  type DelegationMode,
+  type DelegationTiers,
+  type OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpTarget,
+  type ServerProvider,
+  type ServerSettings,
+} from "@t3tools/contracts";
+
+type Route = NonNullable<OrchestratorMcpDelegateTaskInput["router"]>;
+
+// Effort is part of each benchmarked configuration.
+const models = {
+  luna: ["codex", "gpt-6-luna", "low"],
+  ember: ["opencode", "opencode-go/muse-ember-1.1", "max"],
+  terra: ["codex", "gpt-6.1-terra", "medium"],
+  ultra: ["codex", "gpt-6.3-astra", "ultra"],
+  helium: ["antigravity", "gemini-helium", "xhigh"],
+  heliumMedium: ["antigravity", "gemini-helium", "medium"],
+  astra: ["codex", "gpt-6.3-astra", "medium"],
+  neon: ["antigravity", "gemini-4-neon", "xhigh"],
+  neonMedium: ["antigravity", "gemini-4-neon", "medium"],
+  max: ["codex", "gpt-6.3-astra", "max"],
+  haiku: ["claudeAgent", "claude-haiku-5-5", "medium"],
+  sonnet: ["claudeAgent", "claude-sonnet-5-5", "medium"],
+  sonnetHigh: ["claudeAgent", "claude-sonnet-5-5", "high"],
+  opus: ["claudeAgent", "claude-opus-5-5", "high"],
+  opusMax: ["claudeAgent", "claude-opus-5-5", "max"],
+  fable: ["claudeAgent", "claude-fable-5-2", "max"],
+} as const;
+
+// https://arena.ai/leaderboard/agent/code/pareto — 2026-12-18, P50 USD per coding task.
+const frontier = [
+  { key: "luna", index: 1039, cents: 1 },
+  { key: "ember", index: 1122, cents: 5 },
+  { key: "terra", index: 1192, cents: 27 },
+  { key: "astra", index: 1367, cents: 159 },
+  { key: "max", index: 1428, cents: 823 },
+] as const;
+
+export const BUILTIN_WORKER_PRESETS = ["fast", "economy", "quality"] as const;
+export type BuiltinWorkerPreset = BuiltinDelegationMode;
+
+const routes = {
+  economy: {
+    trivial: ["heliumMedium", "luna", "haiku", "ember"],
+    easy: ["heliumMedium", "luna", "haiku", "ember"],
+    medium: ["heliumMedium", "helium", "terra", "sonnet", "ember"],
+    hard: ["neonMedium", "neon", "astra", "sonnetHigh", "terra"],
+    expert: ["neon", "astra", "opus", "max", "ultra"],
+    review: ["neonMedium", "astra", "opus", "max", "ultra"],
+  },
+  fast: {
+    trivial: ["helium", "luna", "haiku", "ember"],
+    easy: ["helium", "terra", "haiku", "ember"],
+    medium: ["helium", "astra", "sonnet", "ember"],
+    hard: ["neon", "astra", "sonnetHigh", "terra"],
+    expert: ["neon", "max", "opus", "fable"],
+    review: ["helium", "astra", "sonnetHigh", "neon"],
+  },
+  quality: {
+    trivial: ["helium", "terra", "haiku", "ember"],
+    easy: ["helium", "astra", "sonnet", "ember"],
+    medium: ["neon", "astra", "sonnetHigh", "helium"],
+    hard: ["neon", "max", "opus", "astra"],
+    expert: ["neon", "max", "fable", "opusMax", "ultra"],
+    review: ["neon", "max", "opus", "fable"],
+  },
+} as const satisfies Record<
+  BuiltinWorkerPreset,
+  Record<Route["difficulty"] | "review", readonly (keyof typeof models)[]>
+>;
+
+export type WorkerPreset = Route["mode"];
+export type WorkerTier = keyof typeof routes.fast;
+
+const RESERVED_PRESET_IDS = new Set(["off", "fast", "economy", "quality", "inherit"]);
+
+export function isBuiltinWorkerPreset(mode: string): mode is BuiltinWorkerPreset {
+  return mode === "fast" || mode === "economy" || mode === "quality";
+}
+
+export function customWorkerPresets(
+  settings: ServerSettings["delegationModels"] | undefined,
+): ReadonlyArray<CustomWorkerPreset> {
+  return settings?.custom ?? [];
+}
+
+export function findCustomWorkerPreset(
+  settings: ServerSettings["delegationModels"] | undefined,
+  mode: string,
+): CustomWorkerPreset | undefined {
+  return customWorkerPresets(settings).find((preset) => preset.id === mode);
+}
+
+export function isKnownWorkerPreset(
+  settings: ServerSettings["delegationModels"] | undefined,
+  mode: string,
+): boolean {
+  return isBuiltinWorkerPreset(mode) || findCustomWorkerPreset(settings, mode) !== undefined;
+}
+
+export function resolveDelegationMode(
+  settings: Pick<ServerSettings, "delegationMode" | "delegationModels">,
+  threadOverride?: DelegationMode,
+): DelegationMode {
+  const isValid = (mode: DelegationMode | undefined): mode is DelegationMode =>
+    mode !== undefined && (mode === "off" || isKnownWorkerPreset(settings.delegationModels, mode));
+  if (isValid(threadOverride)) return threadOverride;
+  return isValid(settings.delegationMode) ? settings.delegationMode : "off";
+}
+
+export function createCustomWorkerPresetId(name: string, existingIds: Iterable<string>): string {
+  const taken = new Set(RESERVED_PRESET_IDS);
+  for (const id of existingIds) {
+    taken.add(id.toLowerCase());
+  }
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const base = (slug || "custom").slice(0, WORKER_PRESET_ID_MAX_CHARS);
+  if (!taken.has(base)) return base;
+  for (let suffix = 2; ; suffix += 1) {
+    const tail = `-${suffix}`;
+    const candidate = `${base.slice(0, WORKER_PRESET_ID_MAX_CHARS - tail.length)}${tail}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+export function workerPins(
+  settings: ServerSettings["delegationModels"],
+  mode: WorkerPreset,
+): DelegationTiers {
+  if (isBuiltinWorkerPreset(mode)) {
+    const { fast, economy, quality, custom: _custom, ...legacy } = settings;
+    return { fast, economy, quality }[mode] ?? legacy;
+  }
+  return findCustomWorkerPreset(settings, mode)?.models ?? {};
+}
+
+export function workerFallbackMode(
+  settings: ServerSettings["delegationModels"] | undefined,
+  mode: WorkerPreset,
+): BuiltinWorkerPreset {
+  if (isBuiltinWorkerPreset(mode)) return mode;
+  return findCustomWorkerPreset(settings, mode)?.fallback ?? "economy";
+}
+
+export function economyCandidates(tier: WorkerTier) {
+  return routes.economy[tier].map((key) => frontier.find((point) => point.key === key));
+}
+
+export function workerCandidates(mode: BuiltinWorkerPreset, tier: WorkerTier) {
+  return routes[mode][tier].map((key) => models[key]);
+}
+
+export function workerReasoning(entry: ServerProvider["models"][number]) {
+  return entry.capabilities?.optionDescriptors?.find(
+    (option) =>
+      option.role === "reasoning" ||
+      ["reasoningEffort", "thought_level", "effort", "variant"].includes(option.id),
+  );
+}
+
+export function routeDelegation(
+  route: { readonly mode: BuiltinWorkerPreset; readonly difficulty: Route["difficulty"] },
+  role: OrchestratorMcpDelegateTaskInput["role"],
+  providers: readonly ServerProvider[],
+  preferredInstance?: string,
+): OrchestratorMcpTarget | undefined {
+  const preferred = providers.find((provider) => provider.instanceId === preferredInstance);
+  const ordered = preferred
+    ? [preferred, ...providers.filter((provider) => provider !== preferred)]
+    : providers;
+  const tier = role === "review" && route.difficulty !== "expert" ? "review" : route.difficulty;
+  for (const [driver, model, effort] of workerCandidates(route.mode, tier)) {
+    for (const provider of ordered) {
+      if (provider.driver !== driver) continue;
+      const entry = provider.models.find(
+        (candidate) => candidate.slug === model && !candidate.isLegacy,
+      );
+      if (!entry) continue;
+      const reasoning = workerReasoning(entry);
+      if (reasoning?.type !== "select" || !reasoning.options.some((option) => option.id === effort))
+        continue;
+      const options = [{ id: reasoning.id, value: effort as string }];
+      if (
+        route.mode === "economy" &&
+        entry.capabilities?.optionDescriptors?.some(
+          (option) =>
+            option.id === "serviceTier" &&
+            option.type === "select" &&
+            option.options.some((choice) => choice.id === "default"),
+        )
+      ) {
+        options.push({ id: "serviceTier", value: "default" });
+      }
+      return {
+        providerInstanceId: provider.instanceId,
+        model,
+        options,
+      };
+    }
+  }
+  return undefined;
+}

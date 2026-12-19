@@ -8380,7 +8380,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8389,7 +8393,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäranden", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -11526,6 +11534,45 @@
   "fc03ea4f0b8998b7": "Samma som /side",
   "18617c48ad63b6fb": "Forka från det senaste svaret",
   "cdba0f49a3696806": "Starta en ny session; tidigare meddelanden förblir synliga",
+  "560ab0a02cccab33": "Sluta dirigera delegerade uppgifter i den här tråden",
+  "6eed53cd8d95306e": "Prioritera snabbhet för delegerade uppgifter",
+  "2a4fd82e4ffe9984": "Prioritera låg kostnad för delegerade uppgifter",
+  "060d1dea85a3815c": "Prioritera kvalitet för delegerade uppgifter",
+  "1e6c14d69b825a29": ["Use ", ["preset"], " preset for delegated tasks"],
+  "902fe469f4106996": "Mycket enkel",
+  "d5b14dce4da94d53": "Enkel",
+  "1385dbf1d12edecf": "Medel",
+  "d64e5b49472ca8b1": "Svår",
+  "f2c362c9daa3c098": "Expert",
+  "80eea8bf570080ab": "Granskning",
+  "0dcd671bf51130c3": "Redigera profiler",
+  "fb66bf93b04e9b5e": "En sökning eller mekanisk ändring.",
+  "8ab7a331336ba47b": "En liten tydlig ändring.",
+  "4a30da5f64ed950a": "Ändringar i flera filer med tester.",
+  "f876b164a7e53543": "Komplex felsökning eller flera komponenter.",
+  "9d5b022c5e1af016": "Hög risk eller okänd arkitektur.",
+  "1f87a2caf8600d5a": "Fast granskningsmodell har företräde, sedan fast modell för svårighetsgraden. Annars använder expertgranskningar Expert och övriga denna lista.",
+  "860cdf09c9e6be46": "Chattmodellen uppskattar svårighetsgraden. Ett uttryckligt val går före en fast modell. Automatiskt provas modeller från vänster till höger. Otillgängliga modeller och modeller utan rätt resonemangsnivå hoppas över.",
+  "90ecc2cc8355f194": "Redigera profil",
+  "bb3a27e39f7eabbc": "Ändringar gäller alla chattar med profilen. Förhandsvisning ändrar inte standardvalet.",
+  "0475363ab0dea4b0": "New",
+  "159782ff666da395": "Återställ till automatiskt",
+  "53c8399aefddae78": "Preset name",
+  "243922508cd718a0": "New preset name",
+  "10a04d1f73f27ae7": "Fallback",
+  "eb85d32a57cfc392": "Automatic fallback",
+  "08c9d9151bfc273d": "Delete preset",
+  "c74313977a7079a9": ["Fast modell ", ["model"], " · ", ["provider"]],
+  "6dc72b0eb3094f4f": ["Automatiskt · ", ["chain"]],
+  "9bf55ab9c179f875": "Aktivera en leverantör för att välja modell.",
+  "1cb299a4af14d5e7": ["Resonemang för ", ["tier"]],
+  "ebe3256c0f89f1a3": "Standardnivå",
+  "dbae0341abf8c874": "Standardval",
+  "357272861f901914": ["Återställ ", ["tier"], " till automatiskt val"],
+  "1cce9eedbacabd07": "Dirigering av agenter",
+  "1fab27b9237d0ed8": ["Agenter · ", ["mode"]],
+  "d22b8c76a948336a": "Ekonomi",
+  "68988f2797beec94": "Kvalitet",
   "5b64e8bec77304dd": "Kör leverantörskommando",
   "e9be2b28ba668425": [["scope"], "-färdighet"],
   "574819fc38a37ad1": "Kör leverantörsfärdighet",
@@ -13656,7 +13703,17 @@
   "ec4bf0bce12d6b9c": "Länkar...",
   "3e42814d5a07cf27": "Länka",
   "2fa87a620c5db1e0": "Länka pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " vill merga in i ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill merga in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Kunde inte spara underhållaråtkomst",
   "0132728080519974": [
     "Kunde inte kopiera länken till ",
@@ -14630,6 +14687,7 @@
   ],
   "878157f103d02582": "Läge för Markdown-redigeraren",
   "52c1065afd9755da": "Skriv",
+  "a375dcd0b23c850d": "Förhandsvisning",
   "40c823d072934fae": "Förhandsvisning",
   "af62cbfbc072050b": "Inget att förhandsvisa.",
   "981bf38a0194ba8d": "Öppet ärende",
@@ -15314,7 +15372,14 @@
   "90084d8fffa782d8": "Länkad av dig",
   "d7ed527e069220cf": "Skapad från den här tråden",
   "8f6d43742110dd63": "Länkad av agenten",
-  "a3d03da7c8b9912e": ["länkad", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "länkad",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
   "3d6039f3e56f6448": "Väntar på värdens status",
@@ -15346,10 +15411,24 @@
   "5f029a6440de2840": "Länkade objekt är inte tillgängliga",
   "f4c3f09d10b451b3": "Trådens miljö är inte tillgänglig.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " länkad"], "other": [["count"], " länkade"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " länkad"],
+        "other": [["count"], " länkade"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " öppen"], "other": [["count"], " öppna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen"],
+        "other": [["count"], " öppna"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter",
   "15a560968264b0ed": "Öppna",
@@ -16031,7 +16110,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -23662,8 +23750,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
@@ -23687,11 +23788,21 @@
     " i inställningarna för versionshantering."
   ],
   "a21254b9f28477f8": [["label"], "-konto för ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Den här inloggningen är inte längre inloggad, så ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " använder standardkontot."
   ],
   "4e1b110c75783939": "Ta bort åsidosättning",

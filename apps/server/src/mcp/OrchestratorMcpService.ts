@@ -156,6 +156,12 @@ import {
   taskPrompt,
 } from "./delegatedTaskModes.ts";
 import {
+  isKnownWorkerPreset,
+  routeDelegation,
+  workerFallbackMode,
+  workerPins,
+} from "@t3tools/shared/delegationRouter";
+import {
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
   MAX_WAIT_TIMEOUT_MS,
@@ -3381,11 +3387,73 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      const cwd = yield* parentWorkspaceCwd(parent);
+      let requested = input.target;
+      if (
+        input.router &&
+        requested?.providerInstanceId === undefined &&
+        requested?.driverKind === undefined &&
+        requested?.model === undefined &&
+        requested?.options === undefined &&
+        !isRetryOfAcceptedDelegation
+      ) {
+        const settings = yield* serverSettings.getSettings.pipe(
+          Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+        );
+        const capable = yield* loadOrchestrationCapableInstanceIds();
+        const eligible = withWorkspaceModels(providers, cwd)
+          .filter(
+            (provider) =>
+              providerConstraints(provider, capable.has(provider.instanceId)).length === 0 &&
+              resolveProjectProviderInstanceEnabled(
+                settings,
+                parent.thread.projectId,
+                provider.instanceId,
+              ),
+          )
+          .map((provider) => ({
+            ...provider,
+            models: visibleModels(
+              provider,
+              settings.providerModelPreferences?.[provider.instanceId],
+            ),
+          }));
+        if (!isKnownWorkerPreset(settings.delegationModels, input.router.mode)) {
+          return yield* failure(
+            "model_unavailable",
+            `Unknown worker preset "${input.router.mode}".`,
+          );
+        }
+        const pins = workerPins(settings.delegationModels, input.router.mode);
+        const pin =
+          (input.role === "review" ? pins.review : undefined) ?? pins[input.router.difficulty];
+        requested = pin
+          ? {
+              providerInstanceId: pin.instanceId,
+              model: pin.model,
+              options: pin.options ?? [],
+            }
+          : routeDelegation(
+              {
+                mode: workerFallbackMode(settings.delegationModels, input.router.mode),
+                difficulty: input.router.difficulty,
+              },
+              input.role,
+              eligible,
+              parent.thread.modelSelection.instanceId,
+            );
+        if (!requested) {
+          return yield* failure(
+            "model_unavailable",
+            "No eligible model supports this route and reasoning level. Check orchestrator_capabilities or choose an explicit target.",
+          );
+        }
+      }
       const target = yield* resolveTargetRechecking({
         parent,
-        target: input.target,
+        target: requested,
         providers,
-        cwd: yield* parentWorkspaceCwd(parent),
+        cwd,
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });

@@ -242,6 +242,7 @@
       "types": "./src/Struct.ts",
       "import": "./src/Struct.ts"
     },
+    "./delegationRouter": "./src/delegationRouter.ts",
     "./serverSettings": {
       "types": "./src/serverSettings.ts",
       "import": "./src/serverSettings.ts"

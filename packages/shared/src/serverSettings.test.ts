@@ -1,4 +1,12 @@
 import {
+  createCustomWorkerPresetId,
+  economyCandidates,
+  resolveDelegationMode,
+  workerCandidates,
+  workerFallbackMode,
+  workerPins,
+} from "./delegationRouter.ts";
+import {
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
   ProviderDriverKind,
@@ -86,6 +94,63 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("selects Google, OpenAI, Claude, and fallback candidates for each Economy tier", () => {
+    const tiers = [
+      ["trivial", "antigravity", "gemini-helium", "medium"],
+      ["easy", "antigravity", "gemini-helium", "medium"],
+      ["medium", "antigravity", "gemini-helium", "medium"],
+      ["hard", "antigravity", "gemini-4-neon", "medium"],
+      ["expert", "antigravity", "gemini-4-neon", "xhigh"],
+      ["review", "antigravity", "gemini-4-neon", "medium"],
+    ] as const;
+    for (const [tier, provider, model, effort] of tiers) {
+      expect(workerCandidates("economy", tier)[0]).toEqual([provider, model, effort]);
+      const drivers = new Set(workerCandidates("economy", tier).map(([driver]) => driver));
+      expect(drivers.has("antigravity")).toBe(true);
+      expect(drivers.has("codex")).toBe(true);
+      expect(drivers.has("claudeAgent")).toBe(true);
+    }
+    expect(economyCandidates("review").find((point) => point?.key === "max")?.cents).toBe(823);
+  });
+
+  it("keeps legacy pins for untouched presets and honors an empty preset reset", () => {
+    const easy = createModelSelection(ProviderInstanceId.make("codex"), "worker");
+    const { delegationModels } = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      delegationModels: { easy, fast: {}, economy: { easy: { ...easy, model: "cheaper" } } },
+    });
+    expect(workerPins(delegationModels, "quality")).toEqual({ easy });
+    expect(workerPins(delegationModels, "fast")).toEqual({});
+    expect(workerPins(delegationModels, "economy").easy?.model).toBe("cheaper");
+  });
+  it("removes worker pins without changing the default routing mode", () => {
+    const pinned = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      delegationMode: "fast",
+      delegationModels: { easy: createModelSelection(ProviderInstanceId.make("codex"), "worker") },
+    });
+    expect(pinned.delegationModels.easy?.model).toBe("worker");
+    const cleared = applyServerSettingsPatch(pinned, { delegationModels: {} });
+    expect(cleared.delegationModels).toEqual({});
+    expect(cleared.delegationMode).toBe("fast");
+  });
+  it("supports custom worker presets, slug ids, fallback modes, and stale mode cleanup", () => {
+    const easy = createModelSelection(ProviderInstanceId.make("codex"), "worker");
+    const id = createCustomWorkerPresetId("My Local Stack!", ["fast", "my-local-stack"]);
+    expect(id).toBe("my-local-stack-2");
+    expect(createCustomWorkerPresetId("Fast", [])).toBe("fast-2");
+    expect(createCustomWorkerPresetId("高速", [])).toBe("custom");
+    const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      delegationMode: id,
+      delegationModels: {
+        custom: [{ id, name: "My Local Stack!", fallback: "quality", models: { easy } }],
+      },
+    });
+    expect(workerPins(settings.delegationModels, id)).toEqual({ easy });
+    expect(workerFallbackMode(settings.delegationModels, id)).toBe("quality");
+    expect(resolveDelegationMode(settings)).toBe(id);
+    expect(resolveDelegationMode(settings, "deleted-preset")).toBe(id);
+    const removed = applyServerSettingsPatch(settings, { delegationModels: {} });
+    expect(resolveDelegationMode(removed)).toBe("off");
+  });
   it("translates a shipped client's idle compaction switch into a mode", () => {
     const off = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { idleCompaction: "off" });
     expect([off.idleCompaction, off.compactIdleThreads]).toEqual(["off", false]);

@@ -445,6 +445,180 @@ describe("EnvironmentProviderSettings instance removal", () => {
       }),
     );
   });
+  it("shows the saved worker and effort when its model disappears", async () => {
+    await setup();
+    state.settings = {
+      ...state.settings,
+      delegationMode: "economy",
+      delegationModels: {
+        economy: {
+          easy: {
+            instanceId: codexId,
+            model: "missing-worker",
+            options: [{ id: "reasoningEffort", value: "high" }],
+          },
+        },
+      },
+    };
+    await setProviders([provider()]);
+    await using _screen = await render(panel());
+    await expect.element(page.getByText("high", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Easy", exact: true }))
+      .toHaveTextContent("missing-worker");
+  });
+
+  it("previews automatic fallback and edits the pinned worker effort", async () => {
+    await setup();
+    const easy = { instanceId: codexId, model: "gpt-6-luna" };
+    state.settings = {
+      ...state.settings,
+      delegationMode: "economy",
+      delegationModels: { economy: { easy, hard: { ...easy, instanceId: customId } } },
+    };
+    const luna: ServerProvider = {
+      ...provider(),
+      models: [
+        {
+          slug: easy.model,
+          name: "Luna",
+          isCustom: false,
+          capabilities: {
+            optionDescriptors: [
+              {
+                id: "reasoningEffort",
+                label: "Reasoning",
+                type: "select",
+                options: [
+                  { id: "low", label: "Low" },
+                  { id: "high", label: "High" },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    };
+    await setProviders([
+      {
+        ...luna,
+        instanceId: customId,
+        enabled: false,
+        models: luna.models.map((model) => ({ ...model, name: "Offline Luna" })),
+      },
+      luna,
+    ]);
+    await using _screen = await render(panel());
+    await expect
+      .element(page.getByRole("button", { name: "Trivial", exact: true }))
+      .toHaveTextContent("Luna");
+    await userEvent.click(page.getByText("Automatic · 4", { exact: true }).first());
+    await expect
+      .element(page.getByRole("listitem").filter({ hasText: "Luna" }).first())
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("listitem").filter({ hasText: "Offline Luna" }))
+      .not.toBeInTheDocument();
+    await expect.element(page.getByText("Unavailable", { exact: true }).first()).toBeVisible();
+    await userEvent.click(page.getByRole("combobox", { name: "Easy effort" }));
+    await userEvent.click(page.getByRole("option", { name: "High", exact: true }));
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      delegationModels: {
+        economy: {
+          hard: { ...easy, instanceId: customId },
+          easy: { ...easy, options: [{ id: "reasoningEffort", value: "high" }] },
+        },
+      },
+    });
+  });
+
+  it("sets worker routing and pins an easy-task model on the selected environment", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using _screen = await render(panel());
+    await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
+    await userEvent.click(page.getByRole("option", { name: "Economy", exact: true }));
+    expect(state.updateSettings).toHaveBeenCalledWith({ delegationMode: "economy" });
+    await userEvent.click(page.getByRole("combobox", { name: "Edit preset" }));
+    await userEvent.click(page.getByRole("option", { name: "Economy", exact: true }));
+    await userEvent.click(page.getByText("Automatic · 4", { exact: true }).first());
+    await expect
+      .element(page.getByText("opencode-go/muse-ember-1.1", { exact: true }).first())
+      .toBeVisible();
+    await expect.element(page.getByText("gpt-6-luna", { exact: true }).first()).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Easy", exact: true }));
+    await userEvent.click(page.getByRole("option", { name: /Chosen/ }).first());
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      delegationModels: { economy: { easy: { instanceId: codexId, model: "chosen" } } },
+    });
+  });
+
+  it("creates, renames, pins, and deletes a custom worker preset", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using _screen = await render(panel());
+    const syncPatch = async (patch: Record<string, unknown>) => {
+      state.settings = { ...state.settings, ...patch };
+      await setProviders([provider()]);
+    };
+
+    await userEvent.click(page.getByRole("button", { name: "New", exact: true }));
+    await userEvent.fill(page.getByRole("textbox", { name: "New preset name" }), "Local Stack");
+    await userEvent.click(page.getByRole("button", { name: "Create", exact: true }));
+    const created = {
+      delegationModels: {
+        custom: [{ id: "local-stack", name: "Local Stack", fallback: "fast" as const, models: {} }],
+      },
+    };
+    expect(state.updateSettings).toHaveBeenCalledWith(created);
+    await syncPatch(created);
+
+    const nameInput = page.getByRole("textbox", { name: "Preset name" });
+    await expect.element(nameInput).toHaveValue("Local Stack");
+    await userEvent.clear(nameInput);
+    await userEvent.fill(nameInput, "Team Stack");
+    await userEvent.keyboard("{Enter}");
+    const renamed = {
+      delegationModels: {
+        custom: [{ id: "local-stack", name: "Team Stack", fallback: "fast" as const, models: {} }],
+      },
+    };
+    expect(state.updateSettings).toHaveBeenLastCalledWith(renamed);
+    await syncPatch(renamed);
+
+    await userEvent.click(page.getByRole("button", { name: "Easy", exact: true }));
+    await userEvent.click(page.getByRole("option", { name: /Chosen/ }).first());
+    const pinned = {
+      delegationModels: {
+        custom: [
+          {
+            id: "local-stack",
+            name: "Team Stack",
+            fallback: "fast" as const,
+            models: { easy: { instanceId: codexId, model: "chosen" } },
+          },
+        ],
+      },
+    };
+    expect(state.updateSettings).toHaveBeenLastCalledWith(pinned);
+
+    // Remount so the non-reactive settings mock also updates DelegationModePicker.
+    state.settings = { ...state.settings, ...pinned };
+    await using _reopened = await render(panel());
+
+    await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }).last());
+    await userEvent.click(page.getByRole("option", { name: "Team Stack", exact: true }));
+    expect(state.updateSettings).toHaveBeenLastCalledWith({ delegationMode: "local-stack" });
+
+    state.settings = { ...state.settings, delegationMode: "local-stack" };
+    await setProviders([provider()]);
+    await userEvent.click(page.getByRole("button", { name: "Delete preset" }).first());
+    expect(state.updateSettings).toHaveBeenLastCalledWith({
+      delegationModels: {},
+      delegationMode: "off",
+    });
+  });
+
   it("lets a provider manager without settings access turn on automatic CLI updates", async () => {
     await setup();
     state.canWriteSettings = false;
