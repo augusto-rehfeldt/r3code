@@ -68,7 +68,8 @@ import {
 
 const CHANNEL_CHANGE_RETRY_DELAY = Duration.seconds(1);
 const CHANNEL_CHANGE_RETRIES = 30;
-const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
+const AUTO_UPDATE_STARTUP_DELAY = "1 second";
+const AUTO_UPDATE_RESUME_DELAY = "15 seconds";
 const AUTO_UPDATE_POLL_INTERVAL = "1 hour";
 const AUTO_UPDATE_RETRY_DELAY = "2 minutes";
 const UPDATE_CHECK_WAIT = Duration.seconds(90);
@@ -1267,7 +1268,13 @@ export const make = Effect.gen(function* () {
 
   const startUpdatePollers: Effect.Effect<void, never, Scope.Scope> = Effect.gen(function* () {
     yield* forkPoller("startup", (poll) =>
-      Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(Effect.andThen(poll)),
+      Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(
+        Effect.andThen(
+          Ref.get(updateStateRef).pipe(
+            Effect.flatMap((state) => (state.checkedAt === null ? poll : Effect.void)),
+          ),
+        ),
+      ),
     );
     yield* forkPoller("poll", (poll) =>
       Effect.sleep(AUTO_UPDATE_POLL_INTERVAL).pipe(Effect.andThen(poll), Effect.forever),
@@ -1279,7 +1286,7 @@ export const make = Effect.gen(function* () {
     });
     yield* forkPoller("resume", (poll) =>
       Queue.take(resumes).pipe(
-        Effect.andThen(Effect.sleep(AUTO_UPDATE_STARTUP_DELAY)),
+        Effect.andThen(Effect.sleep(AUTO_UPDATE_RESUME_DELAY)),
         Effect.andThen(poll),
         Effect.forever,
       ),
@@ -1594,7 +1601,9 @@ export const make = Effect.gen(function* () {
       );
 
       yield* electronUpdater.setAutoDownload(false);
-      yield* electronUpdater.setAutoInstallOnAppQuit(false);
+      yield* electronUpdater.setAutoInstallOnAppQuit(
+        !manualInstall && environment.platform !== "darwin",
+      );
       yield* applyAutoUpdaterChannel(settings.updateChannel);
       yield* electronUpdater.setDisableDifferentialDownload(
         isArm64HostRunningIntelBuild(environment.runtimeInfo),

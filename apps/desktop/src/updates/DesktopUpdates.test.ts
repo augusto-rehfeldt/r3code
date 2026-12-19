@@ -199,8 +199,9 @@ describe("DesktopUpdates", () => {
       Effect.gen(function* () {
         const updates = yield* DesktopUpdates.DesktopUpdates;
         yield* updates.configure;
+        assert.isFalse(harness.autoInstallOnAppQuit());
 
-        yield* TestClock.adjust("15 seconds");
+        yield* TestClock.adjust("1 second");
         assert.equal(harness.checkCount(), 1);
         assert.equal((yield* updates.getState).downloadedVersion, "1.2.4");
 
@@ -224,6 +225,17 @@ describe("DesktopUpdates", () => {
         assert.equal(harness.checkCount(), 3);
         assert.equal(harness.downloadCount(), 2);
         assert.equal(harness.quitAndInstalls(), 1);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("enables auto-install on quit for Windows builds", () => {
+    const harness = makeHarness({ platform: "win32" });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.isTrue(harness.autoInstallOnAppQuit());
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
