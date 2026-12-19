@@ -1,3 +1,4 @@
+import { ModelLimitWarning, useModelLimit } from "./ModelLimitWarning";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   type ProviderInstanceId,
@@ -298,9 +299,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const allModelNames = selectedEntries
     ? selectedEntries.map((selection) => selection.fullLabel).join(", ") || gt`Choose models`
     : undefined;
+  const limitLabel = useModelLimit(
+    selectedEntries ? undefined : activeEntry?.snapshot,
+    selectedModel?.slug ?? props.model,
+  );
   const triggerTooltipContent = [
     props.triggerLabel ?? allModelNames ?? triggerLabel,
     props.triggerDetail,
+    limitLabel,
     shortcutLabel,
   ]
     .filter(Boolean)
@@ -388,6 +394,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             aria-label={[
               props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel,
               props.triggerDetail,
+              limitLabel,
             ]
               .filter(Boolean)
               .join(", ")}
@@ -475,6 +482,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               {triggerText}
             </SharedTooltipTrigger>
           )}
+          {limitLabel && <ModelLimitWarning label={limitLabel} />}
           {props.triggerSuffix}
           {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
             <Badge variant="outline" size="sm">

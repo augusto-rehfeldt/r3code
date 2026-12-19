@@ -106,6 +106,7 @@ import { IntervalSecondsField } from "./IntervalSecondsField";
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
 import { useSecretSources } from "./SecretSourceInput";
 import { TextGeneratorsSettings } from "./TextGeneratorsSettings";
+import { DelegationSettings } from "./DelegationSettings";
 import { UsageProviderSettings } from "./UsageProviderSettings";
 import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetupSection";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
@@ -387,6 +388,7 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
       !target.scoped &&
       (searchTargetId === searchableSetting("provider-health-check-interval").id ||
         searchTargetId === searchableSetting("provider-auto-update").id ||
+        searchTargetId === searchableSetting("worker-routing").id ||
         searchTargetId === searchableSetting("usage-providers").id) &&
       !selectedEnvironmentCanRenderSettings &&
       searchableEnvironmentId !== undefined
@@ -1162,6 +1164,11 @@ export function EnvironmentProviderSettings({
         </SettingsGroup>
       </SettingsSection>
 
+      <DelegationSettings
+        environmentId={environmentId}
+        providers={serverProviders}
+        disabled={readOnly || !canManageProviders}
+      />
       <UsageProviderSettings
         key={environmentId}
         environmentId={environmentId}

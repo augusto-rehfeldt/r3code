@@ -1,3 +1,4 @@
+import { economyCandidates, workerCandidates, workerPins } from "./delegationRouter.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
@@ -86,6 +87,41 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("selects the requested Economy model and effort for each tier", () => {
+    const tiers = [
+      ["trivial", "opencode", "opencode-go/muse-ember-1.1", "max", 5],
+      ["easy", "opencode", "opencode-go/muse-ember-1.1", "max", 5],
+      ["medium", "antigravity", "gemini-helium", "medium", undefined],
+      ["hard", "antigravity", "gemini-4-neon", "medium", undefined],
+      ["expert", "codex", "gpt-6.3-astra", "medium", 159],
+      ["review", "codex", "gpt-6.3-astra", "medium", 159],
+    ] as const;
+    for (const [tier, provider, model, effort, cents] of tiers) {
+      expect(economyCandidates(tier)[0]?.cents).toBe(cents);
+      expect(workerCandidates("economy", tier)[0]).toEqual([provider, model, effort]);
+    }
+    expect(economyCandidates("review")[1]?.cents).toBe(823);
+  });
+
+  it("keeps legacy pins for untouched presets and honors an empty preset reset", () => {
+    const easy = createModelSelection(ProviderInstanceId.make("codex"), "worker");
+    const { delegationModels } = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      delegationModels: { easy, fast: {}, economy: { easy: { ...easy, model: "cheaper" } } },
+    });
+    expect(workerPins(delegationModels, "quality")).toEqual({ easy });
+    expect(workerPins(delegationModels, "fast")).toEqual({});
+    expect(workerPins(delegationModels, "economy").easy?.model).toBe("cheaper");
+  });
+  it("removes worker pins without changing the default routing mode", () => {
+    const pinned = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      delegationMode: "fast",
+      delegationModels: { easy: createModelSelection(ProviderInstanceId.make("codex"), "worker") },
+    });
+    expect(pinned.delegationModels.easy?.model).toBe("worker");
+    const cleared = applyServerSettingsPatch(pinned, { delegationModels: {} });
+    expect(cleared.delegationModels).toEqual({});
+    expect(cleared.delegationMode).toBe("fast");
+  });
   it("translates a shipped client's idle compaction switch into a mode", () => {
     const off = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { idleCompaction: "off" });
     expect([off.idleCompaction, off.compactIdleThreads]).toEqual(["off", false]);

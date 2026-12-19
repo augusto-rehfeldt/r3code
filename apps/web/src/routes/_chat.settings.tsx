@@ -1,3 +1,4 @@
+import { APP_BASE_NAME, APP_VERSION } from "../branding";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
@@ -163,6 +164,9 @@ function SettingsContentLayout() {
           <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
             <SettingsBreadcrumb pathname={pathname} />
             <div className="ms-auto flex shrink-0 items-center gap-1">
+              <span className="me-2 hidden text-xs text-muted-foreground tabular-nums sm:inline">
+                {APP_BASE_NAME} {APP_VERSION}
+              </span>
               {pathname === "/settings/general" ? (
                 <RestoreDeviceDefaultsButton
                   onRestored={() => setRestoreSignal((value) => value + 1)}

@@ -1231,6 +1231,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                   getModelDisabledReason?.(model.instanceId, model.slug) ?? null;
                 return (
                   <ModelListRow
+                    provider={entryByInstanceId.get(model.instanceId)?.snapshot}
                     key={modelKey}
                     index={index}
                     slug={model.slug}
