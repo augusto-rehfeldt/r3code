@@ -7873,6 +7873,12 @@
   "bc5ec5a92e253965": "Anpassat…",
   "0dd9c50df357f591": ["Markera som oläst (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Ta bort (", ["count"], ")"],
+  "1b5f720f65e3c99e": [
+    "Markera ”",
+    ["title"],
+    "” som klar medan den fortfarande arbetar eller väntar?"
+  ],
+  "dba6ff8f03d58226": "Dess agent fortsätter köras; att markera som klar tar bara bort tråden från din lista.",
   "0deb66c028bd202e": [
     [
       "count",
