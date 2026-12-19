@@ -89,16 +89,16 @@ describe("fallbackTextGenerationModelSelection", () => {
 describe("serverSettings helpers", () => {
   it("selects the requested Economy model and effort for each tier", () => {
     const tiers = [
-      ["trivial", "opencode-go/muse-ember-1.1", "max", 5],
-      ["easy", "opencode-go/muse-ember-1.1", "max", 5],
-      ["medium", "gemini-helium", "xhigh", undefined],
-      ["hard", "gemini-4-neon", "xhigh", undefined],
-      ["expert", "gpt-6.3-astra", "ultra", undefined],
-      ["review", "gpt-6.3-astra", "ultra", undefined],
+      ["trivial", "opencode", "opencode-go/muse-ember-1.1", "max", 5],
+      ["easy", "opencode", "opencode-go/muse-ember-1.1", "max", 5],
+      ["medium", "antigravity", "gemini-helium", "medium", undefined],
+      ["hard", "antigravity", "gemini-4-neon", "medium", undefined],
+      ["expert", "codex", "gpt-6.3-astra", "medium", 159],
+      ["review", "codex", "gpt-6.3-astra", "medium", 159],
     ] as const;
-    for (const [tier, model, effort, cents] of tiers) {
+    for (const [tier, provider, model, effort, cents] of tiers) {
       expect(economyCandidates(tier)[0]?.cents).toBe(cents);
-      expect(workerCandidates("economy", tier)[0]?.slice(1)).toEqual([model, effort]);
+      expect(workerCandidates("economy", tier)[0]).toEqual([provider, model, effort]);
     }
     expect(economyCandidates("review")[1]?.cents).toBe(823);
   });

@@ -14,8 +14,10 @@ const models = {
   terra: ["codex", "gpt-6.1-terra", "medium"],
   ultra: ["codex", "gpt-6.3-astra", "ultra"],
   helium: ["antigravity", "gemini-helium", "xhigh"],
+  heliumMedium: ["antigravity", "gemini-helium", "medium"],
   astra: ["codex", "gpt-6.3-astra", "medium"],
   neon: ["antigravity", "gemini-4-neon", "xhigh"],
+  neonMedium: ["antigravity", "gemini-4-neon", "medium"],
   max: ["codex", "gpt-6.3-astra", "max"],
   fable: ["claudeAgent", "claude-fable-5-2", "max"],
 } as const;
@@ -33,10 +35,10 @@ const routes = {
   economy: {
     trivial: ["ember", "luna"],
     easy: ["ember", "luna"],
-    medium: ["helium", "terra", "ember"],
-    hard: ["neon", "astra", "terra"],
-    expert: ["ultra", "max", "astra"],
-    review: ["ultra", "max", "astra"],
+    medium: ["heliumMedium", "helium", "terra", "ember"],
+    hard: ["neonMedium", "neon", "astra", "terra"],
+    expert: ["astra", "max", "ultra"],
+    review: ["astra", "max", "ultra"],
   },
   fast: {
     trivial: ["helium", "luna"],
