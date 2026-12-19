@@ -42,7 +42,7 @@ describe("summarizeThreadTokenUsage", () => {
           origin: "provider_native",
           providerThreadId: "worker",
           title: "Review",
-          usage: { inputTokens: 24, outputTokens: 6 },
+          usage: { inputTokens: 24, cachedInputTokens: 3, outputTokens: 6 },
         },
       ],
     } as unknown as Projection);
