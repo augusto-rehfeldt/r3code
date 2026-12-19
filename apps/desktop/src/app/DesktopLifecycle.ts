@@ -22,6 +22,7 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopState from "./DesktopState.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
+import { spawnApplyLocalUpdate } from "../updates/localUpdate.ts";
 
 export class DesktopLifecycleRelaunchError extends Schema.TaggedError<DesktopLifecycleRelaunchError>()(
   "DesktopLifecycleRelaunchError",
@@ -188,6 +189,14 @@ function handleBeforeQuit(
     void runEffect(
       Effect.gen(function* () {
         const electronApp = yield* ElectronApp.ElectronApp;
+        const environment = yield* DesktopEnvironment.DesktopEnvironment;
+        if (!environment.isDevelopment) {
+          spawnApplyLocalUpdate({
+            resourcesPath: environment.resourcesPath,
+            platform: environment.platform,
+            pid: process.pid,
+          });
+        }
         yield* electronApp.quit;
       }).pipe(Effect.withSpan("desktop.lifecycle.quitAfterShutdown")),
     );
@@ -237,11 +246,33 @@ export const make = DesktopLifecycle.of({
         yield* electronApp.exit(75);
         return;
       }
+      const execPath = channelSwitch?.execPath ?? (yield* HostProcess.ExecutablePath);
+      if (
+        !environment.isDevelopment &&
+        !channelSwitch &&
+        environment.platform === "win32" &&
+        spawnApplyLocalUpdate({
+          resourcesPath: environment.resourcesPath,
+          platform: environment.platform,
+          pid: process.pid,
+          relaunchExe: execPath,
+        })
+      ) {
+        yield* electronApp.exit(0);
+        return;
+      }
+      if (!environment.isDevelopment && !channelSwitch && environment.platform !== "win32") {
+        spawnApplyLocalUpdate({
+          resourcesPath: environment.resourcesPath,
+          platform: environment.platform,
+          pid: process.pid,
+        });
+      }
       // Startup already acted on the app link that launched it; passing it on replays it.
       const appLinkPrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}:`;
       const args = yield* HostProcess.Arguments;
       yield* electronApp.relaunch({
-        execPath: channelSwitch?.execPath ?? (yield* HostProcess.ExecutablePath),
+        execPath,
         args: channelSwitch
           ? []
           : args.slice(1).filter((arg) => !arg.toLowerCase().startsWith(appLinkPrefix)),

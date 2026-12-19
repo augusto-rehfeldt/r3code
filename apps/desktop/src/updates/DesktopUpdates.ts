@@ -65,6 +65,7 @@ import {
   reduceDesktopUpdateStateOnUpdateAvailable,
   resolveNotAppliedInstallVersion,
 } from "./updateMachine.ts";
+import { readStagedLocalUpdate, spawnApplyLocalUpdate } from "./localUpdate.ts";
 
 const CHANNEL_CHANGE_RETRY_DELAY = Duration.seconds(1);
 const CHANNEL_CHANGE_RETRIES = 30;
@@ -697,6 +698,20 @@ export const make = Effect.gen(function* () {
     }
 
     const check = Effect.gen(function* () {
+      const stagedLocal = !manualInstall ? readStagedLocalUpdate(environment.resourcesPath) : null;
+      if (stagedLocal !== null) {
+        const checkedAt = yield* currentIsoTimestamp;
+        yield* setState({
+          ...reduceDesktopUpdateStateOnDownloadComplete(state, stagedLocal.version),
+          checkedAt,
+        });
+        yield* Ref.set(lastCheckFailedRef, false);
+        yield* logUpdaterInfo("staged local update ready", {
+          reason,
+          version: stagedLocal.version,
+        });
+        return true;
+      }
       // An offer stays on screen while re-checking, so finding it again changes nothing.
       if (!isOffered(state)) {
         yield* setState(reduceDesktopUpdateStateOnCheckStart(state, yield* currentIsoTimestamp));
@@ -1133,6 +1148,18 @@ export const make = Effect.gen(function* () {
           if (Option.isSome(preparation.error)) {
             yield* handleUpdaterError(preparation.error.value);
             return { accepted: true, completed: false, failed: true, busy: false };
+          }
+          const stagedLocal = readStagedLocalUpdate(environment.resourcesPath);
+          if (stagedLocal !== null && state.downloadedVersion === stagedLocal.version) {
+            spawnApplyLocalUpdate({
+              resourcesPath: environment.resourcesPath,
+              platform: environment.platform,
+              pid: process.pid,
+              relaunchExe: process.execPath,
+            });
+            return yield* Effect.sync(() => {
+              process.exit(0);
+            });
           }
           yield* electronUpdater.quitAndInstall({
             isSilent: true,
