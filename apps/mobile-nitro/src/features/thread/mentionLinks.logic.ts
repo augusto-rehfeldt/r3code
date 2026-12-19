@@ -33,6 +33,7 @@ const MODEL_CHIP_ICON = "context-chip-icons/bot.png";
 const PROVIDER_CHIPS: Readonly<Record<string, { readonly accent?: string }>> = {
   claudeAgent: { accent: "#D97757" },
   codex: {},
+  commandCode: {},
   cursor: {},
   fx: {},
   kiro: { accent: "#9046FF" },
