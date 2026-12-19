@@ -228,3 +228,52 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
     }
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
+
+it.effect("any run or pending background task blocks a desktop app update", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const at = "2026-09-01T00:00:00.000Z";
+    const insertProviderThread = (id: string, pendingBackgroundTasks: ReadonlyArray<object>) =>
+      sql`
+        INSERT INTO orchestration_v2_projection_provider_threads (
+          provider_thread_id, thread_id, provider, status, updated_at, payload_json
+        ) VALUES (
+          ${id}, ${`thread-${id}`}, 'claudeAgent', 'idle', ${at},
+          ${JSON.stringify({ status: "idle", pendingBackgroundTasks })}
+        )
+      `;
+
+    yield* insertProviderThread("finished", []);
+    yield* sql`INSERT INTO orchestration_v2_projection_runs (
+      run_id, thread_id, ordinal, provider, status, requested_at, payload_json
+    ) VALUES ('run-completed', 'thread-1', 1, 'codex', 'completed', ${at}, '{}')`;
+    // A deleted thread's tasks are never cleared, so they must not hold updates back forever.
+    yield* sql`INSERT INTO orchestration_v2_projection_threads (
+      thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+      created_at, updated_at, deleted_at, payload_json
+    ) VALUES ('thread-deleted-owner', 'project-1', 'deleted', 'claudeAgent', 'full-access',
+      'default', ${at}, ${at}, ${at}, '{}')`;
+    yield* insertProviderThread("deleted-owner", [
+      { kind: "command", taskId: "task-0", command: "vp run dev" },
+    ]);
+    expect(yield* KeepAwake.hasUpdateBlockingWork).toBe(false);
+
+    // A background shell nothing waits on keeps no machine awake, but a restart would kill it.
+    yield* insertProviderThread("dev-server", [
+      { kind: "command", taskId: "task-1", command: "vp run dev" },
+    ]);
+    expect(yield* KeepAwake.hasActiveWork).toBe(false);
+    expect(yield* KeepAwake.hasUpdateBlockingWork).toBe(true);
+    yield* sql`DELETE FROM orchestration_v2_projection_provider_threads WHERE provider_thread_id = 'dev-server'`;
+    expect(yield* KeepAwake.hasUpdateBlockingWork).toBe(false);
+
+    for (const [index, status] of (["queued", "waiting", "running"] as const).entries()) {
+      yield* sql`INSERT INTO orchestration_v2_projection_runs (
+        run_id, thread_id, ordinal, provider, status, requested_at, payload_json
+      ) VALUES (${`run-${status}`}, 'thread-1', ${2 + index}, 'codex', ${status}, ${at}, '{}')`;
+      expect(yield* KeepAwake.hasUpdateBlockingWork).toBe(true);
+      yield* sql`DELETE FROM orchestration_v2_projection_runs WHERE run_id = ${`run-${status}`}`;
+    }
+    expect(yield* KeepAwake.hasUpdateBlockingWork).toBe(false);
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);

@@ -8634,6 +8634,11 @@
   "0e1c64e5095b181a": ["Update ", ["version"], " bereit zum Download"],
   "c45575c537bfaa12": ["Update wird heruntergeladen (", ["percent"], " %)"],
   "2a93fc6963cb16d8": "Update wird heruntergeladen",
+  "d4e169129307de6b": [
+    "Update ",
+    ["version"],
+    " wird installiert, sobald die Aufgaben fertig sind. Klicke, um es trotzdem jetzt zu installieren."
+  ],
   "0290bf8141e1211f": [
     "Installation von ",
     ["version"],
@@ -8655,6 +8660,7 @@
   ],
   "da7dbb06eb0521bc": "Auf dem neuesten Stand",
   "1d45e88138b4a837": "Update bereit zum Herunterladen",
+  "8d022f27ef9e66f7": "Update wird installiert, sobald die Aufgaben fertig sind",
   "f44a122983fb1952": "Update bereit zum Installieren",
   "3ac5c5f3a546423a": [
     "Update ",
@@ -19210,11 +19216,14 @@
   "a03f1edc7c67a30c": "Bestätigung des Updates fehlgeschlagen.",
   "d37284be709c98cf": "Update konnte nicht installiert werden",
   "922783a6b2755f58": "Installation fehlgeschlagen.",
+  "9422eaeb3aefc805": "T3 Code startet zur Installation neu, sobald laufende Aufgaben fertig sind, damit sie nicht unterbrochen werden.",
   "3ef224a6d1edb064": "Es konnte nicht nach Updates gesucht werden",
   "3bd99f4244a51051": "Suche nach Updates fehlgeschlagen.",
   "a2574f8f3909bcee": "Herunterladen",
+  "7311c24940fc0c4d": "Trotzdem jetzt installieren",
   "4785cb44c3a35f8c": "Aktuell",
   "93a0de7f3ff8287b": "Nach Updates suchen",
+  "3eebd596b60f5214": "Update wird installiert, sobald die Aufgaben fertig sind.",
   "68898ceffcc969e0": "Update verfügbar.",
   "074d225fd9ccdd66": "Aktuelle Version der Anwendung.",
   "57c78e9c8d07f649": [

@@ -28,6 +28,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { msg } from "gt-i18n";
 
 import * as DesktopBackendManager from "../backend/DesktopBackendManager.ts";
@@ -64,10 +65,12 @@ import {
   reduceDesktopUpdateStateOnUpdateAvailable,
   resolveNotAppliedInstallVersion,
 } from "./updateMachine.ts";
+import { readStagedLocalUpdate, spawnApplyLocalUpdate } from "./localUpdate.ts";
 
 const CHANNEL_CHANGE_RETRY_DELAY = Duration.seconds(1);
 const CHANNEL_CHANGE_RETRIES = 30;
-const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
+const AUTO_UPDATE_STARTUP_DELAY = "1 second";
+const AUTO_UPDATE_RESUME_DELAY = "15 seconds";
 const AUTO_UPDATE_POLL_INTERVAL = "1 hour";
 const AUTO_UPDATE_RETRY_DELAY = "2 minutes";
 const DOWNLOAD_RETRY_DELAY_MS = 24 * 60 * 60_000;
@@ -81,7 +84,12 @@ type UpdateAction = "check" | "download" | "install" | "install-recovery" | "cha
 
 interface DesktopPreparedUpdateInstallResult extends DesktopUpdateActionResult {
   readonly failed: boolean;
+  /** Running tasks deferred or refused the install. */
+  readonly busy: boolean;
 }
+
+/** What an install does while a backend reports runs or background tasks: wait, refuse, or kill them. */
+export type InstallWhenBusy = "defer" | "refuse" | "install";
 
 const AppUpdateYmlConfig = Schema.Record(Schema.String, Schema.String);
 type AppUpdateYmlConfig = typeof AppUpdateYmlConfig.Type;
@@ -244,6 +252,7 @@ export class DesktopUpdates extends Context.Service<
     readonly install: Effect.Effect<DesktopUpdateActionResult>;
     readonly installPrepared: (
       expectedVersion: string,
+      options?: { readonly whenBusy?: InstallWhenBusy },
     ) => Effect.Effect<DesktopPreparedUpdateInstallResult>;
   }
 >()("@t3tools/desktop/updates/DesktopUpdates") {}
@@ -444,6 +453,11 @@ export const make = Effect.gen(function* () {
   // through such a switch, and never below that release: version order alone cannot tell whether
   // a Stable knows a Nightly's migrations.
   const releaseFloorRef = yield* Ref.make(Option.none<string>());
+  // The downloaded version that installs once no backend reports running tasks.
+  const deferredInstallRef = yield* Ref.make(Option.none<string>());
+  const hasActiveWork = SubscriptionRef.get(desktopState.activeWorkSources).pipe(
+    Effect.map((sources) => sources.size > 0),
+  );
   const updateStateRef = yield* Ref.make<DesktopUpdateState>(
     createInitialDesktopUpdateState(
       environment.appVersion,
@@ -460,10 +474,23 @@ export const make = Effect.gen(function* () {
     Effect.flatMap((state) => electronWindow.sendAll(IpcChannels.UPDATE_STATE_CHANNEL, state)),
   );
 
+  // A deferred install lasts only while its version stays downloaded; the flag follows the ref.
   const setState = (state: DesktopUpdateState): Effect.Effect<void> =>
     stateMutex
       .withPermits(1)(
-        Ref.set(updateStateRef, state).pipe(Effect.andThen(PubSub.publish(stateChanges, state))),
+        Effect.gen(function* () {
+          const { installDeferred: _installDeferred, ...rest } = state;
+          let deferred = yield* Ref.get(deferredInstallRef);
+          if (Option.isSome(deferred) && deferred.value !== state.downloadedVersion) {
+            deferred = Option.none();
+            yield* Ref.set(deferredInstallRef, deferred);
+          }
+          const next: DesktopUpdateState = Option.isSome(deferred)
+            ? { ...rest, installDeferred: true }
+            : rest;
+          yield* Ref.set(updateStateRef, next);
+          yield* PubSub.publish(stateChanges, next);
+        }),
       )
       .pipe(Effect.andThen(emitState));
 
@@ -607,11 +634,11 @@ export const make = Effect.gen(function* () {
     );
 
   // Re-runs admit after each finished action, so a caller waiting on a check decides on its result.
-  const admitAfterCheck = Effect.fn("desktop.updates.admitAfterCheck")(function* (
-    admit: Effect.Effect<"admitted" | "refused" | "wait-for-check">,
-  ) {
+  const admitAfterCheck = Effect.fn("desktop.updates.admitAfterCheck")(function* <
+    A extends "admitted" | "busy",
+  >(admit: Effect.Effect<A | "refused" | "wait-for-check">) {
     const actionCompletions = yield* PubSub.subscribe(finishedUpdateActions);
-    let admission = yield* stateMutex.withPermits(1)(admit);
+    let admission: A | "refused" | "wait-for-check" = yield* stateMutex.withPermits(1)(admit);
     while (admission === "wait-for-check") {
       const finishedAction = yield* PubSub.take(actionCompletions).pipe(
         Effect.timeoutOption(UPDATE_CHECK_WAIT),
@@ -680,6 +707,20 @@ export const make = Effect.gen(function* () {
     }
 
     const check = Effect.gen(function* () {
+      const stagedLocal = !manualInstall ? readStagedLocalUpdate(environment.resourcesPath) : null;
+      if (stagedLocal !== null) {
+        const checkedAt = yield* currentIsoTimestamp;
+        yield* setState({
+          ...reduceDesktopUpdateStateOnDownloadComplete(state, stagedLocal.version),
+          checkedAt,
+        });
+        yield* Ref.set(lastCheckFailedRef, false);
+        yield* logUpdaterInfo("staged local update ready", {
+          reason,
+          version: stagedLocal.version,
+        });
+        return true;
+      }
       // An offer stays on screen while re-checking, so finding it again changes nothing.
       if (!isOffered(state)) {
         yield* setState(reduceDesktopUpdateStateOnCheckStart(state, yield* currentIsoTimestamp));
@@ -1063,7 +1104,10 @@ export const make = Effect.gen(function* () {
   });
 
   let preparingInstall: { error: Option.Option<unknown> } | undefined;
-  const installDownloadedUpdate = (expectedVersion?: string) =>
+  const installDownloadedUpdate = (
+    expectedVersion: string | undefined,
+    whenBusy: InstallWhenBusy,
+  ) =>
     Effect.scoped(
       Effect.gen(function* () {
         const admission = yield* admitAfterCheck(
@@ -1091,13 +1135,30 @@ export const make = Effect.gen(function* () {
               (state.status === "error" &&
                 (state.errorContext === null || state.errorContext === "install"));
             if (!hasInstallableDownload) return "refused" as const;
-            return (yield* tryStartUpdateAction("install"))
-              ? ("admitted" as const)
-              : ("refused" as const);
+            if (whenBusy !== "install" && (yield* hasActiveWork)) {
+              // Set under the state lock, so work ending right after this still finds it.
+              if (whenBusy === "defer") {
+                yield* Ref.set(deferredInstallRef, Option.fromNullishOr(state.downloadedVersion));
+              }
+              return "busy" as const;
+            }
+            if (!(yield* tryStartUpdateAction("install"))) return "refused" as const;
+            yield* Ref.set(deferredInstallRef, Option.none());
+            return "admitted" as const;
           }),
         );
         if (admission === "refused") {
-          return { accepted: false, completed: false, failed: false };
+          return { accepted: false, completed: false, failed: false, busy: false };
+        }
+        if (admission === "busy") {
+          if (whenBusy === "refuse") {
+            return { accepted: false, completed: false, failed: false, busy: true };
+          }
+          yield* updateState((current) => current);
+          yield* logUpdaterInfo("deferring the update install until running tasks finish", {
+            version: expectedVersion,
+          });
+          return { accepted: true, completed: false, failed: false, busy: true };
         }
 
         yield* Ref.set(desktopState.quitting, true);
@@ -1108,7 +1169,11 @@ export const make = Effect.gen(function* () {
           yield* writeUpdateInProgressMarker;
           const state = yield* Ref.get(updateStateRef);
           if (state.downloadedVersion !== null) {
-            if (state.message !== null || state.errorContext !== null) {
+            if (
+              state.message !== null ||
+              state.errorContext !== null ||
+              state.installDeferred === true
+            ) {
               yield* setState(
                 reduceDesktopUpdateStateOnDownloadComplete(state, state.downloadedVersion),
               );
@@ -1147,13 +1212,25 @@ export const make = Effect.gen(function* () {
           yield* prepared;
           if (Option.isSome(preparation.error)) {
             yield* handleUpdaterError(preparation.error.value);
-            return { accepted: true, completed: false, failed: true };
+            return { accepted: true, completed: false, failed: true, busy: false };
+          }
+          const stagedLocal = readStagedLocalUpdate(environment.resourcesPath);
+          if (stagedLocal !== null && state.downloadedVersion === stagedLocal.version) {
+            spawnApplyLocalUpdate({
+              resourcesPath: environment.resourcesPath,
+              platform: environment.platform,
+              pid: process.pid,
+              relaunchExe: process.execPath,
+            });
+            return yield* Effect.sync(() => {
+              process.exit(0);
+            });
           }
           yield* electronUpdater.quitAndInstall({
             isSilent: true,
             isForceRunAfter: true,
           });
-          return { accepted: true, completed: false, failed: false };
+          return { accepted: true, completed: false, failed: false, busy: false };
         }).pipe(
           Effect.catchTags({
             ElectronUpdaterQuitAndInstallError: Effect.fn("desktop.updates.handleInstallFailure")(
@@ -1166,7 +1243,7 @@ export const make = Effect.gen(function* () {
                   isSilent: error.isSilent,
                   isForceRunAfter: error.isForceRunAfter,
                 });
-                return { accepted: true, completed: false, failed: true };
+                return { accepted: true, completed: false, failed: true, busy: false };
               },
             ),
           }),
@@ -1183,7 +1260,7 @@ export const make = Effect.gen(function* () {
                 cause: describeUpdateErrorCause(error.cause),
                 action: error.action,
               });
-              return { accepted: true, completed: false, failed: true };
+              return { accepted: true, completed: false, failed: true, busy: false };
             }),
           ),
         );
@@ -1205,12 +1282,14 @@ export const make = Effect.gen(function* () {
 
   const installWithExpectedVersion = Effect.fn("desktop.updates.install")(function* (
     expectedVersion?: string,
+    whenBusy: InstallWhenBusy = "defer",
   ) {
     if (yield* Ref.get(desktopState.quitting)) {
       return {
         accepted: false,
         completed: false,
         failed: false,
+        busy: false,
         state: yield* Ref.get(updateStateRef),
       };
     }
@@ -1231,17 +1310,16 @@ export const make = Effect.gen(function* () {
           accepted: download.accepted,
           completed: false,
           failed: download.accepted,
+          busy: false,
           state: yield* Ref.get(updateStateRef),
         };
       }
     }
-    const result = yield* installDownloadedUpdate(expectedVersion ?? retainedVersion ?? undefined);
-    return {
-      accepted: result.accepted,
-      completed: result.completed,
-      failed: result.failed,
-      state: yield* Ref.get(updateStateRef),
-    };
+    const result = yield* installDownloadedUpdate(
+      expectedVersion ?? retainedVersion ?? undefined,
+      whenBusy,
+    );
+    return { ...result, state: yield* Ref.get(updateStateRef) };
   });
 
   // A check can fire before the network is back, as right after a wake. It gets one retry.
@@ -1282,7 +1360,13 @@ export const make = Effect.gen(function* () {
 
   const startUpdatePollers: Effect.Effect<void, never, Scope.Scope> = Effect.gen(function* () {
     yield* forkPoller("startup", (poll) =>
-      Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(Effect.andThen(poll)),
+      Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(
+        Effect.andThen(
+          Ref.get(updateStateRef).pipe(
+            Effect.flatMap((state) => (state.checkedAt === null ? poll : Effect.void)),
+          ),
+        ),
+      ),
     );
     yield* forkPoller("poll", (poll) =>
       Effect.sleep(AUTO_UPDATE_POLL_INTERVAL).pipe(Effect.andThen(poll), Effect.forever),
@@ -1294,7 +1378,7 @@ export const make = Effect.gen(function* () {
     });
     yield* forkPoller("resume", (poll) =>
       Queue.take(resumes).pipe(
-        Effect.andThen(Effect.sleep(AUTO_UPDATE_STARTUP_DELAY)),
+        Effect.andThen(Effect.sleep(AUTO_UPDATE_RESUME_DELAY)),
         Effect.andThen(poll),
         Effect.forever,
       ),
@@ -1586,8 +1670,32 @@ export const make = Effect.gen(function* () {
       }
       yield* Ref.set(updaterConfiguredRef, true);
 
+      // A deferred install runs once no backend reports running tasks.
+      yield* SubscriptionRef.changes(desktopState.activeWorkSources).pipe(
+        Stream.map((sources) => sources.size > 0),
+        Stream.changes,
+        Stream.filter((busy) => !busy),
+        Stream.runForEach(() =>
+          Effect.gen(function* () {
+            const deferred = yield* stateMutex.withPermits(1)(
+              Ref.getAndSet(deferredInstallRef, Option.none()),
+            );
+            if (Option.isNone(deferred)) return;
+            yield* logUpdaterInfo("running tasks finished; installing the deferred update", {
+              version: deferred.value,
+            });
+            const result = yield* installWithExpectedVersion(deferred.value);
+            // A refused install leaves the cleared deferral on screen until the next change.
+            if (!result.accepted) yield* updateState((current) => current);
+          }),
+        ),
+        Effect.forkScoped,
+      );
+
       yield* electronUpdater.setAutoDownload(false);
-      yield* electronUpdater.setAutoInstallOnAppQuit(false);
+      yield* electronUpdater.setAutoInstallOnAppQuit(
+        !manualInstall && environment.platform !== "darwin",
+      );
       yield* applyAutoUpdaterChannel(settings.updateChannel);
       yield* electronUpdater.setDisableDifferentialDownload(
         isArm64HostRunningIntelBuild(environment.runtimeInfo),
@@ -1722,9 +1830,11 @@ export const make = Effect.gen(function* () {
     install: installWithExpectedVersion().pipe(
       Effect.map(({ accepted, completed, state }) => ({ accepted, completed, state })),
     ),
-    installPrepared: Effect.fn("DesktopUpdates.installPrepared")(function (expectedVersion) {
-      return installWithExpectedVersion(expectedVersion);
-    }),
+    installPrepared: Effect.fn("DesktopUpdates.installPrepared")(
+      function (expectedVersion, options) {
+        return installWithExpectedVersion(expectedVersion, options?.whenBusy);
+      },
+    ),
   });
 });
 

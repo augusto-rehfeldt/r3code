@@ -807,6 +807,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ),
   layerThreadPullRequestWorker,
   KeepAwake.layer,
+  // Lets the desktop app hold an update install until runs and background tasks finish.
+  DesktopAppUpdate.layerReportActiveWork.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   DelegatedTaskAnalytics.layer,
   Layer.effectDiscard(
     Effect.gen(function* () {

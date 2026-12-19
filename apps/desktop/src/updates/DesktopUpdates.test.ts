@@ -10,6 +10,7 @@ import * as References from "effect/References";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
@@ -198,8 +199,9 @@ describe("DesktopUpdates", () => {
       Effect.gen(function* () {
         const updates = yield* DesktopUpdates.DesktopUpdates;
         yield* updates.configure;
+        assert.isFalse(harness.autoInstallOnAppQuit());
 
-        yield* TestClock.adjust("15 seconds");
+        yield* TestClock.adjust("1 second");
         assert.equal(harness.checkCount(), 1);
         assert.equal((yield* updates.getState).downloadedVersion, "1.2.4");
 
@@ -316,6 +318,17 @@ describe("DesktopUpdates", () => {
         }),
       ).pipe(Effect.provide(harness.layer));
     }).pipe(Effect.provide(TestClock.layer()));
+  });
+
+  it.effect("enables auto-install on quit for Windows builds", () => {
+    const harness = makeHarness({ platform: "win32" });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.isTrue(harness.autoInstallOnAppQuit());
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
   it.effect("keeps an offered update and retries once when a poll fails", () => {
@@ -613,6 +626,85 @@ describe("DesktopUpdates", () => {
       ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
     }),
   );
+
+  it.effect("waits for running tasks before installing, unless forced or remote", () => {
+    const harness = makeHarness();
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        const { activeWorkSources } = yield* DesktopState.DesktopState;
+        yield* updates.configure;
+        harness.emit("update-downloaded", { version: "1.2.4" });
+        yield* flushCallbacks;
+        yield* SubscriptionRef.set(activeWorkSources, new Set(["primary", "wsl:Ubuntu"]));
+
+        // A remote request never waits for, nor kills, running tasks.
+        const remote = yield* updates.installPrepared("1.2.4", { whenBusy: "refuse" });
+        assert.isFalse(remote.accepted);
+        assert.isTrue(remote.busy);
+        assert.isUndefined(remote.state.installDeferred);
+
+        const deferred = yield* updates.installPrepared("1.2.4");
+        assert.isTrue(deferred.accepted);
+        assert.isFalse(deferred.completed);
+        assert.isTrue(deferred.state.installDeferred);
+        assert.isTrue(harness.sentStates.at(-1)?.installDeferred);
+        assert.equal(harness.quitAndInstalls(), 0);
+
+        // One backend finishing is not enough.
+        yield* SubscriptionRef.set(activeWorkSources, new Set(["wsl:Ubuntu"]));
+        yield* flushCallbacks;
+        assert.equal(harness.quitAndInstalls(), 0);
+
+        yield* SubscriptionRef.set(activeWorkSources, new Set());
+        yield* flushCallbacks;
+        assert.equal(harness.quitAndInstalls(), 1);
+        assert.isUndefined((yield* updates.getState).installDeferred);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("a forced install interrupts running tasks", () => {
+    const harness = makeHarness();
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        const { activeWorkSources } = yield* DesktopState.DesktopState;
+        yield* updates.configure;
+        harness.emit("update-downloaded", { version: "1.2.4" });
+        yield* flushCallbacks;
+        yield* SubscriptionRef.set(activeWorkSources, new Set(["primary"]));
+        assert.isTrue((yield* updates.installPrepared("1.2.4")).state.installDeferred);
+
+        const forced = yield* updates.installPrepared("1.2.4", { whenBusy: "install" });
+        assert.isTrue(forced.accepted);
+        assert.isFalse(forced.busy);
+        assert.isUndefined(forced.state.installDeferred);
+        assert.equal(harness.quitAndInstalls(), 1);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("drops a deferred install when another version replaces its download", () => {
+    const harness = makeHarness();
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        const { activeWorkSources } = yield* DesktopState.DesktopState;
+        yield* updates.configure;
+        harness.emit("update-downloaded", { version: "1.2.4" });
+        yield* flushCallbacks;
+        yield* SubscriptionRef.set(activeWorkSources, new Set(["primary"]));
+        assert.isTrue((yield* updates.installPrepared("1.2.4")).state.installDeferred);
+
+        yield* nextPublishedState(() => harness.emit("update-downloaded", { version: "1.2.5" }));
+        assert.isUndefined((yield* updates.getState).installDeferred);
+        yield* SubscriptionRef.set(activeWorkSources, new Set());
+        yield* flushCallbacks;
+        assert.equal(harness.quitAndInstalls(), 0);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
 
   it.effect("marks the backend stop for an install as an update restart", () => {
     let markersAtStop: ReadonlyArray<string> = [];

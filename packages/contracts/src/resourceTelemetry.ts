@@ -524,6 +524,14 @@ export const DesktopTelemetrySetHostPowerIntervals = Schema.Struct({
 export type DesktopTelemetrySetHostPowerIntervals =
   typeof DesktopTelemetrySetHostPowerIntervals.Type;
 
+/** Whether the server has work a desktop update install would kill; the desktop defers installs. */
+export const DesktopTelemetrySetActiveWork = Schema.Struct({
+  version: Schema.Literal(1),
+  type: Schema.Literal("setActiveWork"),
+  active: Schema.Boolean,
+});
+export type DesktopTelemetrySetActiveWork = typeof DesktopTelemetrySetActiveWork.Type;
+
 /** Runs check/download/quit-and-install without local confirmation; the remote RPC click supplies consent. */
 export const DesktopTelemetryRequestDesktopUpdate = Schema.Struct({
   version: Schema.Literal(1),
@@ -568,6 +576,7 @@ export const DesktopTelemetryControlMessage = Schema.Union([
   DesktopTelemetryRevealItemInFolder,
   DesktopTelemetrySetDiagnosticsDemand,
   DesktopTelemetrySetHostPowerIntervals,
+  DesktopTelemetrySetActiveWork,
   DesktopTelemetryRequestDesktopUpdate,
   DesktopTelemetryCommitDesktopUpdate,
   DesktopTelemetryCancelDesktopUpdate,

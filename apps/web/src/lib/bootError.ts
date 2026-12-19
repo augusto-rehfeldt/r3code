@@ -10,6 +10,8 @@ const MAX_ERROR_CHARS = 6_000;
 const COPY_BLOCKED = "Copy was blocked. The text is selected so you can copy it manually.";
 const UPDATE_DOWNLOAD_FAILED = "The update download failed. Try Download update again.";
 const UPDATE_INSTALL_FAILED = "The update install failed. Try Restart to update again.";
+const UPDATE_INSTALL_DEFERRED =
+  "The update will install when running tasks finish. Installing now interrupts them.";
 
 /** The Windows launcher is a `.cmd` run from PowerShell, which needs `&` to run a quoted path. */
 function launcherCommand(launcherPath: string) {
@@ -48,7 +50,10 @@ function updateActionFor(state: DesktopUpdateState | null | undefined) {
     case "downloading":
       return { kind: "downloading", percent: Math.round(state.downloadPercent ?? 0) } as const;
     case "downloaded":
-      return { kind: "install" } as const;
+      // A deferred install waits for running tasks; installing it again forces it.
+      return state.installDeferred === true && state.downloadedVersion !== null
+        ? ({ kind: "install", forceVersion: state.downloadedVersion } as const)
+        : ({ kind: "install" } as const);
     default:
       return null;
   }
@@ -219,14 +224,17 @@ function mountUpdateButton(
     if (action?.kind === "download") button.textContent = "Download update";
     if (action?.kind === "downloading")
       button.textContent = `Downloading update (${action.percent}%)`;
-    if (action?.kind === "install") button.textContent = "Restart to update";
+    if (action?.kind === "install")
+      button.textContent = "forceVersion" in action ? "Install now anyway" : "Restart to update";
     const failure = !action
       ? ""
       : state.errorContext === "download"
         ? UPDATE_DOWNLOAD_FAILED
         : state.errorContext === "install"
           ? UPDATE_INSTALL_FAILED
-          : "";
+          : action.kind === "install" && "forceVersion" in action
+            ? UPDATE_INSTALL_DEFERRED
+            : "";
     if (failure === note.textContent) return;
     note.textContent = failure;
     note.hidden = !failure;
@@ -235,7 +243,9 @@ function mountUpdateButton(
   button.addEventListener("click", () => {
     const run =
       action?.kind === "install"
-        ? bridge.installUpdate()
+        ? "forceVersion" in action
+          ? bridge.installUpdate(action.forceVersion, { force: true })
+          : bridge.installUpdate()
         : action?.kind === "download"
           ? bridge.downloadUpdate()
           : undefined;

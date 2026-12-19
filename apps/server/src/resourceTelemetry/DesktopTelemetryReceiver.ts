@@ -189,6 +189,8 @@ export class DesktopTelemetryReceiver extends Context.Service<
     readonly setDiagnosticsDemand: (
       enabled: boolean,
     ) => Effect.Effect<void, DesktopTelemetryControlError>;
+    /** Tells the desktop parent whether an update install would kill this server's work. */
+    readonly setActiveWork: (active: boolean) => Effect.Effect<void, DesktopTelemetryControlError>;
     /** Tells the desktop parent that the server accepts requests, so it can skip readiness polling. */
     readonly announceServerReady: Effect.Effect<void, DesktopTelemetryControlError>;
     readonly requestDesktopUpdate: (
@@ -745,6 +747,9 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
     health: Ref.get(health),
     subscribeHealth: subscribeBeforeSnapshotWithoutMutex(healthChanges, Ref.get(health)),
     setDiagnosticsDemand,
+    setActiveWork: Effect.fn("DesktopTelemetryReceiver.setActiveWork")(function (active) {
+      return sendControlMessage({ version: 1, type: "setActiveWork", active });
+    }),
     announceServerReady: sendControlMessage({ version: 1, type: "serverReady" }).pipe(
       Effect.withSpan("DesktopTelemetryReceiver.announceServerReady"),
     ),
@@ -822,6 +827,9 @@ export const layerTest = (
           })),
         ),
       setDiagnosticsDemand: Effect.fn("DesktopTelemetryReceiver.setDiagnosticsDemand")(function () {
+        return Effect.void;
+      }),
+      setActiveWork: Effect.fn("DesktopTelemetryReceiver.setActiveWork")(function () {
         return Effect.void;
       }),
       announceServerReady: Effect.void,
