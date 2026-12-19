@@ -8,6 +8,7 @@ import {
 import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@t3tools/provider-core/client";
 import { modelShortName } from "@t3tools/provider-core/modelShortName";
+import { commandCodeClient } from "@t3tools/provider-command-code/client";
 import { cursorClient } from "@t3tools/provider-cursor/client";
 import { fxClient } from "@t3tools/provider-fx/client";
 import { kiroClient } from "@t3tools/provider-kiro/client";
@@ -74,6 +75,7 @@ export const providerClients = makeProviderClientRegistry([
     nativeCommandsShadowSkills: true,
   },
   kiroClient,
+  commandCodeClient,
   museClient,
   piClient,
   acpRegistryClient,
