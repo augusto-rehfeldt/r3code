@@ -89,7 +89,11 @@ const create = (config: Partial<OpenCodeSettings>, http: HttpClient.HttpClient, 
   OpenCodeDriver.create({
     instanceId: ProviderInstanceId.make("opencode-test"),
     displayName: undefined,
-    environment: [],
+    // Keeps the usage read away from the OpenCode sign-in of whoever runs the tests.
+    environment: [
+      { name: "OPENCODE_AUTH_CONTENT", sensitive: true, value: "{}" },
+      { name: "OPENCODE_API_KEY", sensitive: true, value: "" },
+    ],
     enabled,
     usageAccess: Effect.succeed(true),
     config: { ...OpenCodeDriver.defaultConfig(), ...config },
@@ -574,6 +578,7 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
           snapshot?.usageLimits?.windows.map((window) => window.kind),
           ["session", "weekly", "monthly"],
         );
+        assert.strictEqual(snapshot?.auth.label, "OpenCode Go Subscription");
         assert.strictEqual(goUsageReads, 1);
       }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
   );

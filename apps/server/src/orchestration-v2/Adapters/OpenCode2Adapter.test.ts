@@ -2237,6 +2237,14 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           .findLast((t) => t.completedAt !== null)?.turnTokenUsage;
         assert.deepInclude(usage, { usageStatus: "partial", inputTokens: 100, outputTokens: 10 });
         assert.notProperty(usage, "models");
+        // Each step reports the running total before the turn ends.
+        assert.deepInclude(
+          harness
+            .eventsOf("provider_turn.updated")
+            .map((event) => event.providerTurn)
+            .find((t) => t.completedAt === null && t.turnTokenUsage !== undefined)?.turnTokenUsage,
+          { usageStatus: "partial", inputTokens: 100, outputTokens: 10 },
+        );
       }),
   );
 
@@ -3170,15 +3178,17 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         });
         assert.equal((yield* turn.awaitTerminal()).status, "completed");
         assert.equal(prompts.length, 2);
+        const savedPath = (attachment: typeof screenshot | typeof doc) =>
+          resolveAttachmentPath({ attachmentsDir, attachment })!;
         for (const [i, attachment] of [screenshot, chart].entries()) {
-          const path = resolveAttachmentPath({ attachmentsDir, attachment })!;
+          const path = savedPath(attachment);
           assert.deepInclude(prompts[i], {
             text: [
               i === 0 ? "What is in this image?" : "And this one?",
               `[Attached image "${attachment.name}" is saved at: ${path}]`,
-              `[Attached image "missing.png" is saved at: ${attachmentsDir}/${missing.id}.png]`,
-              `[Attached image "diagram.svg" is saved at: ${attachmentsDir}/${unsupported.id}.svg]`,
-              `[Attached file "requirements.pdf" is saved at: ${attachmentsDir}/${doc.id}.pdf]`,
+              `[Attached image "missing.png" is saved at: ${savedPath(missing)}]`,
+              `[Attached image "diagram.svg" is saved at: ${savedPath(unsupported)}]`,
+              `[Attached file "requirements.pdf" is saved at: ${savedPath(doc)}]`,
             ].join("\n\n"),
           });
           if (external) assert.notProperty(prompts[i], "files");

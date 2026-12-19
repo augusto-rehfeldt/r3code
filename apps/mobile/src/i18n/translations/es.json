@@ -1,4 +1,10 @@
 {
+  "eee57f650eb1adb9": ["Espera a que la RAM baje del ", ["percent"], "%"],
+  "33d4f99803a32556": ["La RAM bajó del ", ["percent"], "% a las ", ["time"]],
+  "325bce58566f4181": "reanudación en cola",
+  "f8a67de2016552d7": "el agente se reanudó",
+  "76f71761eb58094a": "el agente terminó",
+  "b4f05b0d79035b0b": "la reanudación falló",
   "50b334d6f70f8d11": "Audio original",
   "e5b62c3f63ffccc9": "Adjunta la grabación sin transcribirla cuando el modelo admita audio.",
   "a412efdadf33bfca": "Este modelo admite audio. Puedes activar el audio original en los ajustes de voz.",

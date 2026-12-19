@@ -423,6 +423,7 @@ const HUB_PROVIDERS = new Map<string, HubProvider>([
         const usage = yield* decodeGrokUsage(yield* call(GROK_USAGE_URL));
         return {
           ...listedIdentity(account),
+          plan: "Grok Subscription",
           usageLimits: grokUsageResponseToLimits(usage, checkedAt),
         };
       }),

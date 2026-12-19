@@ -1828,6 +1828,11 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         http_headers: {},
       });
       assert.equal(config["mcp_servers.remote.enabled"], false);
+      // Plugin servers are missing from `config/read`; a whole disabled entry shadows them.
+      for (const name of ["absent", "cua_repl"]) {
+        assert.deepEqual(config[`mcp_servers.${name}`], { command: "t3-disabled", enabled: false });
+      }
+      assert.isFalse(Object.keys(config).some((key) => key.includes("dotted")));
       assert.deepEqual(config["mcp_servers.linear"], {
         url: "https://mcp.linear.app/mcp",
         http_headers: { Authorization: "Bearer lin" },
@@ -2171,6 +2176,15 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         assert.equal(contextTurn?.runAttemptId, turn.attemptId);
         assert.equal(contextTurn?.tokenUsage?.usedTokens, 15);
         assert.equal(contextTurn?.tokenUsage?.maxTokens, 200_000);
+        assert.deepEqual(contextTurn?.turnTokenUsage, {
+          usageStatus: "partial",
+          usageScope: "main_agent",
+          hasSubagents: false,
+          inputTokens: 10,
+          cachedInputTokens: 2,
+          outputTokens: 5,
+          reasoningTokens: 1,
+        });
         const completed = harness
           .eventsOf("provider_turn.updated")
           .find((event) => event.providerTurn.status === "completed")?.providerTurn;

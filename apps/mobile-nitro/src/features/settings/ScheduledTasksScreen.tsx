@@ -1,4 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  isSpentScheduledTaskCondition,
+  scheduledTaskConditionLabel,
+} from "@t3tools/client-runtime/scheduled-task-condition";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_WEBHOOK_PROMPT,
@@ -145,7 +149,16 @@ function taskSummary(
   resolve: MessageResolver,
   locale: string,
 ): string {
-  const schedule = describeSchedule(task, timeZone, resolve, locale);
+  const condition = scheduledTaskConditionLabel(
+    task,
+    (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+    resolve,
+  );
+  if (isSpentScheduledTaskCondition(task)) return condition ?? "";
+  const schedule =
+    condition === null
+      ? describeSchedule(task, timeZone, resolve, locale)
+      : `${condition} · ${describeSchedule(task, timeZone, resolve, locale)}`;
   if (!task.enabled) return resolve(msg`${{ schedule }} · Paused`);
   return task.nextRunAt
     ? resolve(

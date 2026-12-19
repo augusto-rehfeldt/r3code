@@ -194,6 +194,14 @@ export function ThreadDetailsUsage({
             (driver === provider?.driver && !pool && provider?.displayName?.trim()) ||
             (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`);
           const count = pool?.columns.length ?? 1;
+          const plan = pool
+            ? [...new Set(pool.columns.flatMap(({ account }) => account.plan ?? []))].join(", ")
+            : driver === provider?.driver && provider?.auth.type !== "customEndpoint"
+              ? provider?.auth.label
+              : undefined;
+          const icon = driver ? (
+            <ProviderInstanceIcon driverKind={driver} displayName={label} iconClassName="size-4" />
+          ) : null;
           const [weekly] = weeklyLimits;
           const summary = weekly ? [weekly] : limits.length > 3 ? limits.slice(0, 2) : limits;
           const overflow = (weekly ? weeklyLimits : limits).length - summary.length;
@@ -207,13 +215,18 @@ export function ThreadDetailsUsage({
               className="col-span-3 min-w-0"
             >
               <CollapsibleTrigger render={<ThreadDetailsControl />} className="group/limits">
-                {driver ? (
-                  <ProviderInstanceIcon
-                    driverKind={driver}
-                    displayName={label}
-                    iconClassName="size-4"
-                  />
-                ) : null}
+                {icon && plan ? (
+                  <Tooltip>
+                    <TooltipTrigger delay={150} render={<span className="inline-flex" />}>
+                      {icon}
+                    </TooltipTrigger>
+                    <TooltipPopup side="left" sideOffset={16}>
+                      {plan}
+                    </TooltipPopup>
+                  </Tooltip>
+                ) : (
+                  icon
+                )}
                 <span className="flex min-w-0 items-baseline gap-1.5">
                   <span className="truncate">{label}</span>
                   {weekly ? (

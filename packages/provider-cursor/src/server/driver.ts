@@ -255,7 +255,13 @@ export const CursorDriver: ProviderDriver<
               readCursorUsageLimits(effectiveConfig, {
                 ...processEnv,
                 CURSOR_API_KEY: apiKey,
-              }).pipe(Effect.map((usageLimits) => ({ ...snapshot, usageLimits }))),
+              }).pipe(
+                Effect.map(({ usageLimits, auth: { label } }) => ({
+                  ...snapshot,
+                  auth: label === undefined ? snapshot.auth : { ...snapshot.auth, label },
+                  usageLimits,
+                })),
+              ),
           ),
         ),
       ),

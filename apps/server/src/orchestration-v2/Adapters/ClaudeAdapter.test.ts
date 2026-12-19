@@ -2966,7 +2966,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       });
       assert.equal(h.claude.latestOptions()?.resume, forkedSessionId);
       assert.isUndefined(h.claude.latestOptions()?.sessionId);
-      assert.equal(h.claude.latestOptions()?.cwd, NodePath.resolve("/workspace"));
+      assert.equal(h.claude.latestOptions()?.cwd, "/workspace");
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -4318,9 +4318,10 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "claude-program-" });
-      const link = NodePath.join(root, "claude");
+      // Windows only resolves a binary that has an executable extension.
+      const link = NodePath.join(root, "claude.exe");
       const install = (version: string) => {
-        const file = NodePath.join(root, version);
+        const file = NodePath.join(root, `${version}.exe`);
         NodeFS.writeFileSync(file, "#!/bin/sh\n", { mode: 0o755 });
         NodeFS.rmSync(link, { force: true });
         NodeFS.symlinkSync(file, link);
@@ -5407,6 +5408,67 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("reports a running turn's tokens as each response reports them", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Think, then answer");
+      const start = (id: string) =>
+        F.streamDelta({
+          type: "message_start",
+          message: {
+            id,
+            usage: { input_tokens: 10, cache_read_input_tokens: 1000, output_tokens: 1 },
+          },
+        });
+      const end = (output_tokens: number) =>
+        F.streamDelta({ type: "message_delta", delta: {}, usage: { output_tokens } });
+      const thinking = (estimated_tokens_delta: number) =>
+        ({
+          type: "system",
+          subtype: "thinking_tokens",
+          estimated_tokens: estimated_tokens_delta,
+          estimated_tokens_delta,
+          uuid: "00000000-0000-4000-8000-0000000000aa",
+          session_id: NATIVE_SESSION,
+        }) satisfies SDKMessage;
+      yield* h.claude.emitAll([
+        start("first"),
+        thinking(60),
+        thinking(60),
+        end(300),
+        start("second"),
+        end(40),
+      ]);
+      yield* h.harness.awaitEventOf(
+        "provider_turn.updated",
+        (e) => e.providerTurn.turnTokenUsage?.outputTokens === 340,
+      );
+      // Stopping leaves no result to report usage, so the turn keeps what its responses reported.
+      yield* h.runtime.interruptTurn({
+        providerThread: h.providerThread,
+        providerTurnId: h.lastProviderTurn().id,
+      });
+      assert.equal((yield* h.awaitTerminal(1)).status, "interrupted");
+      const counts = h.harness
+        .eventsOf("provider_turn.updated")
+        .flatMap(({ providerTurn: { turnTokenUsage: usage } }) =>
+          usage?.outputTokens === undefined ? [] : [[usage.inputTokens, usage.outputTokens]],
+        );
+      assert.deepEqual(counts.slice(0, 5), [
+        [1010, 1],
+        [1010, 120],
+        [1010, 300],
+        [2020, 301],
+        [2020, 340],
+      ]);
+      assert.deepInclude(h.lastProviderTurn().turnTokenUsage, {
+        inputTokens: 2020,
+        cachedInputTokens: 2000,
+        outputTokens: 340,
+      });
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   // regression: #15892 #53514 tool non-execution metadata, failed web_search error text, Edit/Write diffs
   it.effect(
     "preserves tool non-execution metadata, WebSearch errors, and Edit/Write diff patches",
@@ -6151,7 +6213,9 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         });
         assert.deepEqual(
           completed.providerTurn.turnTokenUsage?.otherUsage,
-          scenario === "no anchor" ? undefined : { inputTokens: 90_000, outputTokens: 3000 },
+          scenario === "no anchor"
+            ? undefined
+            : { inputTokens: 90_000, cachedInputTokens: 0, outputTokens: 3000 },
         );
       }).pipe(Effect.provide(layerAdapterTest)),
   );
@@ -6341,7 +6405,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
           outputTokens: 1,
           cachedInputTokens: 0,
           cacheCreationTokens: 0,
-          otherUsage: { inputTokens: 0, outputTokens: 0 },
+          otherUsage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
         });
       }).pipe(Effect.provide(layerAdapterTest)),
   );
@@ -8738,7 +8802,17 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         const h = yield* makeClaudeHarness();
         const resetsAt = 1790298600;
         yield* h.startTurn("Run the build in the background.");
-        yield* h.claude.emitAll([wakeTaskStarted, turnOneResult]);
+        const secondTask = { taskId: "blimitwake", toolUseId: "toolu_limit_wake_second" };
+        yield* h.claude.emitAll([
+          wakeTaskStarted,
+          F.taskStarted({
+            ...secondTask,
+            description: WAKE_TASK_DESCRIPTION,
+            isBackgrounded: true,
+            taskType: "local_bash",
+          }),
+          turnOneResult,
+        ]);
         yield* h.awaitTerminal(1);
 
         yield* h.claude.emit(wakeNotification);
@@ -8796,6 +8870,52 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
             e.turnItem.message.includes("This turn is paused until the 5-hour limit"),
         );
         assert.equal(pause.turnItem.type, "system_notice");
+
+        // The CLI does not repeat the rejection, and a wake while it holds never reaches the
+        // model; completing that wake would drop the thread's auto-resume.
+        yield* h.claude.emitAndWait(F.taskNotification({ ...secondTask, summary: WAKE_SUMMARY }));
+        yield* h.claude.emitAndWait(F.init());
+        yield* h.claude.emitAndWait(
+          F.result({
+            result: "",
+            numTurns: 0,
+            origin: { kind: "task-notification" },
+            terminalReason: null,
+          }),
+        );
+        yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: 3 });
+        const limitedWake = yield* h.awaitTerminal(3);
+        assert.equal(limitedWake.status, "failed");
+        if (limitedWake.status !== "failed") return;
+        assert.equal(limitedWake.failure.class, "usage_limit");
+        assert.equal(limitedWake.failure.resetAt, "2026-09-25T01:10:00.000Z");
+
+        // A turn that reaches the model ends the limit; a later no-call wake completes.
+        const thirdTask = { taskId: "bafterlimit", toolUseId: "toolu_after_limit" };
+        yield* h.startTurn("Continue where you left off.", { providerTurnOrdinal: 4 });
+        yield* h.claude.emitAll([
+          F.taskStarted({
+            ...thirdTask,
+            description: WAKE_TASK_DESCRIPTION,
+            isBackgrounded: true,
+            taskType: "local_bash",
+          }),
+          F.assistantText("Resumed."),
+          F.result({ result: "Resumed." }),
+        ]);
+        assert.equal((yield* h.awaitTerminal(4)).status, "completed");
+        yield* h.claude.emitAndWait(F.taskNotification({ ...thirdTask, summary: WAKE_SUMMARY }));
+        yield* h.claude.emitAndWait(F.init());
+        yield* h.claude.emitAndWait(
+          F.result({
+            result: "",
+            numTurns: 0,
+            origin: { kind: "task-notification" },
+            terminalReason: null,
+          }),
+        );
+        yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: 5 });
+        assert.equal((yield* h.awaitTerminal(5)).status, "completed");
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 

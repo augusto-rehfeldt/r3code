@@ -1,3 +1,6 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Fixture paths must match the host path rules the adapter resolves them with.
+import * as NodePath from "node:path";
+
 import { assert, it } from "@effect/vitest";
 import {
   CheckpointId,
@@ -41,10 +44,10 @@ it.effect.each([
       scenario === "a checkpoint recorded before upgrading, followed by a session switch";
     const dir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
     const [oldFile, currentFile, previousForkFile, forkedFile] = [
-      `${dir}/old.jsonl`,
-      `${dir}/current.jsonl`,
-      `${dir}/previous-fork.jsonl`,
-      `${dir}/forked.jsonl`,
+      NodePath.join(dir, "old.jsonl"),
+      NodePath.join(dir, "current.jsonl"),
+      NodePath.join(dir, "previous-fork.jsonl"),
+      NodePath.join(dir, "forked.jsonl"),
     ];
     const oldEntries = [
       sessionMessage("u1", null, "user", 10),

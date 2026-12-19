@@ -155,9 +155,20 @@ export function completeCodexTurnTokenUsage(
   completed: boolean,
   model?: string,
 ): TurnTokenUsage {
-  const usage = state.byTurnId.get(turnId);
+  const usage = codexTurnTokenUsage(state, turnId, completed, model);
   state.byTurnId.delete(turnId);
   if (state.activeTurnId === turnId) state.activeTurnId = undefined;
+  return usage;
+}
+
+/** The turn's usage so far, without ending it; a running turn reads as partial. */
+export function codexTurnTokenUsage(
+  state: CodexTurnTokenUsageState,
+  turnId: string,
+  completed: boolean,
+  model?: string,
+): TurnTokenUsage {
+  const usage = state.byTurnId.get(turnId);
   const models = model === undefined ? {} : { models: [model] };
   if (!usage?.observed) {
     return {

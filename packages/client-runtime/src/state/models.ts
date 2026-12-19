@@ -79,6 +79,9 @@ export type ThreadStructure = Omit<
   readonly visibleTurnItems: ReadonlyArray<ThreadStructureVisibleTurnItem>;
 };
 
+/** Estimated output tokens by provider turn id; a turn with nothing to add is absent. */
+export type LiveOutputTokens = Readonly<Record<string, number>>;
+
 export interface EnvironmentThreadStructure {
   readonly environmentId: EnvironmentId;
   readonly projection: ThreadStructure;

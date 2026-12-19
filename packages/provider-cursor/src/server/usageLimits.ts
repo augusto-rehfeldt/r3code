@@ -27,6 +27,10 @@ const CursorUsageResponse = Schema.Struct({
   ),
 });
 
+const CursorPlanInfoResponse = Schema.Struct({
+  planInfo: Schema.optional(Schema.Struct({ planName: Schema.optional(Schema.String) })),
+});
+
 /** Cursor's dashboard percentages include bonus usage; spend / limit does not. */
 export function cursorUsageResponseToLimits(
   response: typeof CursorUsageResponse.Type,
@@ -87,20 +91,38 @@ export const readCursorUsageLimits = Effect.fn("readCursorUsageLimits")(function
     }
     if (!token) return makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
     const client = yield* HttpClient.HttpClient;
-    const response = yield* client.execute(
-      HttpClientRequest.post(`${endpoint}/aiserver.v1.DashboardService/GetCurrentPeriodUsage`).pipe(
-        HttpClientRequest.bearerToken(token),
-        HttpClientRequest.setHeaders({
-          "connect-protocol-version": "1",
-          "x-cursor-client-type": "cli",
-        }),
-        HttpClientRequest.bodyJsonUnsafe({}),
-      ),
+    const post = (method: string) =>
+      client
+        .execute(
+          HttpClientRequest.post(`${endpoint}/aiserver.v1.DashboardService/${method}`).pipe(
+            HttpClientRequest.bearerToken(token),
+            HttpClientRequest.setHeaders({
+              "connect-protocol-version": "1",
+              "x-cursor-client-type": "cli",
+            }),
+            HttpClientRequest.bodyJsonUnsafe({}),
+          ),
+        )
+        .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
+    const [usage, planName] = yield* Effect.all(
+      [
+        post("GetCurrentPeriodUsage").pipe(
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(CursorUsageResponse)),
+        ),
+        // The plan only names the limits, so failing to read it must not hide them.
+        post("GetPlanInfo").pipe(
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(CursorPlanInfoResponse)),
+          Effect.map((body) => body.planInfo?.planName?.trim()),
+          Effect.timeout("5 seconds"),
+          Effect.orElseSucceed(() => undefined),
+        ),
+      ],
+      { concurrency: "unbounded" },
     );
-    const body = yield* HttpClientResponse.schemaBodyJson(CursorUsageResponse)(
-      yield* HttpClientResponse.filterStatusOk(response),
-    );
-    return cursorUsageResponseToLimits(body, checkedAt);
+    return {
+      usageLimits: cursorUsageResponseToLimits(usage, checkedAt),
+      auth: { label: planName ? `Grok Build ${planName} Subscription` : undefined },
+    };
   }).pipe(
     Effect.timeout("10 seconds"),
     Effect.orElseSucceed(() =>
@@ -109,6 +131,9 @@ export const readCursorUsageLimits = Effect.fn("readCursorUsageLimits")(function
         reason: "probeFailed",
         message: "Grok Build could not read usage limits.",
       }),
+    ),
+    Effect.map((result) =>
+      "usageLimits" in result ? result : { usageLimits: result, auth: { label: undefined } },
     ),
   );
 });

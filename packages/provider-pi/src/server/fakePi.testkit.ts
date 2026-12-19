@@ -1,3 +1,6 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Fixture paths must match the host path rules the adapter resolves them with.
+import * as NodePath from "node:path";
+
 import { ProviderInstanceId } from "@t3tools/contracts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -25,7 +28,9 @@ const decodeJsonLine = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown));
 const encodeJsonLine = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 export const PI_INSTANCE_ID = ProviderInstanceId.make("pi");
-export const FAKE_SESSION_FILE = "/fake/.pi/agent/sessions/--workspace--/0001_abc.jsonl";
+/** Absolute on every platform: the adapter resolves session files, which adds a drive on Windows. */
+export const fakeFile = (name: string) => NodePath.resolve("/fake", name);
+export const FAKE_SESSION_FILE = fakeFile(".pi/agent/sessions/--workspace--/0001_abc.jsonl");
 /** Deliberately outside the valid pid range so a group-kill can never land. */
 const FAKE_PID = 999_999_999;
 /** Pi 1.4.0 rejects every prompt while compaction runs, including steers. */

@@ -1,4 +1,10 @@
 {
+  "eee57f650eb1adb9": ["Czeka, aż RAM spadnie poniżej ", ["percent"], "%"],
+  "33d4f99803a32556": ["RAM spadł poniżej ", ["percent"], "% o ", ["time"]],
+  "325bce58566f4181": "wznowienie w kolejce",
+  "f8a67de2016552d7": "agent wznowiony",
+  "76f71761eb58094a": "agent zakończył",
+  "b4f05b0d79035b0b": "wznowienie nie powiodło się",
   "50b334d6f70f8d11": "Oryginalne audio",
   "e5b62c3f63ffccc9": "Jeśli model obsługuje dźwięk, załącz nagranie zamiast je transkrybować.",
   "a412efdadf33bfca": "Ten model obsługuje dźwięk. W ustawieniach głosu możesz włączyć oryginalne audio.",
