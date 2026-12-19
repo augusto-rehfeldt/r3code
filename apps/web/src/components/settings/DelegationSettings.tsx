@@ -2,6 +2,7 @@ import { useLocation } from "@tanstack/react-router";
 import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
 import {
   economyCandidates,
+  routeDelegation,
   workerReasoning,
   workerPins,
   workerCandidates,
@@ -39,6 +40,28 @@ export function DelegationSettings({
   const entries = providerInstanceEntriesFor(providers, settings, null);
   const options = getCustomModelOptionsByInstance(settings, providers);
   const first = entries[0];
+  const available = providers
+    .filter(
+      (provider) =>
+        entries.some(
+          (entry) => entry.instanceId === provider.instanceId && entry.enabled && entry.isAvailable,
+        ) &&
+        provider.installed &&
+        provider.status !== "error" &&
+        provider.status !== "disabled" &&
+        provider.auth.status !== "unauthenticated",
+    )
+    .map((provider) => {
+      const hidden = settings.providerModelPreferences?.[provider.instanceId]?.hiddenModels;
+      return hidden?.length
+        ? {
+            ...provider,
+            models: provider.models.filter(
+              (model) => model.isCustom || !hidden.includes(model.slug),
+            ),
+          }
+        : provider;
+    });
   const requested = useLocation({ select: (location) => location.state.workerPreset });
   const [editing, setEditing] = useState<WorkerPreset | null>(
     requested === "fast" || requested === "economy" || requested === "quality" ? requested : null,
@@ -128,14 +151,15 @@ export function DelegationSettings({
             return point ? `${label} · ${point.index} · $${(point.cents / 100).toFixed(2)}` : label;
           })
           .join(" → ");
-        const primary = candidates[0];
-        const preferred = entries.find(
-          (provider) =>
-            primary &&
-            provider.driverKind === primary[0] &&
-            provider.models.some((model) => model.slug === primary[1]),
+        const preview = routeDelegation(
+          { mode, difficulty: tier === "review" ? "medium" : tier },
+          tier === "review" ? "review" : undefined,
+          available,
         );
-        const active = pin?.instanceId ?? preferred?.instanceId ?? first?.instanceId;
+        const active = pin?.instanceId ?? preview?.providerInstanceId ?? first?.instanceId;
+        const instance = entries.find((entry) => entry.instanceId === active);
+        const previewModel = instance?.models.find((model) => model.slug === preview?.model);
+        const previewEffort = preview?.options?.[0]?.value;
         return (
           <SettingsRow
             key={tier}
@@ -146,8 +170,21 @@ export function DelegationSettings({
                 {pin ? (
                   <span className="block">
                     {gt`Pinned to ${{ model: pin.model }} · ${{ provider: pin.instanceId }}`}
+                    {" · "}
+                    {effort ?? gt`Default effort`}
                   </span>
-                ) : null}
+                ) : (
+                  <span className="block font-medium text-foreground">
+                    {gt`Preview`} ·{" "}
+                    {preview
+                      ? [
+                          previewModel?.name ?? preview.model,
+                          instance?.displayName ?? preview.providerInstanceId,
+                          previewEffort,
+                        ].join(" · ")
+                      : gt`Unavailable`}
+                  </span>
+                )}
                 {gt`Automatic · ${{ chain }}`}
               </span>
             }

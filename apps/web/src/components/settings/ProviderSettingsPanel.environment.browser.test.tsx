@@ -445,6 +445,50 @@ describe("EnvironmentProviderSettings instance removal", () => {
       }),
     );
   });
+  it("previews automatic fallback and edits the pinned worker effort", async () => {
+    await setup();
+    const easy = { instanceId: codexId, model: "gpt-6-luna" };
+    state.settings = {
+      ...state.settings,
+      delegationMode: "economy",
+      delegationModels: { economy: { easy } },
+    };
+    await setProviders([
+      {
+        ...provider(),
+        models: [
+          {
+            slug: easy.model,
+            name: "Luna",
+            isCustom: false,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "reasoningEffort",
+                  label: "Reasoning",
+                  type: "select",
+                  options: [
+                    { id: "low", label: "Low" },
+                    { id: "high", label: "High" },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ]);
+    await using _screen = await render(panel());
+    await expect.element(page.getByText(/Preview · Luna · .* · low/).first()).toBeVisible();
+    await userEvent.click(page.getByRole("combobox", { name: "Easy effort" }));
+    await userEvent.click(page.getByRole("option", { name: "High", exact: true }));
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      delegationModels: {
+        economy: { easy: { ...easy, options: [{ id: "reasoningEffort", value: "high" }] } },
+      },
+    });
+  });
+
   it("sets worker routing and pins an easy-task model on the selected environment", async () => {
     await setup();
     await setProviders([provider()]);
