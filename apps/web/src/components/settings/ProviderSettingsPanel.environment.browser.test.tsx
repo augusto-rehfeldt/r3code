@@ -445,6 +445,29 @@ describe("EnvironmentProviderSettings instance removal", () => {
       }),
     );
   });
+  it("shows the saved worker and effort when its model disappears", async () => {
+    await setup();
+    state.settings = {
+      ...state.settings,
+      delegationMode: "economy",
+      delegationModels: {
+        economy: {
+          easy: {
+            instanceId: codexId,
+            model: "missing-worker",
+            options: [{ id: "reasoningEffort", value: "high" }],
+          },
+        },
+      },
+    };
+    await setProviders([provider()]);
+    await using _screen = await render(panel());
+    await expect.element(page.getByText(/Pinned to missing-worker .* · high/)).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Easy", exact: true }))
+      .toHaveTextContent("missing-worker");
+  });
+
   it("previews automatic fallback and edits the pinned worker effort", async () => {
     await setup();
     const easy = { instanceId: codexId, model: "gpt-6-luna" };

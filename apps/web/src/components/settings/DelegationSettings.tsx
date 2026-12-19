@@ -46,6 +46,7 @@ export function DelegationSettings({
         entries.some(
           (entry) => entry.instanceId === provider.instanceId && entry.enabled && entry.isAvailable,
         ) &&
+        provider.enabled &&
         provider.installed &&
         provider.status !== "error" &&
         provider.status !== "disabled" &&
@@ -137,7 +138,12 @@ export function DelegationSettings({
           .find((provider) => provider.instanceId === pin?.instanceId)
           ?.models.find((model) => model.slug === pin?.model);
         const reasoning = pinnedModel && workerReasoning(pinnedModel);
-        const effort = pin?.options?.find((option) => option.id === reasoning?.id)?.value;
+        const effort = pin?.options?.find((option) =>
+          reasoning
+            ? option.id === reasoning.id
+            : ["reasoningEffort", "thought_level", "effort", "variant"].includes(option.id),
+        )?.value;
+        const effortLabel = effort === undefined ? gt`Default effort` : String(effort);
         const candidates = workerCandidates(mode, tier);
         const points = mode === "economy" ? economyCandidates(tier) : [];
         const chain = candidates
@@ -171,7 +177,7 @@ export function DelegationSettings({
                   <span className="block">
                     {gt`Pinned to ${{ model: pin.model }} · ${{ provider: pin.instanceId }}`}
                     {" · "}
-                    {effort ?? gt`Default effort`}
+                    {effortLabel}
                   </span>
                 ) : (
                   <span className="block font-medium text-foreground">
@@ -203,7 +209,7 @@ export function DelegationSettings({
                     disabled={disabled || !first}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                     triggerAriaLabel={labels[tier]}
-                    {...(!pin ? { triggerLabel: gt`Choose model` } : {})}
+                    triggerLabel={pin ? pinnedModel?.name || pin.model : gt`Choose model`}
                     onInstanceModelChange={(instanceId, model) =>
                       save({ ...pins, [tier]: { instanceId, model } })
                     }
@@ -227,7 +233,7 @@ export function DelegationSettings({
                     <SelectTrigger size="sm" aria-label={gt`${{ tier: labels[tier] }} effort`}>
                       <SelectValue>
                         {reasoning.options.find((option) => option.id === effort)?.label ??
-                          gt`Default effort`}
+                          effortLabel}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectPopup align="end">
