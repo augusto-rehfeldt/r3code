@@ -929,6 +929,7 @@ export function ThreadTopStatusLabel(props: {
 }
 
 type SidebarThreadRowProps = {
+  resourceWait?: import("@t3tools/contracts").ResourceWait | undefined;
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
@@ -1175,13 +1176,28 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     : null;
 
   const nextScheduledRunAt = useNextScheduledRunAt(thread.environmentId, thread.id);
-  const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
-    thread,
-    lastVisitedAt,
-    props.wokeAt,
-    gt,
-    nextScheduledRunAt,
-  );
+  const {
+    isUnread,
+    status,
+    isWoke,
+    topStatus: normalStatus,
+  } = resolveSidebarThreadStatus(thread, lastVisitedAt, props.wokeAt, gt, nextScheduledRunAt);
+  const guard = normalStatus?.icon === "connection" ? undefined : props.resourceWait;
+  const stopped = guard?.reason === "abort" || guard?.reason === "timeout";
+  const topStatus = guard
+    ? {
+        label:
+          guard.reason === "ram"
+            ? gt`Waiting · RAM ≤ ${{ limit: guard.limit }}%`
+            : guard.reason === "lock"
+              ? gt`Waiting · heavy job lock`
+              : guard.reason === "abort"
+                ? gt`Blocked · RAM > ${{ limit: guard.limit }}%`
+                : gt`Blocked · wait expired`,
+        icon: stopped ? ("failed" as const) : ("waiting" as const),
+        className: stopped ? "text-destructive" : "text-muted-foreground",
+      }
+    : normalStatus;
   const shouldRecede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -1695,11 +1711,33 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </SharedTooltipTrigger>
     ) : null;
   // The status takes the time's place, wherever the layout puts the time.
-  const statusNode = pendingSync ? (
-    <PendingSyncLabel />
-  ) : topStatus ? (
-    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
-  ) : null;
+  const statusNode =
+    guard && topStatus ? (
+      <SharedTooltipTrigger
+        render={
+          <span className={cn("inline-flex items-center gap-1 text-xs", topStatus.className)} />
+        }
+        side="top"
+        label={
+          stopped
+            ? gt`Stopped. Restart required.`
+            : gt`Resumes automatically when the resource is available.`
+        }
+      >
+        <TopStatusIcon icon={topStatus.icon} />
+        {topStatus.label}
+        {!stopped && (
+          <WorkingDuration
+            environmentId={thread.environmentId}
+            startedAt={new Date(guard.since).toISOString()}
+          />
+        )}
+      </SharedTooltipTrigger>
+    ) : pendingSync ? (
+      <PendingSyncLabel />
+    ) : topStatus ? (
+      <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+    ) : null;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "projectIcon":

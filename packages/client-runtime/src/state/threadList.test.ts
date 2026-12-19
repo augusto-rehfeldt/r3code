@@ -19,6 +19,19 @@ function shell(id: string, snoozedUntil: string | null): EnvironmentThreadShell 
 }
 
 describe("partitionThreadList", () => {
+  it("keeps a guard stop visible after the agent returns", () => {
+    const thread = { ...shell("resource", null), runtime: null };
+    const input = {
+      threads: [thread],
+      now: "2026-04-10T12:00:00.000Z",
+      workingShelfEnabled: true,
+      resourceWaiting: () => true,
+    };
+    expect(partitionThreadList(input).waitingThreads).toEqual([thread]);
+    expect(partitionThreadList({ ...input, isWorking: () => true }).waitingThreads).toEqual([
+      thread,
+    ]);
+  });
   it("orders snoozed threads by wake time, missing or invalid wakes first, ties in input order", () => {
     const partition = partitionThreadList({
       threads: [
