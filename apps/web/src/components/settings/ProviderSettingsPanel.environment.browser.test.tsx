@@ -553,6 +553,72 @@ describe("EnvironmentProviderSettings instance removal", () => {
     });
   });
 
+  it("creates, renames, pins, and deletes a custom worker preset", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using _screen = await render(panel());
+    const syncPatch = async (patch: Record<string, unknown>) => {
+      state.settings = { ...state.settings, ...patch };
+      await setProviders([provider()]);
+    };
+
+    await userEvent.click(page.getByRole("button", { name: "New", exact: true }));
+    await userEvent.fill(page.getByRole("textbox", { name: "New preset name" }), "Local Stack");
+    await userEvent.click(page.getByRole("button", { name: "Create", exact: true }));
+    const created = {
+      delegationModels: {
+        custom: [{ id: "local-stack", name: "Local Stack", fallback: "fast" as const, models: {} }],
+      },
+    };
+    expect(state.updateSettings).toHaveBeenCalledWith(created);
+    await syncPatch(created);
+
+    const nameInput = page.getByRole("textbox", { name: "Preset name" });
+    await expect.element(nameInput).toHaveValue("Local Stack");
+    await userEvent.clear(nameInput);
+    await userEvent.fill(nameInput, "Team Stack");
+    await userEvent.keyboard("{Enter}");
+    const renamed = {
+      delegationModels: {
+        custom: [{ id: "local-stack", name: "Team Stack", fallback: "fast" as const, models: {} }],
+      },
+    };
+    expect(state.updateSettings).toHaveBeenLastCalledWith(renamed);
+    await syncPatch(renamed);
+
+    await userEvent.click(page.getByRole("button", { name: "Easy", exact: true }));
+    await userEvent.click(page.getByRole("option", { name: /Chosen/ }).first());
+    const pinned = {
+      delegationModels: {
+        custom: [
+          {
+            id: "local-stack",
+            name: "Team Stack",
+            fallback: "fast" as const,
+            models: { easy: { instanceId: codexId, model: "chosen" } },
+          },
+        ],
+      },
+    };
+    expect(state.updateSettings).toHaveBeenLastCalledWith(pinned);
+
+    // Remount so the non-reactive settings mock also updates DelegationModePicker.
+    state.settings = { ...state.settings, ...pinned };
+    await using _reopened = await render(panel());
+
+    await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }).last());
+    await userEvent.click(page.getByRole("option", { name: "Team Stack", exact: true }));
+    expect(state.updateSettings).toHaveBeenLastCalledWith({ delegationMode: "local-stack" });
+
+    state.settings = { ...state.settings, delegationMode: "local-stack" };
+    await setProviders([provider()]);
+    await userEvent.click(page.getByRole("button", { name: "Delete preset" }).first());
+    expect(state.updateSettings).toHaveBeenLastCalledWith({
+      delegationModels: {},
+      delegationMode: "off",
+    });
+  });
+
   it("lets a provider manager without settings access turn on automatic CLI updates", async () => {
     await setup();
     state.canWriteSettings = false;

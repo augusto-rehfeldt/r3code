@@ -44,7 +44,7 @@ import {
   ProviderOptionSelections,
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { DelegationMode } from "./composerContext.ts";
+import { BuiltinDelegationMode, DelegationMode, DelegationPresetId } from "./composerContext.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
@@ -1480,7 +1480,18 @@ export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string 
   return JSON.stringify([approval.projectId, approval.instanceId, approval.server, approval.tool]);
 }
 
-const DelegationTiers = Schema.Struct({
+export const MAX_CUSTOM_WORKER_PRESETS = 20;
+export const CUSTOM_WORKER_PRESET_NAME_MAX_CHARS = 64;
+const RESERVED_CUSTOM_WORKER_PRESET_IDS = new Set(["off", "fast", "economy", "quality", "inherit"]);
+
+export const CustomWorkerPresetId = DelegationPresetId.check(
+  Schema.makeFilter((id) => !RESERVED_CUSTOM_WORKER_PRESET_IDS.has(id.toLowerCase()), {
+    message: "Custom preset id cannot use a reserved preset name.",
+  }),
+);
+export type CustomWorkerPresetId = typeof CustomWorkerPresetId.Type;
+
+export const DelegationTiers = Schema.Struct({
   trivial: Schema.optionalKey(ModelSelection),
   easy: Schema.optionalKey(ModelSelection),
   medium: Schema.optionalKey(ModelSelection),
@@ -1488,12 +1499,30 @@ const DelegationTiers = Schema.Struct({
   expert: Schema.optionalKey(ModelSelection),
   review: Schema.optionalKey(ModelSelection),
 });
+export type DelegationTiers = typeof DelegationTiers.Type;
+
+export const CustomWorkerPreset = Schema.Struct({
+  id: CustomWorkerPresetId,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(CUSTOM_WORKER_PRESET_NAME_MAX_CHARS)),
+  fallback: Schema.optionalKey(BuiltinDelegationMode),
+  models: DelegationTiers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+});
+export type CustomWorkerPreset = typeof CustomWorkerPreset.Type;
 
 const DelegationModels = Schema.Struct({
   ...DelegationTiers.fields,
   fast: Schema.optionalKey(DelegationTiers),
   economy: Schema.optionalKey(DelegationTiers),
   quality: Schema.optionalKey(DelegationTiers),
+  custom: Schema.optionalKey(
+    Schema.Array(CustomWorkerPreset).check(
+      Schema.isMaxLength(MAX_CUSTOM_WORKER_PRESETS),
+      Schema.makeFilter(
+        (presets) => new Set(presets.map((preset) => preset.id)).size === presets.length,
+        { message: "Custom worker preset ids must be unique." },
+      ),
+    ),
+  ),
 });
 
 export const ServerSettings = Schema.Struct({

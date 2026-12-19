@@ -1,8 +1,13 @@
-import type {
-  OrchestratorMcpDelegateTaskInput,
-  OrchestratorMcpTarget,
-  ServerProvider,
-  ServerSettings,
+import {
+  WORKER_PRESET_ID_MAX_CHARS,
+  type BuiltinDelegationMode,
+  type CustomWorkerPreset,
+  type DelegationMode,
+  type DelegationTiers,
+  type OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpTarget,
+  type ServerProvider,
+  type ServerSettings,
 } from "@t3tools/contracts";
 
 type Route = NonNullable<OrchestratorMcpDelegateTaskInput["router"]>;
@@ -31,6 +36,9 @@ const frontier = [
   { key: "max", index: 1428, cents: 823 },
 ] as const;
 
+export const BUILTIN_WORKER_PRESETS = ["fast", "economy", "quality"] as const;
+export type BuiltinWorkerPreset = BuiltinDelegationMode;
+
 const routes = {
   economy: {
     trivial: ["ember", "luna"],
@@ -57,23 +65,92 @@ const routes = {
     review: ["max", "neon"],
   },
 } as const satisfies Record<
-  Route["mode"],
+  BuiltinWorkerPreset,
   Record<Route["difficulty"] | "review", readonly (keyof typeof models)[]>
 >;
 
 export type WorkerPreset = Route["mode"];
 export type WorkerTier = keyof typeof routes.fast;
 
-export function workerPins(settings: ServerSettings["delegationModels"], mode: WorkerPreset) {
-  const { fast, economy, quality, ...legacy } = settings;
-  return { fast, economy, quality }[mode] ?? legacy;
+const RESERVED_PRESET_IDS = new Set(["off", "fast", "economy", "quality", "inherit"]);
+
+export function isBuiltinWorkerPreset(mode: string): mode is BuiltinWorkerPreset {
+  return mode === "fast" || mode === "economy" || mode === "quality";
+}
+
+export function customWorkerPresets(
+  settings: ServerSettings["delegationModels"] | undefined,
+): ReadonlyArray<CustomWorkerPreset> {
+  return settings?.custom ?? [];
+}
+
+export function findCustomWorkerPreset(
+  settings: ServerSettings["delegationModels"] | undefined,
+  mode: string,
+): CustomWorkerPreset | undefined {
+  return customWorkerPresets(settings).find((preset) => preset.id === mode);
+}
+
+export function isKnownWorkerPreset(
+  settings: ServerSettings["delegationModels"] | undefined,
+  mode: string,
+): boolean {
+  return isBuiltinWorkerPreset(mode) || findCustomWorkerPreset(settings, mode) !== undefined;
+}
+
+export function resolveDelegationMode(
+  settings: Pick<ServerSettings, "delegationMode" | "delegationModels">,
+  threadOverride?: DelegationMode,
+): DelegationMode {
+  const isValid = (mode: DelegationMode | undefined): mode is DelegationMode =>
+    mode !== undefined && (mode === "off" || isKnownWorkerPreset(settings.delegationModels, mode));
+  if (isValid(threadOverride)) return threadOverride;
+  return isValid(settings.delegationMode) ? settings.delegationMode : "off";
+}
+
+export function createCustomWorkerPresetId(name: string, existingIds: Iterable<string>): string {
+  const taken = new Set(RESERVED_PRESET_IDS);
+  for (const id of existingIds) {
+    taken.add(id.toLowerCase());
+  }
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const base = (slug || "custom").slice(0, WORKER_PRESET_ID_MAX_CHARS);
+  if (!taken.has(base)) return base;
+  for (let suffix = 2; ; suffix += 1) {
+    const tail = `-${suffix}`;
+    const candidate = `${base.slice(0, WORKER_PRESET_ID_MAX_CHARS - tail.length)}${tail}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+export function workerPins(
+  settings: ServerSettings["delegationModels"],
+  mode: WorkerPreset,
+): DelegationTiers {
+  if (isBuiltinWorkerPreset(mode)) {
+    const { fast, economy, quality, custom: _custom, ...legacy } = settings;
+    return { fast, economy, quality }[mode] ?? legacy;
+  }
+  return findCustomWorkerPreset(settings, mode)?.models ?? {};
+}
+
+export function workerFallbackMode(
+  settings: ServerSettings["delegationModels"] | undefined,
+  mode: WorkerPreset,
+): BuiltinWorkerPreset {
+  if (isBuiltinWorkerPreset(mode)) return mode;
+  return findCustomWorkerPreset(settings, mode)?.fallback ?? "economy";
 }
 
 export function economyCandidates(tier: WorkerTier) {
   return routes.economy[tier].map((key) => frontier.find((point) => point.key === key));
 }
 
-export function workerCandidates(mode: WorkerPreset, tier: WorkerTier) {
+export function workerCandidates(mode: BuiltinWorkerPreset, tier: WorkerTier) {
   return routes[mode][tier].map((key) => models[key]);
 }
 
@@ -86,7 +163,7 @@ export function workerReasoning(entry: ServerProvider["models"][number]) {
 }
 
 export function routeDelegation(
-  route: Route,
+  route: { readonly mode: BuiltinWorkerPreset; readonly difficulty: Route["difficulty"] },
   role: OrchestratorMcpDelegateTaskInput["role"],
   providers: readonly ServerProvider[],
   preferredInstance?: string,

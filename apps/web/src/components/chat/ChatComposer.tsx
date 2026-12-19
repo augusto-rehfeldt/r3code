@@ -155,6 +155,8 @@ import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threa
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
+import { isKnownWorkerPreset } from "@t3tools/shared/delegationRouter";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useSetDelegationMode } from "./DelegationModePicker";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
@@ -857,6 +859,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const isEditingQueuedMessage = editingQueuedAttachments !== null;
   const applyThreadModelPick = useApplyThreadModelPick();
   const setDelegationMode = useSetDelegationMode(environmentId, scopedThreadKey(routeThreadRef));
+  const delegationModels = useEnvironmentSettings(
+    environmentId,
+    (settings) => settings.delegationModels,
+  );
   const composerDraft = useComposerThreadDraft(composerDraftTarget);
   const composerDraftTargetKeyRef = useRef("");
   const committedComposerDraftTargetRef = useRef(composerDraftTarget);
@@ -2621,7 +2627,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (item.type === "slash-command") {
       if (item.command.startsWith("router-")) {
         const mode = item.command.slice("router-".length);
-        if (mode !== "off" && mode !== "fast" && mode !== "economy" && mode !== "quality") return;
+        if (mode !== "off" && !isKnownWorkerPreset(delegationModels, mode)) return;
         if (
           applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
             expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),

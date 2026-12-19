@@ -155,7 +155,12 @@ import {
   runtimeModeRank,
   taskPrompt,
 } from "./delegatedTaskModes.ts";
-import { routeDelegation, workerPins } from "@t3tools/shared/delegationRouter";
+import {
+  isKnownWorkerPreset,
+  routeDelegation,
+  workerFallbackMode,
+  workerPins,
+} from "@t3tools/shared/delegationRouter";
 import {
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
@@ -3409,6 +3414,12 @@ const make = Effect.gen(function* () {
               settings.providerModelPreferences?.[provider.instanceId],
             ),
           }));
+        if (!isKnownWorkerPreset(settings.delegationModels, input.router.mode)) {
+          return yield* failure(
+            "model_unavailable",
+            `Unknown worker preset "${input.router.mode}".`,
+          );
+        }
         const pins = workerPins(settings.delegationModels, input.router.mode);
         const pin =
           (input.role === "review" ? pins.review : undefined) ?? pins[input.router.difficulty];
@@ -3419,7 +3430,10 @@ const make = Effect.gen(function* () {
               options: pin.options ?? [],
             }
           : routeDelegation(
-              input.router,
+              {
+                mode: workerFallbackMode(settings.delegationModels, input.router.mode),
+                difficulty: input.router.difficulty,
+              },
               input.role,
               eligible,
               parent.thread.modelSelection.instanceId,

@@ -34,7 +34,7 @@ export type ComposerSlashCommand =
   | "btw"
   | "clear"
   | "fork"
-  | `router-${"fast" | "economy" | "quality" | "off"}`;
+  | `router-${string}`;
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 export function isPathSuggestionCurrent(

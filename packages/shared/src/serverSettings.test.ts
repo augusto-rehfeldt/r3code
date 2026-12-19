@@ -1,4 +1,11 @@
-import { economyCandidates, workerCandidates, workerPins } from "./delegationRouter.ts";
+import {
+  createCustomWorkerPresetId,
+  economyCandidates,
+  resolveDelegationMode,
+  workerCandidates,
+  workerFallbackMode,
+  workerPins,
+} from "./delegationRouter.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
@@ -121,6 +128,25 @@ describe("serverSettings helpers", () => {
     const cleared = applyServerSettingsPatch(pinned, { delegationModels: {} });
     expect(cleared.delegationModels).toEqual({});
     expect(cleared.delegationMode).toBe("fast");
+  });
+  it("supports custom worker presets, slug ids, fallback modes, and stale mode cleanup", () => {
+    const easy = createModelSelection(ProviderInstanceId.make("codex"), "worker");
+    const id = createCustomWorkerPresetId("My Local Stack!", ["fast", "my-local-stack"]);
+    expect(id).toBe("my-local-stack-2");
+    expect(createCustomWorkerPresetId("Fast", [])).toBe("fast-2");
+    expect(createCustomWorkerPresetId("高速", [])).toBe("custom");
+    const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      delegationMode: id,
+      delegationModels: {
+        custom: [{ id, name: "My Local Stack!", fallback: "quality", models: { easy } }],
+      },
+    });
+    expect(workerPins(settings.delegationModels, id)).toEqual({ easy });
+    expect(workerFallbackMode(settings.delegationModels, id)).toBe("quality");
+    expect(resolveDelegationMode(settings)).toBe(id);
+    expect(resolveDelegationMode(settings, "deleted-preset")).toBe(id);
+    const removed = applyServerSettingsPatch(settings, { delegationModels: {} });
+    expect(resolveDelegationMode(removed)).toBe("off");
   });
   it("translates a shipped client's idle compaction switch into a mode", () => {
     const off = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { idleCompaction: "off" });

@@ -1,17 +1,41 @@
 import { useLocation } from "@tanstack/react-router";
-import { ProviderDriverKind, type EnvironmentId, type ServerProvider } from "@t3tools/contracts";
 import {
+  CUSTOM_WORKER_PRESET_NAME_MAX_CHARS,
+  MAX_CUSTOM_WORKER_PRESETS,
+  ProviderDriverKind,
+  type DelegationTiers,
+  type EnvironmentId,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import {
+  BUILTIN_WORKER_PRESETS,
+  createCustomWorkerPresetId,
+  customWorkerPresets,
   economyCandidates,
+  findCustomWorkerPreset,
+  isBuiltinWorkerPreset,
+  isKnownWorkerPreset,
   routeDelegation,
-  workerReasoning,
-  workerPins,
   workerCandidates,
+  workerFallbackMode,
+  workerPins,
+  workerReasoning,
+  type BuiltinWorkerPreset,
   type WorkerPreset,
 } from "@t3tools/shared/delegationRouter";
-import { ChevronDownIcon, ChevronRightIcon, PinIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, PinIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { useState } from "react";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import { useGT } from "gt-react";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
@@ -45,15 +69,97 @@ export function DelegationSettings({
   const first = entries[0];
   const requested = useLocation({ select: (location) => location.state.workerPreset });
   const [editing, setEditing] = useState<WorkerPreset | null>(
-    requested === "fast" || requested === "economy" || requested === "quality" ? requested : null,
+    requested && requested !== "off" ? requested : null,
   );
-  const mode = editing ?? (settings.delegationMode === "off" ? "fast" : settings.delegationMode);
-  const modes = { fast: gt`Fast`, economy: gt`Economy`, quality: gt`Quality` };
+  const [creating, setCreating] = useState(false);
+  const [newPresetName, setNewPresetName] = useState("");
+  const customPresets = customWorkerPresets(settings.delegationModels);
+  const mode: WorkerPreset =
+    editing && isKnownWorkerPreset(settings.delegationModels, editing)
+      ? editing
+      : settings.delegationMode !== "off" &&
+          isKnownWorkerPreset(settings.delegationModels, settings.delegationMode)
+        ? settings.delegationMode
+        : "fast";
+  const activeCustom = findCustomWorkerPreset(settings.delegationModels, mode);
+  const fallbackMode = workerFallbackMode(settings.delegationModels, mode);
+  const builtinModes: Record<BuiltinWorkerPreset, string> = {
+    fast: gt`Fast`,
+    economy: gt`Economy`,
+    quality: gt`Quality`,
+  };
+  const modeLabel = isBuiltinWorkerPreset(mode) ? builtinModes[mode] : (activeCustom?.name ?? mode);
   const pins = workerPins(settings.delegationModels, mode);
-  const save = (next: typeof pins) =>
+  const save = (next: DelegationTiers) => {
+    if (isBuiltinWorkerPreset(mode)) {
+      update({
+        delegationModels: { ...settings.delegationModels, [mode]: next },
+      });
+      return;
+    }
     update({
-      delegationModels: { ...settings.delegationModels, [mode]: next },
+      delegationModels: {
+        ...settings.delegationModels,
+        custom: customPresets.map((preset) =>
+          preset.id === mode ? { ...preset, models: next } : preset,
+        ),
+      },
     });
+  };
+  const createPreset = () => {
+    const trimmed = newPresetName.trim();
+    if (!trimmed || disabled || customPresets.length >= MAX_CUSTOM_WORKER_PRESETS) return;
+    const id = createCustomWorkerPresetId(
+      trimmed,
+      customPresets.map((preset) => preset.id),
+    );
+    const nextCustom = [
+      ...customPresets,
+      { id, name: trimmed, fallback: fallbackMode, models: {} },
+    ];
+    update({
+      delegationModels: { ...settings.delegationModels, custom: nextCustom },
+    });
+    setEditing(id);
+    setCreating(false);
+    setNewPresetName("");
+  };
+  const renameActiveCustom = (nextName: string) => {
+    if (!activeCustom || disabled) return;
+    const trimmed = nextName.trim();
+    if (!trimmed || trimmed === activeCustom.name) return;
+    update({
+      delegationModels: {
+        ...settings.delegationModels,
+        custom: customPresets.map((preset) =>
+          preset.id === activeCustom.id ? { ...preset, name: trimmed } : preset,
+        ),
+      },
+    });
+  };
+  const changeActiveCustomFallback = (nextFallback: BuiltinWorkerPreset) => {
+    if (!activeCustom || disabled || nextFallback === fallbackMode) return;
+    update({
+      delegationModels: {
+        ...settings.delegationModels,
+        custom: customPresets.map((preset) =>
+          preset.id === activeCustom.id ? { ...preset, fallback: nextFallback } : preset,
+        ),
+      },
+    });
+  };
+  const deleteActiveCustom = () => {
+    if (!activeCustom || disabled) return;
+    const remaining = customPresets.filter((preset) => preset.id !== activeCustom.id);
+    const { custom: _removed, ...restModels } = settings.delegationModels;
+    const delegationModels =
+      remaining.length > 0 ? { ...restModels, custom: remaining } : restModels;
+    update({
+      delegationModels,
+      ...(settings.delegationMode === activeCustom.id ? { delegationMode: "off" } : {}),
+    });
+    setEditing(null);
+  };
   const examples = {
     trivial: gt`A lookup or a mechanical edit.`,
     easy: gt`A small, well-defined change.`,
@@ -90,27 +196,53 @@ export function DelegationSettings({
       />
       <SettingsRow
         title={gt`Edit preset`}
-        status={mode === "economy" ? "Arena Coding Index · 2026-12-18 · P50 USD" : undefined}
+        status={
+          fallbackMode === "economy" ? "Arena Coding Index · 2026-12-18 · P50 USD" : undefined
+        }
         description={gt`Edits apply to all chats using this preset. Changing the preview leaves the default unchanged.`}
         control={
           <div className="flex w-full items-center gap-1.5 @min-[32rem]/settings-row:w-auto">
             <Select<WorkerPreset>
               value={mode}
               onValueChange={(value) => {
-                if (value) setEditing(value);
+                if (value) {
+                  setEditing(value);
+                  setCreating(false);
+                }
               }}
             >
               <SelectTrigger size="sm" aria-label={gt`Edit preset`}>
-                <SelectValue>{modes[mode]}</SelectValue>
+                <SelectValue>{modeLabel}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end">
-                {(["fast", "economy", "quality"] as const).map((key) => (
+                {BUILTIN_WORKER_PRESETS.map((key) => (
                   <SelectItem key={key} value={key}>
-                    {modes[key]}
+                    {builtinModes[key]}
+                  </SelectItem>
+                ))}
+                {customPresets.length > 0 ? <SelectSeparator /> : null}
+                {customPresets.map((preset) => (
+                  <SelectItem key={preset.id} value={preset.id}>
+                    {preset.name}
                   </SelectItem>
                 ))}
               </SelectPopup>
             </Select>
+            {!disabled ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={customPresets.length >= MAX_CUSTOM_WORKER_PRESETS}
+                onClick={() => {
+                  setCreating((open) => !open);
+                  setNewPresetName("");
+                }}
+              >
+                <PlusIcon className="size-3.5" />
+                {gt`New`}
+              </Button>
+            ) : null}
             {Object.keys(pins).length > 0 && !disabled ? (
               <SettingResetButton
                 ariaLabel={gt`Reset preset to automatic`}
@@ -119,7 +251,108 @@ export function DelegationSettings({
             ) : null}
           </div>
         }
-      />
+      >
+        {creating ? (
+          <form
+            className="flex flex-wrap items-center gap-2 pt-3 pb-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              createPreset();
+            }}
+          >
+            <Input
+              size="sm"
+              className="w-56 max-w-full"
+              value={newPresetName}
+              maxLength={CUSTOM_WORKER_PRESET_NAME_MAX_CHARS}
+              placeholder={gt`Preset name`}
+              aria-label={gt`New preset name`}
+              autoFocus
+              onChange={(event) => setNewPresetName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setCreating(false);
+                  setNewPresetName("");
+                }
+              }}
+            />
+            <Button type="submit" size="sm" disabled={!newPresetName.trim()}>
+              {gt`Create`}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setCreating(false);
+                setNewPresetName("");
+              }}
+            >
+              {gt`Cancel`}
+            </Button>
+          </form>
+        ) : activeCustom ? (
+          <div className="flex flex-wrap items-center gap-2 pt-3 pb-2">
+            <Input
+              key={`${activeCustom.id}:${activeCustom.name}`}
+              size="sm"
+              className="w-56 max-w-full"
+              defaultValue={activeCustom.name}
+              maxLength={CUSTOM_WORKER_PRESET_NAME_MAX_CHARS}
+              aria-label={gt`Preset name`}
+              disabled={disabled}
+              onBlur={(event) => {
+                const value = event.currentTarget.value.trim();
+                if (!value) {
+                  event.currentTarget.value = activeCustom.name;
+                  return;
+                }
+                renameActiveCustom(value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.currentTarget.blur();
+                } else if (event.key === "Escape") {
+                  event.currentTarget.value = activeCustom.name;
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">{gt`Fallback`}</span>
+              <Select<BuiltinWorkerPreset>
+                disabled={disabled}
+                value={fallbackMode}
+                onValueChange={(value) => {
+                  if (value) changeActiveCustomFallback(value);
+                }}
+              >
+                <SelectTrigger size="sm" className="min-w-28" aria-label={gt`Automatic fallback`}>
+                  <SelectValue>{builtinModes[fallbackMode]}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end">
+                  {BUILTIN_WORKER_PRESETS.map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {builtinModes[key]}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </div>
+            {!disabled ? (
+              <Button
+                type="button"
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label={gt`Delete preset`}
+                onClick={deleteActiveCustom}
+              >
+                <Trash2Icon className="size-3.5" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </SettingsRow>
       {(["trivial", "easy", "medium", "hard", "expert", "review"] as const).map((tier) => {
         const pin = pins[tier];
         const pinnedModel = available
@@ -132,10 +365,10 @@ export function DelegationSettings({
             : ["reasoningEffort", "thought_level", "effort", "variant"].includes(option.id),
         )?.value;
         const effortLabel = effort === undefined ? gt`Default effort` : String(effort);
-        const candidates = workerCandidates(mode, tier);
-        const points = mode === "economy" ? economyCandidates(tier) : [];
+        const candidates = workerCandidates(fallbackMode, tier);
+        const points = fallbackMode === "economy" ? economyCandidates(tier) : [];
         const preview = routeDelegation(
-          { mode, difficulty: tier === "review" ? "medium" : tier },
+          { mode: fallbackMode, difficulty: tier === "review" ? "medium" : tier },
           tier === "review" ? "review" : undefined,
           available,
         );

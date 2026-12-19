@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { AuthMcpClientAccess } from "./auth.ts";
+import { DelegationPresetId } from "./composerContext.ts";
 import {
   ContextTransferId,
   EnvironmentId,
@@ -195,7 +196,9 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
   router: Schema.optional(
     Schema.Struct({
-      mode: Schema.Literals(["economy", "fast", "quality"]),
+      mode: DelegationPresetId.annotate({
+        description: 'Routing preset id ("economy", "fast", "quality", or a custom preset id).',
+      }),
       difficulty: Schema.Literals(["trivial", "easy", "medium", "hard", "expert"]),
     }).annotate({
       description:

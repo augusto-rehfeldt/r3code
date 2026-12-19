@@ -115,6 +115,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { startComposerTurn, threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
+import { resolveDelegationMode } from "@t3tools/shared/delegationRouter";
 import { useClientSettingsHydrated, useEnvironmentSettings } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { environmentPresentations } from "../../state/presentation";
@@ -425,9 +426,8 @@ export function useComposerSend(input: ComposerSendInput) {
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
-  const delegationMode = useEnvironmentSettings(
-    environmentId,
-    (settings) => settings.threadDelegationModes[routeThreadKey] ?? settings.delegationMode,
+  const delegationMode = useEnvironmentSettings(environmentId, (settings) =>
+    resolveDelegationMode(settings, settings.threadDelegationModes[routeThreadKey]),
   );
   const startThreadTurn = useOrchestrationCommand(startComposerTurn, {
     reportFailure: false,

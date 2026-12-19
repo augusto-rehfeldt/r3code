@@ -1,5 +1,14 @@
 import { ModelLimit } from "./ModelLimitWarning";
-import { routeDelegation, workerPins, type WorkerPreset } from "@t3tools/shared/delegationRouter";
+import {
+  BUILTIN_WORKER_PRESETS,
+  customWorkerPresets,
+  isKnownWorkerPreset,
+  resolveDelegationMode,
+  routeDelegation,
+  workerFallbackMode,
+  workerPins,
+  type WorkerPreset,
+} from "@t3tools/shared/delegationRouter";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Switch } from "../ui/switch";
@@ -12,7 +21,14 @@ import {
   useEnvironmentSettings,
   useUpdateEnvironmentSettings,
 } from "../../hooks/useSettings";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 
 export function useSetDelegationMode(environmentId: EnvironmentId, threadKey?: string) {
   const update = useUpdateEnvironmentSettings(environmentId);
@@ -31,11 +47,34 @@ export function useSetDelegationMode(environmentId: EnvironmentId, threadKey?: s
 
 export function useDelegationDisplay(environmentId: EnvironmentId, threadKey?: string) {
   const gt = useGT();
-  const { delegationMode: defaultMode, threadDelegationModes: overrides } =
-    useEnvironmentSettings(environmentId);
-  const labels = { off: gt`Off`, fast: gt`Fast`, economy: gt`Economy`, quality: gt`Quality` };
-  const mode = threadKey ? (overrides[threadKey] ?? "inherit") : defaultMode;
-  return { labels, mode, defaultMode, effective: mode === "inherit" ? defaultMode : mode } as const;
+  const {
+    delegationMode: rawDefaultMode,
+    delegationModels,
+    threadDelegationModes: overrides,
+  } = useEnvironmentSettings(environmentId);
+  const customPresets = customWorkerPresets(delegationModels);
+  const labels: Record<string, string> = {
+    off: gt`Off`,
+    fast: gt`Fast`,
+    economy: gt`Economy`,
+    quality: gt`Quality`,
+    ...Object.fromEntries(customPresets.map((preset) => [preset.id, preset.name])),
+  };
+  const defaultMode = resolveDelegationMode({ delegationMode: rawDefaultMode, delegationModels });
+  const rawOverride = threadKey ? overrides[threadKey] : undefined;
+  const validOverride =
+    rawOverride && (rawOverride === "off" || isKnownWorkerPreset(delegationModels, rawOverride))
+      ? rawOverride
+      : undefined;
+  const mode = threadKey ? (validOverride ?? "inherit") : defaultMode;
+  return {
+    labels,
+    customPresets,
+    delegationModels,
+    mode,
+    defaultMode,
+    effective: mode === "inherit" ? defaultMode : mode,
+  } as const;
 }
 
 export function availableWorkers(
@@ -66,8 +105,6 @@ export function availableWorkers(
     });
 }
 
-const presets = ["fast", "economy", "quality"] as const;
-
 function PresetOptions({
   environmentId,
   labels,
@@ -75,15 +112,17 @@ function PresetOptions({
   preferred,
 }: {
   environmentId: EnvironmentId;
-  labels: Record<WorkerPreset, string>;
+  labels: Record<string, string>;
   entries: readonly ProviderInstanceEntry[];
   preferred: string | undefined;
 }) {
   const gt = useGT();
   const settings = useEnvironmentSettings(environmentId);
   const available = availableWorkers(entries, settings);
-  return presets.map((preset) => {
+  const customPresets = customWorkerPresets(settings.delegationModels);
+  const renderOption = (preset: WorkerPreset) => {
     const pins = workerPins(settings.delegationModels, preset);
+    const fallback = workerFallbackMode(settings.delegationModels, preset);
     const models = new Map<
       string,
       { instance: (typeof entries)[number] | undefined; name: string; slug: string }
@@ -96,7 +135,10 @@ function PresetOptions({
       const target = pin
         ? undefined
         : routeDelegation(
-            { mode: preset, difficulty: tier === "review" ? (reviewDifficulty ?? "medium") : tier },
+            {
+              mode: fallback,
+              difficulty: tier === "review" ? (reviewDifficulty ?? "medium") : tier,
+            },
             tier === "review" ? "review" : undefined,
             available,
             preferred,
@@ -113,10 +155,11 @@ function PresetOptions({
         name: model?.name ?? gt`Unavailable`,
       });
     }
+    const label = labels[preset] ?? preset;
     return (
-      <SelectItem key={preset} value={preset} aria-label={labels[preset]}>
+      <SelectItem key={preset} value={preset} aria-label={label}>
         <span className="flex flex-col gap-1 py-1">
-          <span className="font-medium">{labels[preset]}</span>
+          <span className="font-medium">{label}</span>
           <span className="flex max-w-72 flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
             {[...models].map(([key, { instance, name, slug }]) => (
               <span key={key} className="inline-flex min-w-0 items-center gap-1">
@@ -140,7 +183,14 @@ function PresetOptions({
         </span>
       </SelectItem>
     );
-  });
+  };
+  return (
+    <>
+      {BUILTIN_WORKER_PRESETS.map(renderOption)}
+      {customPresets.length > 0 ? <SelectSeparator /> : null}
+      {customPresets.map((preset) => renderOption(preset.id))}
+    </>
+  );
 }
 
 export function DelegationModePicker({
@@ -161,17 +211,20 @@ export function DelegationModePicker({
   remember?: (mode: WorkerPreset | "inherit") => void;
 }) {
   const gt = useGT();
-  const { labels, mode, defaultMode, effective } = useDelegationDisplay(environmentId, threadKey);
+  const { labels, customPresets, delegationModels, mode, defaultMode, effective } =
+    useDelegationDisplay(environmentId, threadKey);
   const setMode = useSetDelegationMode(environmentId, threadKey);
-  const inherited = gt`Default (${{ mode: labels[defaultMode] }})`;
-  const current = mode === "inherit" ? inherited : labels[mode];
+  const inherited = gt`Default (${{ mode: labels[defaultMode] ?? defaultMode }})`;
+  const current = mode === "inherit" ? inherited : (labels[mode] ?? mode);
   const enabled = effective !== "off";
-  const resume =
-    previous && (previous !== "inherit" || defaultMode !== "off")
+  const validPrevious =
+    previous &&
+    (previous === "inherit"
+      ? defaultMode !== "off"
+      : isKnownWorkerPreset(delegationModels, previous))
       ? previous
-      : defaultMode === "off"
-        ? "economy"
-        : "inherit";
+      : undefined;
+  const resume = validPrevious ?? (defaultMode === "off" ? "economy" : "inherit");
   const selection = (
     <Select<DelegationMode | "inherit"> value={mode} disabled={disabled} onValueChange={setMode}>
       <SelectTrigger size="sm" aria-label={gt`Worker routing`}>
@@ -189,11 +242,19 @@ export function DelegationModePicker({
             />
           </>
         ) : (
-          (["off", ...presets] as const).map((value) => (
-            <SelectItem key={value} value={value}>
-              {labels[value]}
-            </SelectItem>
-          ))
+          <>
+            {(["off", ...BUILTIN_WORKER_PRESETS] as const).map((value) => (
+              <SelectItem key={value} value={value}>
+                {labels[value]}
+              </SelectItem>
+            ))}
+            {customPresets.length > 0 ? <SelectSeparator /> : null}
+            {customPresets.map((preset) => (
+              <SelectItem key={preset.id} value={preset.id}>
+                {preset.name}
+              </SelectItem>
+            ))}
+          </>
         )}
       </SelectPopup>
     </Select>

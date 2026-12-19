@@ -327,7 +327,19 @@ export const GuestMessageAttribution = Schema.Struct({
 });
 export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 
-export const DelegationMode = Schema.Literals(["off", "fast", "economy", "quality"]);
+export const BuiltinDelegationMode = Schema.Literals(["fast", "economy", "quality"]);
+export type BuiltinDelegationMode = typeof BuiltinDelegationMode.Type;
+
+export const WORKER_PRESET_ID_MAX_CHARS = 64;
+const WORKER_PRESET_ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i;
+
+export const DelegationPresetId = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(WORKER_PRESET_ID_MAX_CHARS),
+  Schema.isPattern(WORKER_PRESET_ID_PATTERN),
+);
+export type DelegationPresetId = typeof DelegationPresetId.Type;
+
+export const DelegationMode = DelegationPresetId;
 export type DelegationMode = typeof DelegationMode.Type;
 
 /** Structured context riding on a user message. Undecodable records are dropped, not fatal. */

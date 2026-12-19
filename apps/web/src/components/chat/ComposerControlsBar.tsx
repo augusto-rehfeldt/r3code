@@ -158,7 +158,8 @@ export function ComposerControlsBar(props: {
     Partial<Record<string, WorkerPreset | "inherit">>
   >({});
   const { labels, effective } = useDelegationDisplay(environmentId, threadKey);
-  const routingLabel = effective === "off" ? null : gt`Workers · ${{ mode: labels[effective] }}`;
+  const effectiveLabel = labels[effective] ?? effective;
+  const routingLabel = effective === "off" ? null : gt`Workers · ${{ mode: effectiveLabel }}`;
   const m = useMessages();
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
@@ -241,7 +242,7 @@ export function ComposerControlsBar(props: {
             >
               <NetworkIcon className="mx-0! size-3" />
               {!composerControlsCollapsed && (
-                <span className="@max-[28rem]/composer-surface:hidden">{labels[effective]}</span>
+                <span className="@max-[28rem]/composer-surface:hidden">{effectiveLabel}</span>
               )}
             </span>
           )}

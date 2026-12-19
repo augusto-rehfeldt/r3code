@@ -4194,6 +4194,37 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             expected: { instanceId: codexInstanceId, model: "other-model", options: [] },
           },
           {
+            name: "uses a custom worker preset pin when configured",
+            router: { mode: "my-stack", difficulty: "hard" },
+            settings: {
+              delegationModels: {
+                custom: [
+                  {
+                    id: "my-stack",
+                    name: "My Stack",
+                    fallback: "fast",
+                    models: { hard: { instanceId: codexInstanceId, model: "other-model" } },
+                  },
+                ],
+              },
+            },
+            expected: { instanceId: codexInstanceId, model: "other-model", options: [] },
+          },
+          {
+            name: "falls back to the custom preset's automatic chain for unpinned tiers",
+            router: { mode: "my-stack", difficulty: "trivial" },
+            settings: {
+              delegationModels: {
+                custom: [{ id: "my-stack", name: "My Stack", fallback: "fast", models: {} }],
+              },
+            },
+            expected: {
+              instanceId: codexInstanceId,
+              model: "gpt-6-luna",
+              options: [{ id: "reasoningEffort", value: "low" }],
+            },
+          },
+          {
             name: "explicit model overrides router",
             router: { mode: "fast", difficulty: "medium" },
             target: { model: "other-model" },
