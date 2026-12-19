@@ -47,6 +47,7 @@ import {
   AlarmClockOffIcon,
   ArrowRightLeftIcon,
   BotIcon,
+  CalendarClockIcon,
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
@@ -86,6 +87,8 @@ import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { vcsEnvironment, vcsBranchRevalidation } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";
+import { useNextScheduledRunAt } from "../../state/scheduledThreadRuns";
+import { ScheduledRelativeLabel } from "../settings/ScheduledRelativeLabel";
 import { threadEnvironment } from "../../state/threads";
 import {
   readEnvironmentScope,
@@ -110,6 +113,7 @@ import {
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
+  scheduledRunDisplay,
   shouldRecedeThreadListRow,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
@@ -718,6 +722,7 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertFilledIcon,
   done: CircleCheckFilledIcon,
   woke: AlarmClockFilledIcon,
+  scheduled: CalendarClockIcon,
 } as const;
 
 export function TopStatusIcon(props: {
@@ -819,6 +824,8 @@ export function resolveSidebarThreadStatus(
   lastVisitedAt: string | undefined,
   wokeAt: string | null,
   gt: ReturnType<typeof useGT>,
+  /** The thread's next scheduled run; shown only when the thread has nothing else to show. */
+  nextScheduledRunAt: string | null = null,
 ) {
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
   const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
@@ -828,6 +835,13 @@ export function resolveSidebarThreadStatus(
     wokeAtDate !== null &&
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
+  const scheduledRun = scheduledRunDisplay({
+    status,
+    blockedOnThreadWait: thread.blockedOnThreadWait,
+    isUnread,
+    isWoke,
+    nextRunAt: nextScheduledRunAt,
+  });
   const topStatus =
     status === "connecting" || status === "reconnecting" || status === "offline"
       ? {
@@ -840,13 +854,48 @@ export function resolveSidebarThreadStatus(
           icon: "connection" as const,
           className: "text-muted-foreground",
         }
-      : resolveThreadStatusPresentation(gt, {
-          status,
-          goal: thread.goal?.status === "active",
-          woke: isWoke,
-          unread: isUnread,
-        });
+      : // An idle thread waits on nothing but its next scheduled run, so name that instead.
+        scheduledRun?.label === true
+        ? {
+            label: gt({
+              context: "thread status: a scheduled task will post here later",
+            })`Scheduled`,
+            icon: "scheduled" as const,
+            className: "text-muted-foreground",
+            scheduledAt: scheduledRun.at,
+          }
+        : withNextRun(
+            resolveThreadStatusPresentation(gt, {
+              status,
+              goal: thread.goal?.status === "active",
+              woke: isWoke,
+              unread: isUnread,
+            }),
+            // A result not seen yet keeps its badge, but the thread is not finished: show the next run.
+            scheduledRun?.at ?? null,
+          );
   return { status, topStatus, isWoke, isUnread };
+}
+
+function withNextRun<T extends object>(
+  presentation: T | null,
+  nextRunAt: string | null,
+): T | (T & { scheduledAt: string; scheduledIcon: true }) | null {
+  return presentation === null || nextRunAt === null
+    ? presentation
+    : { ...presentation, scheduledAt: nextRunAt, scheduledIcon: true as const };
+}
+
+/** Time left until a scheduled run, such as "in 18h"; nothing once the run is due. */
+function ScheduledInLabel(props: { value: string; withIcon?: boolean }) {
+  const nowMinute = useNowMinute();
+  if (Date.parse(props.value) <= Date.parse(`${nowMinute}:00.000Z`)) return null;
+  return (
+    <span aria-hidden className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
+      {props.withIcon ? <CalendarClockIcon className="ms-1 size-3.5 shrink-0" /> : null}
+      <ScheduledRelativeLabel value={props.value} />
+    </span>
+  );
 }
 
 export function ThreadTopStatusLabel(props: {
@@ -868,7 +917,9 @@ export function ThreadTopStatusLabel(props: {
           BackgroundThreadAnnouncer and the open thread's
           timeline speak status changes instead. */}
       {topStatus.label}
-      {durationStart !== null ? (
+      {"scheduledAt" in topStatus ? (
+        <ScheduledInLabel value={topStatus.scheduledAt} withIcon={"scheduledIcon" in topStatus} />
+      ) : durationStart !== null ? (
         <span aria-hidden>
           <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
         </span>
@@ -1123,11 +1174,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
+  const nextScheduledRunAt = useNextScheduledRunAt(thread.environmentId, thread.id);
   const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
     thread,
     lastVisitedAt,
     props.wokeAt,
     gt,
+    nextScheduledRunAt,
   );
   const shouldRecede = shouldRecedeThreadListRow({
     status,
@@ -2064,6 +2117,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     >
                       <TopStatusIcon icon={topStatus.icon} />
                       {outline ? null : topStatus.label}
+                      {!outline && "scheduledAt" in topStatus ? (
+                        <ScheduledInLabel
+                          value={topStatus.scheduledAt}
+                          withIcon={"scheduledIcon" in topStatus}
+                        />
+                      ) : null}
                     </span>
                   ) : outline ? null : (
                     <span className="text-xs">
