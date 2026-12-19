@@ -227,22 +227,43 @@ export function useQuietThreadProjection(
   );
 }
 
-const NO_THREAD_PROJECTIONS: ReadonlyArray<EnvironmentThreadStructure | null> = [];
-const EMPTY_THREAD_PROJECTIONS_ATOM = Atom.make(NO_THREAD_PROJECTIONS);
-const quietThreadProjectionsAtom = Atom.family((key: string) => {
-  const refs = JSON.parse(key) as ScopedThreadRef[];
-  return Atom.make((get) => refs.map((ref) => get(environmentThreadDetails.quietThreadAtom(ref))));
+const delegatedThreadProjectionsAtom = Atom.family((key: string) => {
+  const root = parseThreadKey(key);
+  return Atom.make((get) => {
+    const owner = get(environmentThreadDetails.quietThreadAtom(root));
+    const queue = owner ? [owner] : [];
+    const seen = new Set([root.threadId]);
+    const children: Array<{
+      ref: ScopedThreadRef;
+      title: string;
+      structure: EnvironmentThreadStructure;
+    }> = [];
+    // Workflow and provider-native usage is already reported on the owning thread.
+    for (const parent of queue) {
+      for (const task of parent.projection.subagents) {
+        const threadId = task.childThreadId;
+        if (
+          task.origin !== "app_owned" ||
+          task.workflow ||
+          threadId === null ||
+          seen.has(threadId)
+        ) {
+          continue;
+        }
+        seen.add(threadId);
+        const child = { environmentId: root.environmentId, threadId };
+        const structure = get(environmentThreadDetails.quietThreadAtom(child));
+        if (!structure) continue;
+        queue.push(structure);
+        children.push({ ref: child, title: task.title ?? task.prompt.slice(0, 80), structure });
+      }
+    }
+    return children;
+  });
 });
 
-/** Several threads' structures, in the order of `refs`. */
-export function useQuietThreadProjections(
-  refs: ReadonlyArray<ScopedThreadRef>,
-): ReadonlyArray<EnvironmentThreadStructure | null> {
-  return useAtomValue(
-    refs.length === 0
-      ? EMPTY_THREAD_PROJECTIONS_ATOM
-      : quietThreadProjectionsAtom(JSON.stringify(refs)),
-  );
+export function useDelegatedThreadProjections(root: ScopedThreadRef) {
+  return useAtomValue(delegatedThreadProjectionsAtom(threadKey(root)));
 }
 
 const NO_LIVE_OUTPUT_TOKENS: LiveOutputTokens = {};

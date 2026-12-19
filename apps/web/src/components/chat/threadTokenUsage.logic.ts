@@ -20,7 +20,7 @@ export interface ThreadTokenUsageRow {
 export interface ThreadTokenUsage {
   /** The thread's own agent, by provider and model. */
   readonly main: ReadonlyArray<ThreadTokenUsageRow>;
-  /** Provider-native subagents that report their own turns, by subagent. */
+  /** Provider-native subagents that report their own turns, by subagent and model. */
   readonly nativeSubagents: ReadonlyArray<ThreadTokenUsageRow & { readonly title: string }>;
   /** Native subagents' tokens the provider reported by model, without a row of their own. */
   readonly subagentModels: ReadonlyArray<{ readonly model: string; readonly tokens: TokenTotals }>;
@@ -187,6 +187,7 @@ export function summarizeThreadTokenUsage(
   );
 
   const main = new Map<string, ThreadTokenUsageRow & { title: string }>();
+  const nativeThreadsWithTurns = new Set<string>();
   const native = new Map<string, ThreadTokenUsageRow & { title: string }>();
   const compaction = new Map<
     string,
@@ -243,7 +244,11 @@ export function summarizeThreadTokenUsage(
       });
     }
     if (tokenTotal(tokens) === 0) continue;
-    const key = nativeTitle === undefined ? `${driver}:${model}` : turn.providerThreadId;
+    if (nativeTitle !== undefined) nativeThreadsWithTurns.add(turn.providerThreadId);
+    const key =
+      nativeTitle === undefined
+        ? `${driver}:${model}`
+        : JSON.stringify([turn.providerThreadId, model]);
     const target = nativeTitle === undefined ? main : native;
     const previous = target.get(key);
     target.set(key, {
@@ -264,7 +269,8 @@ export function summarizeThreadTokenUsage(
     const usage = subagent.usage;
     if (usage === undefined || subagent.workflow) continue;
     if (subagent.runId !== null && rolledBack.has(subagent.runId)) continue;
-    if (subagent.providerThreadId !== null && native.has(subagent.providerThreadId)) continue;
+    if (subagent.providerThreadId !== null && nativeThreadsWithTurns.has(subagent.providerThreadId))
+      continue;
     const tokens = {
       input: usage.inputTokens,
       cachedInput: usage.cachedInputTokens,

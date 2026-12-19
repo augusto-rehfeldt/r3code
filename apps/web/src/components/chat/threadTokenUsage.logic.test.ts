@@ -27,6 +27,34 @@ const turn = (id: string, providerThreadId: string, input: number, output: numbe
 });
 
 describe("summarizeThreadTokenUsage", () => {
+  it("counts each native model separately without adding the final report twice", () => {
+    const usage = summarizeThreadTokenUsage({
+      runs: [],
+      attempts: [],
+      providerThreads: [{ id: "worker", driver: "codex" }],
+      providerTurns: [
+        { ...turn("a", "worker", 8, 2), model: "first" },
+        { ...turn("b", "worker", 16, 4), model: "second" },
+      ],
+      subagents: [
+        {
+          id: "task",
+          origin: "provider_native",
+          providerThreadId: "worker",
+          title: "Review",
+          usage: { inputTokens: 24, outputTokens: 6 },
+        },
+      ],
+    } as unknown as Projection);
+    expect(usage.total).toBe(30);
+    expect(
+      usage.nativeSubagents.map((row) => [row.model, row.tokens.input, row.tokens.output]),
+    ).toEqual([
+      ["second", 16, 4],
+      ["first", 8, 2],
+    ]);
+  });
+
   it("splits the main agent, native subagents, lump sums, workflows and child threads", () => {
     const projection = {
       runs: [],

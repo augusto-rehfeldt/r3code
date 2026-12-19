@@ -27,7 +27,7 @@ import { cn } from "../../lib/utils";
 import {
   useLiveOutputTokens,
   useQuietThreadProjection,
-  useQuietThreadProjections,
+  useDelegatedThreadProjections,
 } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -503,7 +503,9 @@ function mergeSubagentsByModel(
   for (const row of rows) {
     if (row.kind !== "subagent" && row.kind !== "child") continue;
     const key = row.model ?? "";
-    groups.set(key, [...(groups.get(key) ?? []), row]);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
   }
   const merged: TokenRowData[] = [];
   const placed = new Set<string>();
@@ -568,19 +570,19 @@ interface ThreadTokenSummary {
   readonly turns: number;
 }
 
-/** A thread's token rows, its app-owned subagent threads included as one row each. */
+/** A thread's token rows, including delegated descendants by model. */
 function useThreadTokenSummary(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   options: TokenOptions,
 ): ThreadTokenSummary | null {
   const gt = useGT();
-  const usage = useThreadTokenUsage(scopeThreadRef(environmentId, threadId));
-  const children = usage?.children ?? [];
-  const childRefs = children.map((child) => scopeThreadRef(environmentId, child.threadId));
-  const childLiveOutput = useLiveOutputTokens(childRefs);
-  const childUsages = useQuietThreadProjections(childRefs).map((structure) =>
-    structure?.projection ? summarizeThreadTokenUsage(structure.projection, childLiveOutput) : null,
+  const root = scopeThreadRef(environmentId, threadId);
+  const usage = useThreadTokenUsage(root);
+  const children = useDelegatedThreadProjections(root);
+  const childLiveOutput = useLiveOutputTokens(children.map((child) => child.ref));
+  const childUsages = children.map(({ structure }) =>
+    summarizeThreadTokenUsage(structure.projection, childLiveOutput),
   );
   const models = [
     ...new Set([usage, ...childUsages].flatMap((entry) => (entry ? threadTokenModels(entry) : []))),
@@ -604,20 +606,12 @@ function useThreadTokenSummary(
       const childUsage = childUsages[index];
       if (!childUsage || childUsage.total === 0) return [];
       const childRows = tokenRows(childUsage, rates, labels);
-      const main = childUsage.main[0] ?? null;
-      return [
-        {
-          key: child.threadId,
-          kind: "child",
-          label: child.title,
-          driver: main?.driver ?? null,
-          model: main?.model ?? null,
-          tokens: sumTokens(childRows),
-          total: childUsage.total,
-          turns: childRows.reduce((sum, entry) => sum + entry.turns, 0),
-          costUsd: sumCosts(childRows),
-        },
-      ];
+      return childRows.map((row) => ({
+        ...row,
+        key: JSON.stringify([child.ref.threadId, row.kind, row.key]),
+        kind: row.kind === "workflow" ? "workflow" : "child",
+        label: childRows.length === 1 ? child.title : child.title + " · " + row.label,
+      }));
     }),
   ];
   const grouped = options.groupSubagents
