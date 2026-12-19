@@ -11,6 +11,7 @@ import type {
 } from "@t3tools/contracts";
 import {
   CALM_HOST_PRESSURE,
+  ResourceWait,
   HOST_PRESSURE_KINDS,
   hostPressureRanking,
   ThreadId,
@@ -19,6 +20,7 @@ import * as AgentScope from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import * as Cache from "effect/Cache";
+import * as Schema from "effect/Schema";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -73,6 +75,7 @@ export const HostSystemProbes = Context.Reference<{
   readonly totalmem: () => number;
   readonly freemem: () => number;
   readonly loadavg: () => ReadonlyArray<number>;
+  readonly resourceWaits?: (now: number) => Promise<ResourceWait[]>;
   readonly availableParallelism: () => number;
 }>("t3/resourceTelemetry/HostResources/HostSystemProbes", {
   defaultValue: () => ({
@@ -82,6 +85,7 @@ export const HostSystemProbes = Context.Reference<{
     totalmem: () => NodeOS.totalmem(),
     freemem: () => NodeOS.freemem(),
     loadavg: () => NodeOS.loadavg(),
+    resourceWaits: (now) => readResourceWaits(`${NodeOS.homedir()}/.cache/r3-resource-waits`, now),
     availableParallelism: () => NodeOS.availableParallelism(),
   }),
 });
@@ -323,6 +327,45 @@ export function nextPressureLevels(
       ? previous.disk
       : diskLevel(previous.disk, sample.diskFreeBytes, sample.diskTotalBytes);
   return { memory, cpu, io, disk };
+}
+
+const validWait = Schema.is(ResourceWait);
+
+export function parseResourceWait(value: unknown, now: number): ResourceWait | null {
+  if (!validWait(value) || !("updated" in value)) return null;
+  const { threadId, since, reason, limit, updated } = value;
+  if (
+    typeof updated !== "number" ||
+    !Number.isSafeInteger(updated) ||
+    updated < since ||
+    updated > now ||
+    threadId.length > 512 ||
+    !Number.isFinite(limit) ||
+    limit < 0 ||
+    limit > 100
+  )
+    return null;
+  const stopped = reason === "abort" || reason === "timeout";
+  if (!stopped && now - updated > 90000) return null;
+  return { threadId, since, reason, limit };
+}
+
+export async function readResourceWaits(directory: string, now: number) {
+  const waits = new Map<string, ResourceWait>();
+  const files = await NodeFSP.readdir(directory, { withFileTypes: true }).catch(() => []);
+  for (const file of files.filter((f) => f.isFile() && /^[a-f0-9]{64}\.json$/.test(f.name))) {
+    try {
+      const path = `${directory}/${file.name}`;
+      const stat = await NodeFSP.lstat(path);
+      if (!stat.isFile() || stat.size > 2048) continue;
+      const report = parseResourceWait(JSON.parse(await NodeFSP.readFile(path, "utf8")), now);
+      if (report && report.since > (waits.get(report.threadId)?.since ?? -1))
+        waits.set(report.threadId, report);
+    } catch {
+      // A producer may replace or remove its heartbeat during the sample.
+    }
+  }
+  return [...waits.values()];
 }
 
 const PRESSURE_INTERVAL = "5 seconds";
@@ -1234,7 +1277,11 @@ const make = Effect.fn("makeHostResources")(function* () {
               }),
             ),
           );
+    const waits = probes.resourceWaits
+      ? yield* Effect.promise(() => probes.resourceWaits!(now))
+      : [];
     const pressure = {
+      ...(waits.length ? { resourceWaits: waits } : {}),
       ...next,
       ...(macMemory
         ? {

@@ -169,7 +169,8 @@ import {
   useQuietThreadShells,
   readEnvironmentThreadGroupsEnabled,
 } from "../state/entities";
-import { environmentPresentations } from "../state/presentation";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import { environmentHostPressureAtom, environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
 import { environmentAtomList, environmentIdsKey } from "../state/environmentAtomList";
 import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
@@ -233,6 +234,7 @@ import {
   useSnoozeWakeClock,
   threadShortcutContext,
   useThreadJumpHintsVisible,
+  resourceGroup,
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
@@ -444,6 +446,8 @@ interface SidebarThreadPartitionInput {
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly workingShelfEnabled: boolean;
+  /** Threads whose job reported a resource wait or stop. */
+  readonly resourceKeys: ReadonlySet<string>;
   /** Threads an enabled scheduled task continues; they wait in Waiting between runs. */
   readonly scheduledThreadKeys: ReadonlySet<string>;
   /** Boring mode: folders list active threads by the user's latest message. */
@@ -635,7 +639,26 @@ function useSidebarThreads(input: {
       ? settledTail.count
       : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
+  const pressures = useAtomValue(environmentHostPressureAtom);
+  const reports = new Map<string, import("@t3tools/contracts").ResourceWait>();
+  const blocked = new Set<string>();
+  for (const environmentId of connectedEnvironmentIds) {
+    for (const report of pressures.get(environmentId)?.resourceWaits ?? []) {
+      reports.set(scopedThreadKey(scopeThreadRef(environmentId, report.threadId)), report);
+    }
+  }
+  if (reports.size)
+    for (const thread of threads) {
+      const key = threadShellKey(thread);
+      const report = reports.get(key);
+      if (!report) continue;
+      const started = Date.parse(thread.latestRun?.startedAt ?? "") || 0;
+      const group = resourceGroup(resolveThreadListStatus(thread), report, started);
+      if (group === "attention" || report.since < started) reports.delete(key);
+      else if (group === "blocked") blocked.add(key);
+    }
   const partition = partitionSidebarThreads({
+    resourceKeys: new Set(reports.keys()),
     threads,
     scopedProjectKeys,
     delegatedUnderParent,
@@ -742,6 +765,8 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
+    reports,
+    blocked,
     workingShelfEnabled,
     threads,
     searchableThreads:
@@ -820,6 +845,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     workingShelfEnabled,
     scheduledThreadKeys,
     sortActiveBySend,
+    resourceWaiting: (thread) => input.resourceKeys.has(threadShellKey(thread)),
     isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
     overrideThread:
@@ -1556,6 +1582,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     visibleSnoozedThreads,
     visibleWorkingThreads,
     visibleWaitingThreads,
+    reports,
+    blocked,
     orderedThreadKeys: allOrderedThreadKeys,
     threadByKey,
     settledThreadKeys,
@@ -4165,6 +4193,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       return (
                         <MemoSortableThreadRow
                           key={threadKey}
+                          resourceWait={reports.get(threadKey)}
                           sortableId={threadKey}
                           contextDrag={isContextDrag}
                           sortableDisabled={
@@ -4501,7 +4530,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="waiting-shelf-header"
                               marker="waiting-header"
                               className={cn(workingThreads.length === 0 && "mt-auto")}
-                              label={gt({ context: "sidebar section" })`Waiting`}
+                              label={
+                                waitingThreads.every((thread) =>
+                                  blocked.has(threadShellKey(thread)),
+                                )
+                                  ? gt`Blocked`
+                                  : waitingThreads.some((thread) =>
+                                        blocked.has(threadShellKey(thread)),
+                                      )
+                                    ? gt`Waiting / Blocked`
+                                    : gt({ context: "sidebar section" })`Waiting`
+                              }
                               count={waitingThreads.length}
                               toggle={{
                                 expanded: waitingShelfExpanded,
