@@ -429,6 +429,8 @@ import {
   ServerProcessResourceHistoryResult,
   ServerSignalProcessInput,
   ServerSignalProcessResult,
+  ServerHeapSnapshotError,
+  ServerHeapSnapshotResult,
   ServerUpsertKeybindingInput,
   ServerUpsertKeybindingResult,
 } from "./server.ts";
@@ -706,6 +708,7 @@ export const WS_METHODS = {
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
+  serverWriteHeapSnapshot: "server.writeHeapSnapshot",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
@@ -1373,6 +1376,12 @@ const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
   payload: ServerSignalProcessInput,
   success: ServerSignalProcessResult,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerWriteHeapSnapshotRpc = Rpc.make(WS_METHODS.serverWriteHeapSnapshot, {
+  payload: Schema.Struct({}),
+  success: ServerHeapSnapshotResult,
+  error: Schema.Union([EnvironmentAuthorizationError, ServerHeapSnapshotError]),
 });
 
 const WsCloudGetRelayClientStatusRpc = Rpc.make(WS_METHODS.cloudGetRelayClientStatus, {
@@ -2875,6 +2884,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshUsageRatesRpc,
   WsServerGetUsageModelRatesRpc,
   WsServerSignalProcessRpc,
+  WsServerWriteHeapSnapshotRpc,
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,
   WsWorkflowsGetRpc,
