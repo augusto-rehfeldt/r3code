@@ -1,3 +1,5 @@
+import { useState } from "react";
+import type { WorkerPreset } from "@t3tools/shared/delegationRouter";
 import type { ChatComposerProps } from "./ChatComposer";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { DelegationModePicker, useDelegationDisplay } from "./DelegationModePicker";
@@ -152,6 +154,9 @@ export function ComposerControlsBar(props: {
   const controlSize = composerControlsCollapsed ? "xs" : "sm";
   const gt = useGT();
   const threadKey = scopedThreadKey(routeThreadRef);
+  const [previousWorkers, setPreviousWorkers] = useState<
+    Partial<Record<string, WorkerPreset | "inherit">>
+  >({});
   const { labels, effective } = useDelegationDisplay(environmentId, threadKey);
   const routingLabel = effective === "off" ? null : gt`Workers · ${{ mode: labels[effective] }}`;
   const m = useMessages();
@@ -256,7 +261,14 @@ export function ComposerControlsBar(props: {
           runtimeModeOptions={compatibleRuntimeModeOptions}
           onRuntimeModeChange={handleRuntimeModeChange}
         >
-          <DelegationModePicker environmentId={environmentId} threadKey={threadKey} />
+          <DelegationModePicker
+            environmentId={environmentId}
+            threadKey={threadKey}
+            entries={providerInstanceEntries}
+            preferred={selectedInstanceId}
+            previous={previousWorkers[threadKey]}
+            remember={(mode) => setPreviousWorkers((prev) => ({ ...prev, [threadKey]: mode }))}
+          />
         </ComposerPickerFooter>
       }
       terminalOpen={terminalOpen}

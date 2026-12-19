@@ -16,7 +16,7 @@ import { useGT } from "gt-react";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
-import { DelegationModePicker } from "../chat/DelegationModePicker";
+import { DelegationModePicker, availableWorkers } from "../chat/DelegationModePicker";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { useSearchableSetting } from "./settingsSearch";
 import {
@@ -40,31 +40,9 @@ export function DelegationSettings({
   const settings = useEnvironmentSettings(environmentId);
   const update = useUpdateEnvironmentSettings(environmentId);
   const entries = providerInstanceEntriesFor(providers, settings, null);
+  const available = availableWorkers(entries, settings);
   const options = getCustomModelOptionsByInstance(settings, providers);
   const first = entries[0];
-  const available = providers
-    .filter(
-      (provider) =>
-        entries.some(
-          (entry) => entry.instanceId === provider.instanceId && entry.enabled && entry.isAvailable,
-        ) &&
-        provider.enabled &&
-        provider.installed &&
-        provider.status !== "error" &&
-        provider.status !== "disabled" &&
-        provider.auth.status !== "unauthenticated",
-    )
-    .map((provider) => {
-      const hidden = settings.providerModelPreferences?.[provider.instanceId]?.hiddenModels;
-      return hidden?.length
-        ? {
-            ...provider,
-            models: provider.models.filter(
-              (model) => model.isCustom || !hidden.includes(model.slug),
-            ),
-          }
-        : provider;
-    });
   const requested = useLocation({ select: (location) => location.state.workerPreset });
   const [editing, setEditing] = useState<WorkerPreset | null>(
     requested === "fast" || requested === "economy" || requested === "quality" ? requested : null,

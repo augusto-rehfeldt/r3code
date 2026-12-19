@@ -1,3 +1,4 @@
+import "~/index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -588,7 +589,36 @@ it("Escape in the empty composer shows Stop as Stopping, like a click", async ()
 it("routes a turn from the model picker without inserting instructions in chat", async () => {
   await page.viewport(1400, 900);
   const thread = threadWithHistory("router-select", 1);
-  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  const pin = { instanceId: "codex", model: "gpt-5.5" };
+  using _environment = installFakeEnvironment([thread], {
+    acceptCommands: true,
+    providers: [
+      {
+        ...CODEX_PROVIDER,
+        usageLimits: {
+          checkedAt: "2026-03-17T19:12:28.000Z",
+          windows: [
+            {
+              id: "primary",
+              label: "Session",
+              kind: "session",
+              modelIds: ["gpt-5.5"],
+              usedPercent: 100,
+            },
+            {
+              id: "secondary",
+              label: "Weekly",
+              kind: "weekly",
+              modelIds: ["gpt-5.4"],
+              usedPercent: 100,
+              resetsAt: "2026-03-18T19:12:28.000Z",
+            },
+          ],
+        },
+      },
+    ],
+    settings: { delegationModels: { fast: { easy: pin, hard: pin } } },
+  });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -602,11 +632,37 @@ it("routes a turn from the model picker without inserting instructions in chat",
   const trigger = () =>
     document.querySelector<HTMLButtonElement>("[data-chat-provider-model-picker]")!;
   expect(trigger().getAttribute("aria-label")).not.toContain("Workers ·");
+  expect(trigger().getAttribute("aria-label")).not.toContain("Usage limit reached");
   await userEvent.click(trigger());
+  await expect
+    .element(page.getByRole("img", { name: "Usage limit reached", exact: true }))
+    .toBeVisible();
+  const workers = page.getByRole("switch", { name: "Worker routing" });
+  await expect.element(workers).not.toBeChecked();
+  await userEvent.click(workers);
+  await expect.element(workers).toBeChecked();
+  await userEvent.click(workers);
+  await expect.element(workers).not.toBeChecked();
   await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
-  await userEvent.click(page.getByRole("option", { name: "Fast", exact: true }));
+  const fast = page.getByRole("option", { name: "Fast", exact: true });
+  await expect.element(fast.getByText("GPT-5.5", { exact: true })).toBeVisible();
+  await expect.element(fast.getByRole("img", { name: "Usage limit reached" })).toBeVisible();
+  await userEvent.click(fast);
+  await expect.element(workers).toBeChecked();
+  await userEvent.click(workers);
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(trigger());
+  await expect.element(workers).not.toBeChecked();
+  await userEvent.click(workers);
+  await userEvent.click(page.getByRole("option", { name: /GPT-5\.5/ }));
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(trigger().getAttribute("aria-label")).toContain("Workers · Fast"));
+  expect(trigger().getAttribute("aria-label")).toContain("Usage limit reached");
+  await expect
+    .element(
+      page.elementLocator(trigger()).getByRole("img", { name: "Usage limit reached", exact: true }),
+    )
+    .toBeVisible();
   await expect
     .element(page.elementLocator(trigger()).getByText("Fast", { exact: true }))
     .toBeVisible();
