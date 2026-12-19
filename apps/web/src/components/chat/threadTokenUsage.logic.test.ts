@@ -33,7 +33,7 @@ describe("summarizeThreadTokenUsage", () => {
       attempts: [],
       providerThreads: [{ id: "worker", driver: "codex" }],
       providerTurns: [
-        { ...turn("a", "worker", 8, 2), model: "first" },
+        { ...turn("a", "worker", 8, 2, { cachedInputTokens: 3 }), model: "first" },
         { ...turn("b", "worker", 16, 4), model: "second" },
       ],
       subagents: [
@@ -47,6 +47,7 @@ describe("summarizeThreadTokenUsage", () => {
       ],
     } as unknown as Projection);
     expect(usage.total).toBe(30);
+    expect(usage.nativeNonCachedByThread.get("worker")).toBe(27);
     expect(
       usage.nativeSubagents.map((row) => [row.model, row.tokens.input, row.tokens.output]),
     ).toEqual([

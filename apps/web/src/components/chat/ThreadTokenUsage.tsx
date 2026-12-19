@@ -128,9 +128,10 @@ export function useSubagentNonCachedTokens(
   }
   if (projection === null) return null;
   const usage = summarizeThreadTokenUsage(projection, liveOutput);
-  const row = native === null ? null : usage.nativeSubagents.find((entry) => entry.key === native);
   const tokens =
-    native === null ? threadNonCachedTokens(usage) : row ? nonCachedTokens(row.tokens) : 0;
+    native === null
+      ? threadNonCachedTokens(usage)
+      : (usage.nativeNonCachedByThread.get(native) ?? 0);
   return tokens > 0 ? tokens : null;
 }
 

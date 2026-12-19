@@ -21,6 +21,7 @@ export interface ThreadTokenUsage {
   /** The thread's own agent, by provider and model. */
   readonly main: ReadonlyArray<ThreadTokenUsageRow>;
   /** Provider-native subagents that report their own turns, by subagent and model. */
+  readonly nativeNonCachedByThread: ReadonlyMap<string, number>;
   readonly nativeSubagents: ReadonlyArray<ThreadTokenUsageRow & { readonly title: string }>;
   /** Native subagents' tokens the provider reported by model, without a row of their own. */
   readonly subagentModels: ReadonlyArray<{ readonly model: string; readonly tokens: TokenTotals }>;
@@ -187,7 +188,7 @@ export function summarizeThreadTokenUsage(
   );
 
   const main = new Map<string, ThreadTokenUsageRow & { title: string }>();
-  const nativeThreadsWithTurns = new Set<string>();
+  const nativeNonCachedByThread = new Map<string, number>();
   const native = new Map<string, ThreadTokenUsageRow & { title: string }>();
   const compaction = new Map<
     string,
@@ -244,7 +245,12 @@ export function summarizeThreadTokenUsage(
       });
     }
     if (tokenTotal(tokens) === 0) continue;
-    if (nativeTitle !== undefined) nativeThreadsWithTurns.add(turn.providerThreadId);
+    if (nativeTitle !== undefined) {
+      nativeNonCachedByThread.set(
+        turn.providerThreadId,
+        (nativeNonCachedByThread.get(turn.providerThreadId) ?? 0) + nonCachedTokens(tokens),
+      );
+    }
     const key =
       nativeTitle === undefined
         ? `${driver}:${model}`
@@ -269,7 +275,10 @@ export function summarizeThreadTokenUsage(
     const usage = subagent.usage;
     if (usage === undefined || subagent.workflow) continue;
     if (subagent.runId !== null && rolledBack.has(subagent.runId)) continue;
-    if (subagent.providerThreadId !== null && nativeThreadsWithTurns.has(subagent.providerThreadId))
+    if (
+      subagent.providerThreadId !== null &&
+      nativeNonCachedByThread.has(subagent.providerThreadId)
+    )
       continue;
     const tokens = {
       input: usage.inputTokens,
@@ -336,6 +345,7 @@ export function summarizeThreadTokenUsage(
     .toSorted((left, right) => tokenTotal(right.tokens) - tokenTotal(left.tokens));
   return {
     main: mainRows,
+    nativeNonCachedByThread,
     nativeSubagents: nativeRows,
     subagentModels: subagentModelRows,
     compaction: compactionRows,
