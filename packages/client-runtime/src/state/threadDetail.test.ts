@@ -6,11 +6,14 @@ import {
   EventId,
   MessageId,
   NodeId,
+  ProviderThreadId,
+  ProviderTurnId,
   RunId,
   RuntimeRequestId,
   TurnItemId,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2ConversationMessage,
+  type OrchestrationV2ProviderTurn,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
@@ -223,6 +226,89 @@ describe("quietThreadAtom", () => {
     const next = thread.read();
     expect(next).not.toBe(first);
     expect(next?.projection.turnItems[0]).toMatchObject({ status: "completed", streaming: false });
+  });
+});
+
+describe("liveOutputTokensAtom", () => {
+  const ref = { environmentId: EnvironmentId.make("environment-1"), threadId: v2ThreadId };
+  const turnId = ProviderTurnId.make("provider-turn-1");
+  const turn = (
+    status: OrchestrationV2ProviderTurn["status"],
+    usage?: readonly [input: number, output: number],
+  ): OrchestrationV2ProviderTurn => ({
+    id: turnId,
+    providerThreadId: ProviderThreadId.make("provider-thread-1"),
+    nodeId: NodeId.make("node-1"),
+    runAttemptId: null,
+    nativeTurnRef: null,
+    ordinal: 1,
+    status,
+    startedAt: v2Now,
+    completedAt: status === "running" ? null : later,
+    ...(usage === undefined
+      ? {}
+      : {
+          turnTokenUsage: {
+            usageScope: "main_agent",
+            usageStatus: "partial",
+            hasSubagents: false,
+            inputTokens: usage[0],
+            outputTokens: usage[1],
+          },
+        }),
+  });
+  const reply = (characters: number, streaming = true): OrchestrationV2TurnItem => ({
+    ...assistant,
+    providerTurnId: turnId,
+    text: "x".repeat(characters),
+    streaming,
+    status: streaming ? "running" : "completed",
+  });
+
+  function setup(initial: OrchestrationV2ThreadProjection) {
+    let projection = initial;
+    const stateAtom = Atom.make(
+      AsyncResult.success({ ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.some(projection) }),
+    );
+    const atom = createEnvironmentThreadDetailAtoms(() => stateAtom).liveOutputTokensAtom(ref);
+    const registry = AtomRegistry.make();
+    registry.mount(atom);
+    const push = (next: OrchestrationV2ThreadProjection) => {
+      projection = next;
+      registry.set(
+        stateAtom,
+        AsyncResult.success({ ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.some(next) }),
+      );
+      return registry.get(atom)[turnId] ?? 0;
+    };
+    return {
+      read: () => registry.get(atom)[turnId] ?? 0,
+      item: (item: OrchestrationV2TurnItem) =>
+        push({ ...withItem(item), providerTurns: projection.providerTurns }),
+      turn: (next: OrchestrationV2ProviderTurn) => push({ ...projection, providerTurns: [next] }),
+      [Symbol.dispose]: () => registry.dispose(),
+    };
+  }
+
+  it("estimates streamed text until the provider's report covers it", () => {
+    using thread = setup({ ...withItem(reply(0)), providerTurns: [turn("running", [1000, 1])] });
+    expect(thread.read()).toBe(0);
+    expect(thread.item(reply(400))).toBe(100);
+    // Settling the text reports nothing yet, so the estimate holds, clipped preview or not.
+    expect(thread.item(reply(800, false))).toBe(200);
+    expect(thread.item(reply(80, false))).toBe(200);
+    expect(thread.turn(turn("running", [1000, 210]))).toBe(0);
+    expect(thread.turn(turn("completed", [1000, 210]))).toBe(0);
+  });
+
+  it("counts only the open reply when the thread is opened mid-turn", () => {
+    using settled = setup({
+      ...withItem(reply(800, false)),
+      providerTurns: [turn("running", [1000, 210])],
+    });
+    expect(settled.read()).toBe(0);
+    using open = setup({ ...withItem(reply(800)), providerTurns: [turn("running", [1000, 1])] });
+    expect(open.read()).toBe(200);
   });
 });
 

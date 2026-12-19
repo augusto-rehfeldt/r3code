@@ -1,6 +1,6 @@
 import * as NodeSqlite from "node:sqlite";
 
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -83,6 +83,13 @@ const readStoredApiKey = (databasePath: string, integrationId: "opencode" | "ope
     },
     catch: (cause) => new OpenCodeCredentialReadError({ databasePath, cause }),
   }).pipe(Effect.orElseSucceed(() => undefined));
+
+/** Go meters use `go_` ids in both readers; a workspace without Go only reports Console budgets. */
+export function openCodePlanLabel(limits: ServerProviderUsageLimits): string | undefined {
+  if (limits.windows.some((window) => window.id.startsWith("go_")))
+    return "OpenCode Go Subscription";
+  return limits.windows.length > 0 ? "OpenCode Console workspace" : undefined;
+}
 
 /** External OpenCode servers own their credentials; never read the host's account for them. */
 export const readOpenCodeGoUsageLimits = Effect.fn("readOpenCodeGoUsageLimits")(function* (input: {

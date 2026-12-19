@@ -3276,10 +3276,12 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           if (stepWindow === undefined) {
             yield* startModelRefresh(directoryOf(turn.input.runtimePolicy.cwd));
           }
-          // A long turn, like a subagent's only one, would otherwise show no context usage until it ends.
+          // A long turn, like a subagent's only one, would otherwise show no context or token
+          // usage until it ends. The running total stays partial; the turn's end replaces it.
           return yield* emitProviderTurn(turn, {
             ...turn.providerTurn,
             tokenUsage: stepTokenUsage(tokens, stepWindow, yield* DateTime.now),
+            turnTokenUsage: turnTokenUsage(turn, "running"),
           });
         }
         case "session.retry.scheduled":

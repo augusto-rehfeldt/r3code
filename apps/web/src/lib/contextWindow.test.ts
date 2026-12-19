@@ -186,12 +186,20 @@ describe("formatContextWindowTokens", () => {
       [1_149, 1_150, 1_151, 9_950, 999_499, 999_500, 9_950_000].map((value) =>
         formatContextWindowTokens(value, "en"),
       ),
-    ).toEqual(["1.1k", "1.2k", "1.2k", "10k", "999k", "1m", "10m"]);
+    ).toEqual(["1.1K", "1.2K", "1.2K", "10K", "999K", "1M", "10M"]);
+  });
+
+  it("switches to billions once millions would round to a thousand", () => {
+    expect(
+      [999_949_999, 999_950_000, 2_340_000_000].map((value) =>
+        formatContextWindowTokens(value, "en"),
+      ),
+    ).toEqual(["999.9M", "1B", "2.3B"]);
   });
 
   it("uses the formatting locale's decimal separator for fractional values", () => {
     expect(
       [1_500, 12_000, 1_500_000].map((value) => formatContextWindowTokens(value, "de")),
-    ).toEqual(["1,5k", "12k", "1,5m"]);
+    ).toEqual(["1,5K", "12K", "1,5M"]);
   });
 });

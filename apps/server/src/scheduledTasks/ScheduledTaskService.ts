@@ -4,6 +4,7 @@ import {
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type ProjectId,
   ScheduledTask,
+  ScheduledTaskCondition,
   ScheduledTaskError,
   ScheduledTaskId,
   ThreadId,
@@ -59,6 +60,7 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import {
   OrchestratorDispatchError,
@@ -224,6 +226,9 @@ const decodeWorkspaceStrategyJson = Schema.decodeUnknownEffect(
 const decodeModelSelectionJson = Schema.decodeUnknownEffect(
   Schema.fromJsonString(ScheduledTask.fields.modelSelection),
 );
+const decodeConditionJson = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(ScheduledTaskCondition),
+);
 const HeadersJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
 const MissingFieldsJson = Schema.fromJsonString(Schema.Array(Schema.String));
 const decodeHeadersJson = Schema.decodeUnknownOption(HeadersJson);
@@ -270,6 +275,8 @@ interface ScheduledTaskRow {
   readonly pending_outcome_message_id: MessageId | null;
   readonly run_count: number;
   readonly gate_script: string | null;
+  readonly condition_json?: string | null;
+  readonly condition_met_at?: string | null;
   readonly webhook_token: string | null;
   readonly webhook_secret: string | null;
 }
@@ -466,6 +473,8 @@ const decodeRow = Effect.fnUntraced(
     const webhook = schedule.type === "webhook" ? webhookEndpoint(row, origin) : undefined;
     const workspaceStrategy = yield* decodeWorkspaceStrategyJson(row.workspace_strategy_json);
     const modelSelection = yield* decodeModelSelectionJson(row.model_selection_json);
+    const condition =
+      row.condition_json == null ? undefined : yield* decodeConditionJson(row.condition_json);
     return yield* decodeTask({
       id: row.task_id,
       title: row.title,
@@ -492,6 +501,8 @@ const decodeRow = Effect.fnUntraced(
       ...(row.pending_outcome_message_id === null ? {} : { lastRunInProgress: true }),
       runCount: row.run_count,
       ...(row.gate_script === null ? {} : { gateScript: row.gate_script }),
+      ...(condition === undefined ? {} : { condition }),
+      ...(row.condition_met_at == null ? {} : { conditionMetAt: row.condition_met_at }),
       ...(webhook === undefined ? {} : { webhook }),
     });
   },
@@ -561,6 +572,15 @@ export const layer = Layer.effect(
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
     const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
+    const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
+    // R3 adds these columns here rather than in a numbered migration: the migrator runs only
+    // ids above the last applied one, so an R3 id would collide with or block upstream's.
+    const columns = yield* sql<{ readonly name: string }>`PRAGMA table_info(scheduled_tasks)`;
+    for (const column of ["condition_json", "condition_met_at"]) {
+      if (!columns.some((existing) => existing.name === column)) {
+        yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN ${sql.literal(column)} TEXT`;
+      }
+    }
     // Scratch, and a plain folder holding no repository, cannot hold a worktree; a plain
     // folder that holds repositories gets a task folder, as a hand-started thread does.
     // Checked at fire time too: rows saved before this fallback, or whose folder has
@@ -642,6 +662,8 @@ export const layer = Layer.effect(
         pending_outcome_message_id,
         run_count,
         gate_script,
+        condition_json,
+        condition_met_at,
         webhook_token,
         webhook_secret
       FROM scheduled_tasks
@@ -688,6 +710,8 @@ export const layer = Layer.effect(
         pending_outcome_message_id,
         run_count,
         gate_script,
+        condition_json,
+        condition_met_at,
         webhook_token,
         webhook_secret
       FROM scheduled_tasks
@@ -792,6 +816,7 @@ export const layer = Layer.effect(
           last_run_error,
           run_count,
           gate_script,
+          condition_json,
           webhook_token,
           webhook_secret
         )
@@ -819,6 +844,7 @@ export const layer = Layer.effect(
           ${task.lastRunError},
           ${task.runCount},
           ${task.gateScript ?? null},
+          ${task.condition === undefined ? null : JSON.stringify(task.condition)},
           ${webhook.token},
           ${webhook.secret}
         WHERE ${requireExisting ? 0 : 1} = 1
@@ -844,6 +870,7 @@ export const layer = Layer.effect(
           runtime_mode = excluded.runtime_mode,
           interaction_mode = excluded.interaction_mode,
           gate_script = excluded.gate_script,
+          condition_json = excluded.condition_json,
           updated_at = excluded.updated_at,
           -- Keep a next_run_at that a finishing run moved during this save, unless
           -- another edit changed the schedule or enabled state meanwhile.
@@ -924,6 +951,7 @@ export const layer = Layer.effect(
       readonly queued: boolean;
       readonly startedAtIso: string;
       readonly disable: boolean;
+      readonly conditionMetAtIso?: string | null;
       readonly pendingOutcome: {
         readonly threadId: ThreadId;
         readonly messageId: MessageId;
@@ -933,6 +961,7 @@ export const layer = Layer.effect(
         UPDATE scheduled_tasks
         SET updated_at = ${input.completedAtIso},
             ${input.disable ? sql`enabled = 0,` : sql``}
+            ${input.conditionMetAtIso == null ? sql`` : sql`condition_met_at = ${input.conditionMetAtIso},`}
             next_run_at = ${input.nextRunAtIso},
             last_run_status = ${input.status},
             last_run_error = ${input.error},
@@ -1341,6 +1370,19 @@ export const layer = Layer.effect(
       return result.success.code === 0 ? "passed" : "skipped";
     });
 
+    // Null when met; otherwise why the slot is skipped.
+    const checkCondition = Effect.fn("ScheduledTaskService.checkCondition")(function* (
+      condition: ScheduledTaskCondition,
+    ) {
+      if (Option.isNone(hostResources)) return "RAM cannot be read on this server.";
+      const { availableMemoryBytes, totalMemoryBytes } = yield* hostResources.value.read;
+      if (totalMemoryBytes <= 0) return "RAM cannot be read on this server.";
+      const usedPercent = 100 * (1 - availableMemoryBytes / totalMemoryBytes);
+      return usedPercent < condition.percent
+        ? null
+        : `RAM in use ${usedPercent.toFixed(1)}% is not below ${condition.percent}%`;
+    });
+
     const runTask = Effect.fn("ScheduledTaskService.runTask")(function* (
       task: ScheduledTask,
       trigger: "scheduled" | "manual" | "webhook",
@@ -1478,9 +1520,18 @@ export const layer = Layer.effect(
             return { task: active, threadId: null, dispatchFailed: false };
           }
         }
+        if (trigger === "scheduled" && active.condition !== undefined) {
+          const unmet = yield* checkCondition(active.condition);
+          if (unmet !== null) {
+            yield* rescheduleMissedRun(active, DateTime.max(startedAt, yield* localNow), unmet);
+            return { task: active, threadId: null, dispatchFailed: false };
+          }
+        }
         // A pause or edit while the checks above awaited wins; the next poll reads the saved task.
         if (
-          (checksQueuedRun || (trigger === "scheduled" && active.gateScript !== undefined)) &&
+          (checksQueuedRun ||
+            (trigger === "scheduled" &&
+              (active.gateScript !== undefined || active.condition !== undefined))) &&
           (yield* findTask(active.id))?.updatedAt !== active.updatedAt
         ) {
           return { task: active, threadId: null, dispatchFailed: false };
@@ -1632,12 +1683,20 @@ export const layer = Layer.effect(
             trigger === "scheduled" || !isSameSchedule(active.schedule, scheduleSource.schedule);
           // A save that pointed the task at another thread mid-run is not refused by this move.
           const movedOff = moved && scheduleSource.threadId === active.threadId;
+          // The condition let this run through, so the wait is over: the thread resumes once.
+          const conditionSpent =
+            runSucceeded &&
+            trigger === "scheduled" &&
+            active.condition !== undefined &&
+            scheduleSource.condition !== undefined;
+          const stop = movedOff || conditionSpent;
           const completed: ScheduledTask = {
             ...scheduleSource,
-            enabled: scheduleSource.enabled && !movedOff,
+            ...(conditionSpent ? { conditionMetAt: startedAtIso } : {}),
+            enabled: scheduleSource.enabled && !stop,
             updatedAt: iso(completedAt),
             lastRunAt: startedAtIso,
-            nextRunAt: movedOff
+            nextRunAt: stop
               ? null
               : nextRunAfterRun(
                   { ...scheduleSource, lastRunAt: startedAtIso },
@@ -1662,7 +1721,8 @@ export const layer = Layer.effect(
             error: lastRunError,
             queued: lastRunQueued,
             startedAtIso,
-            disable: movedOff,
+            disable: movedOff || conditionSpent,
+            conditionMetAtIso: conditionSpent ? startedAtIso : null,
             pendingOutcome: threadId === null ? null : { threadId, messageId },
           });
           let written = false;
@@ -2168,6 +2228,10 @@ export const layer = Layer.effect(
         yield* requireFutureOnce({ enabled: input.enabled, schedule }, now, id);
       const gateScript =
         input.gateScript === undefined ? existingTask?.gateScript : input.gateScript;
+      const condition = input.condition === undefined ? existingTask?.condition : input.condition;
+      if (condition != null && schedule.type === "webhook") {
+        return yield* taskError("A webhook task cannot wait for a condition.", { taskId: id });
+      }
       const task: ScheduledTask = {
         id,
         title: input.title,
@@ -2197,6 +2261,10 @@ export const layer = Layer.effect(
         ...(existingTask?.lastRunInProgress === true ? { lastRunInProgress: true } : {}),
         runCount: existingTask?.runCount ?? 0,
         ...(gateScript == null ? {} : { gateScript }),
+        ...(condition == null ? {} : { condition }),
+        ...(existingTask?.conditionMetAt === undefined
+          ? {}
+          : { conditionMetAt: existingTask.conditionMetAt }),
       };
       yield* saveTask(
         task,

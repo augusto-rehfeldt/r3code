@@ -2,6 +2,11 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
+import {
+  isSpentScheduledTaskCondition,
+  scheduledTaskConditionLabel,
+} from "@t3tools/client-runtime/scheduled-task-condition";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
@@ -994,6 +999,11 @@ function ScheduledTaskRow({
       );
     }
   };
+  const conditionLabel = scheduledTaskConditionLabel(
+    task,
+    (iso) => formatDateTimeTimestamp(iso, timestampFormat),
+    messages,
+  );
   return (
     <SettingsRow
       title={<span dir={textDirection(task.title)}>{task.title}</span>}
@@ -1009,9 +1019,11 @@ function ScheduledTaskRow({
               messages,
               locale,
             )}{" "}
-            ·{" "}
+            · {conditionLabel === null ? null : <>{conditionLabel} · </>}
             {task.blockedByPolicy !== undefined ? (
               task.blockedByPolicy
+            ) : isSpentScheduledTaskCondition(task) ? (
+              gt`Done`
             ) : !task.enabled ? (
               gt`Paused`
             ) : isWebhook ? (

@@ -27,6 +27,7 @@ import {
   getCodexTurnAccumulator,
   accumulateCodexTurnTokenUsage,
   completeCodexTurnTokenUsage,
+  codexTurnTokenUsage,
   type CodexTurnTokenUsageState,
 } from "../../provider/CodexTurnTokenUsage.ts";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
@@ -1802,6 +1803,9 @@ const NO_CODEX_MCP_SERVER_NAMES: CodexMcpServerNames = {
   defaultCompactLimit: false,
 };
 
+// Codex Desktop plugin servers that need the desktop app's private pipes, so never start elsewhere.
+const CODEX_DESKTOP_ONLY_MCP_SERVERS = ["cua_repl"];
+
 /** Names of the MCP servers in a `config/read` config. */
 function codexMcpServerNames(config: {
   readonly mcp_servers?: unknown;
@@ -1909,16 +1913,18 @@ function codexThreadRuntimeParams(input: {
             ),
           }),
       ...mcpServerConfig,
-      // A partial entry for a server Codex has no definition of fails the thread, so only the
-      // names its config defines are switched off.
       ...Object.fromEntries(
-        (tools.disabledAgentMcpServers ?? [])
+        [...new Set([...CODEX_DESKTOP_ONLY_MCP_SERVERS, ...(tools.disabledAgentMcpServers ?? [])])]
           .filter(
-            (name) =>
-              (input.mcpServerNames?.all ?? []).includes(name) &&
-              !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`),
+            (name) => !name.includes(".") && !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`),
           )
-          .map((name) => [`mcp_servers.${name}.enabled`, false]),
+          .map((name) =>
+            // `config/read` omits plugin servers, and a partial entry for a name Codex's config
+            // lacks fails the thread; a whole disabled entry shadows the plugin's instead.
+            (input.mcpServerNames?.all ?? []).includes(name)
+              ? [`mcp_servers.${name}.enabled`, false]
+              : [`mcp_servers.${name}`, { command: "t3-disabled", enabled: false }],
+          ),
       ),
       // Thread config is Codex's session-flags layer, which its skill rules
       // read alongside the user's config.toml; a later name rule wins.
@@ -2683,13 +2689,17 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         // A reroute names one turn; until new settings arrive, the thread's model is unknown.
         const reroutedTurnModels = new Map<string, string>();
         const reroutedThreads = new Set<string>();
-        const reportedTurnModel = (nativeThreadId: string, nativeTurnId: string) => {
+        const peekTurnModel = (nativeThreadId: string, nativeTurnId: string) => {
           const rerouted = reroutedTurnModels.get(nativeTurnId);
-          reroutedTurnModels.delete(nativeTurnId);
           if (rerouted !== undefined) return rerouted;
           return reroutedThreads.has(nativeThreadId)
             ? undefined
             : subagentSelections.get(nativeThreadId)?.model;
+        };
+        const reportedTurnModel = (nativeThreadId: string, nativeTurnId: string) => {
+          const model = peekTurnModel(nativeThreadId, nativeTurnId);
+          reroutedTurnModels.delete(nativeTurnId);
+          return model;
         };
         const pendingSubagentTurns = yield* Ref.make(
           new Map<string, ReadonlyArray<PendingCodexSubagentTurnStarted>>(),
@@ -6038,6 +6048,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 tokenUsage: codexProviderTurnTokenUsage(
                   payload.tokenUsage,
                   DateTime.formatIso(now),
+                ),
+                // A running total, so the token card follows the turn instead of waiting for it to end.
+                turnTokenUsage: codexTurnTokenUsage(
+                  usageStateForThread(payload.threadId),
+                  payload.turnId,
+                  false,
+                  peekTurnModel(payload.threadId, payload.turnId),
                 ),
               },
             });

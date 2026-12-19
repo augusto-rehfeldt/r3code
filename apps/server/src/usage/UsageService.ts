@@ -11,6 +11,8 @@ import {
   type ServerSettings as ServerSettingsValue,
   type UsageProviderKind,
   type UsageSource,
+  type UsageModelRates,
+  type UsageModelRatesInput,
   type UsagePricing,
   UsageSummary,
   type UsageSummaryInput,
@@ -58,9 +60,17 @@ import {
   type PreAggregatedFileRollup,
 } from "./usageAggregation.ts";
 import {
+  COMMAND_CODE_RATE_PREFIX,
   createOverrideRateTable,
   isUnlistedModel,
+  lookupRate,
+  normalizeRateKey,
+  parseCommandCodeRateTable,
+  parseModelsDevRateTable,
   parseRateTable,
+  publishedRate,
+  rateAtSpeed,
+  rateLookupNames,
   type RateTable,
   sameRateTable,
 } from "./usagePricing.ts";
@@ -91,6 +101,12 @@ const LITELLM_RATES_API_URL =
   "https://api.github.com/repos/BerriAI/litellm/contents/model_prices_and_context_window.json?ref=main";
 
 const RATES_TTL_MS = 24 * 60 * 60 * 1000;
+
+// OpenCode's own price catalog; it lists models LiteLLM lacks, such as OpenCode Go's.
+const MODELS_DEV_RATES_URL = "https://models.dev/api.json";
+
+// Command Code bills its own rates, published with its public model catalog.
+const COMMAND_CODE_RATES_URL = "https://api.commandcode.ai/provider/v1/models?view=client";
 
 const RATES_REFRESH_FLOOR_MS = 60 * 1000;
 
@@ -331,6 +347,7 @@ export class UsageService extends Context.Service<
   {
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
+    readonly readModelRates: (input: UsageModelRatesInput) => Effect.Effect<UsageModelRates>;
   }
 >()("t3/usage/UsageService") {}
 
@@ -719,6 +736,93 @@ export const make = Effect.gen(function* () {
     Effect.map(pricing),
     Effect.withSpan("UsageService.refreshRates"),
   );
+
+  // Fetched only when LiteLLM misses a model, and kept in memory; a failed fetch is retried sooner.
+  const [modelsDevRates, invalidateModelsDevRates] = yield* Effect.cachedInvalidateWithTTL(
+    httpClient.get(MODELS_DEV_RATES_URL, { headers: { accept: "application/json" } }).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap((response) => response.json),
+      Effect.map(parseModelsDevRateTable),
+      Effect.timeout(10_000),
+      Effect.catchCause(() => Effect.succeed(new Map() as RateTable)),
+    ),
+    Duration.hours(12),
+  );
+  const [commandCodeRates, invalidateCommandCodeRates] = yield* Effect.cachedInvalidateWithTTL(
+    httpClient.get(COMMAND_CODE_RATES_URL, { headers: { accept: "application/json" } }).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap((response) => response.json),
+      Effect.map(parseCommandCodeRateTable),
+      Effect.timeout(10_000),
+      Effect.catchCause(() => Effect.succeed(new Map() as RateTable)),
+    ),
+    Duration.hours(12),
+  );
+
+  // Prices a thread's models the way a summary would: aliases first, then the user's overrides.
+  const readModelRates = Effect.fn("UsageService.readModelRates")(function* (
+    input: UsageModelRatesInput,
+  ) {
+    yield* ensureRates(false);
+    const settings = yield* settingsService.getSettings.pipe(Effect.option);
+    const overrides = createOverrideRateTable(
+      Option.match(settings, { onNone: () => ({}), onSome: (value) => value.usagePriceOverrides }),
+    );
+    const aliases = resolveModelAliases(
+      Option.match(settings, { onNone: () => ({}), onSome: (value) => value.usageModelAliases }),
+    );
+    yield* refreshForUnlistedModels(
+      new Set(input.models.map((model) => aliases.get(model) ?? model)),
+    );
+    const listed = (model: string) => {
+      const priced = aliases.get(model) ?? model;
+      return overrides.get(priced.trim()) ?? lookupRate(rates, priced);
+    };
+    let fallback: RateTable = new Map();
+    const litellmOnly = (model: string) =>
+      listed(model) ??
+      rateLookupNames(aliases.get(model) ?? model)
+        .map(({ name }) => lookupRate(rates, name))
+        .find((rate) => rate !== null) ??
+      null;
+    if (input.models.some((model) => litellmOnly(model) === null)) {
+      fallback = yield* modelsDevRates;
+      if (fallback.size === 0) yield* invalidateModelsDevRates;
+    }
+    let commandCode: RateTable = new Map();
+    if (input.models.some((model) => model.startsWith(COMMAND_CODE_RATE_PREFIX))) {
+      commandCode = yield* commandCodeRates;
+      if (commandCode.size === 0) yield* invalidateCommandCodeRates;
+    }
+    // The user's override and LiteLLM's exact entry win, then Command Code's own price for its
+    // rows; then trimmed names, LiteLLM before models.dev. An unlisted Command Code model falls
+    // back to the upstream model's price.
+    const priceOf = (model: string) => {
+      const exact = listed(model) ?? commandCode.get(normalizeRateKey(model)) ?? null;
+      if (exact !== null) return exact;
+      for (const { name, speed } of rateLookupNames(aliases.get(model) ?? model)) {
+        const rate = lookupRate(rates, name) ?? fallback.get(name) ?? publishedRate(name);
+        if (rate !== undefined && rate !== null) return rateAtSpeed(rate, speed);
+      }
+      return null;
+    };
+    return {
+      rates: input.models.flatMap((model) => {
+        const rate = priceOf(model);
+        return rate === null
+          ? []
+          : [
+              {
+                model,
+                inputUsdPerToken: rate.inputCostPerToken,
+                cachedInputUsdPerToken: rate.cacheReadCostPerToken,
+                outputUsdPerToken: rate.outputCostPerToken,
+              },
+            ];
+      }),
+      pricing: pricing(),
+    } satisfies UsageModelRates;
+  });
 
   const readSettings = settingsService.getSettings.pipe(
     Effect.catchCause(
@@ -2668,7 +2772,7 @@ export const make = Effect.gen(function* () {
     return summary;
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  return { readSummary, refreshRates, readModelRates, awaitPersisted } as const;
 });
 
 const encodeRevisionPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));

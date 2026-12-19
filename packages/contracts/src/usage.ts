@@ -122,6 +122,27 @@ export const UsagePricing = Schema.Struct({
 });
 export type UsagePricing = typeof UsagePricing.Type;
 
+export const UsageModelRatesInput = Schema.Struct({
+  models: Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(64)),
+});
+export type UsageModelRatesInput = typeof UsageModelRatesInput.Type;
+
+/** A model's standard-speed, base-tier list price in USD per token, after the user's overrides. */
+export const UsageModelRate = Schema.Struct({
+  model: TrimmedNonEmptyString,
+  inputUsdPerToken: Schema.Number,
+  cachedInputUsdPerToken: Schema.Number,
+  outputUsdPerToken: Schema.Number,
+});
+export type UsageModelRate = typeof UsageModelRate.Type;
+
+/** Only the models the rate table or the user's overrides price; the rest are absent. */
+export const UsageModelRates = Schema.Struct({
+  rates: ForwardCompatibleArray(UsageModelRate),
+  pricing: UsagePricing,
+});
+export type UsageModelRates = typeof UsageModelRates.Type;
+
 /**
  * Matches a provider's original model ID, before usage model aliases apply. Omit provider to
  * match any; a string provider lets older clients carry selectors for providers they lack.

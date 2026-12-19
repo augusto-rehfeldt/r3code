@@ -11,6 +11,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -21,6 +22,7 @@ import { afterEach, vi } from "vite-plus/test";
 
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import { ServerActivation } from "../serverActivation.ts";
 import {
   makeScheduledTaskServiceLayer,
@@ -459,5 +461,73 @@ it.effect("a gate that fails after the clock steps back does not reopen its slot
         DateTime.formatIso(DateTime.toUtc(DateTime.add(slot, { days: 1 }))),
       );
     }).pipe(Effect.provide(gatedLayer));
+  }),
+);
+
+it.effect("resumes once when RAM drops below the condition, then stays off", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-11-01T08:00:00.000Z"));
+    const usedPercent = yield* Ref.make(56);
+    const launches = yield* Ref.make(0);
+    const layer = makeScheduledTaskServiceLayer({
+      decorateLaunch: (real) => ({
+        ...real,
+        launch: (request) =>
+          Ref.update(launches, (count) => count + 1).pipe(
+            Effect.as(makeStubLaunchResult(ThreadId.make("thread:ram"), request)),
+          ),
+        isNonGitProject: () => Effect.succeed(false),
+      }),
+    });
+    const hostResources = HostResources.HostResources.of({
+      read: Ref.get(usedPercent).pipe(
+        Effect.map((used) => ({
+          totalMemoryBytes: 1000,
+          availableMemoryBytes: 1000 - used * 10,
+        })),
+      ) as HostResources.HostResources["Service"]["read"],
+      pressure: Stream.empty,
+      readPressure: Effect.die("unused"),
+    });
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const { task } = yield* service.upsert(
+        yield* decodeInput({
+          ...input,
+          workspaceStrategy: { type: "existing_worktree", worktreePath: "/repo" },
+          schedule: { type: "interval", everyMs: 60_000 },
+          condition: { kind: "memory_below", percent: 52 },
+        }),
+      );
+      expect(task.condition).toEqual({ kind: "memory_below", percent: 52 });
+
+      // Two checks above the threshold skip their slots without a run.
+      yield* TestClock.adjust("66 seconds");
+      yield* TestClock.adjust("60 seconds");
+      expect(yield* Ref.get(launches)).toBe(0);
+      expect((yield* service.list()).tasks[0]).toMatchObject({
+        enabled: true,
+        lastRunStatus: "never",
+      });
+
+      yield* Ref.set(usedPercent, 51);
+      yield* TestClock.adjust("60 seconds");
+      const resumed = yield* service.subscribeList().pipe(
+        Stream.map(({ tasks }) => tasks[0]),
+        Stream.filter((current) => current?.lastRunStatus === "succeeded"),
+        Stream.runHead,
+      );
+      expect(yield* Ref.get(launches)).toBe(1);
+      const fired = Option.getOrThrow(resumed)!;
+      expect(fired).toMatchObject({ enabled: false, nextRunAt: null, runCount: 1 });
+      expect(fired.conditionMetAt).toBe(fired.lastRunAt);
+
+      // RAM staying low does not resume the thread again.
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* Ref.get(launches)).toBe(1);
+    }).pipe(
+      Effect.provide(layer),
+      Effect.provideService(HostResources.HostResources, hostResources),
+    );
   }),
 );

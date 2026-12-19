@@ -52,11 +52,13 @@ function withEarlierSegmentUsage(
 /** Per-model totals from the SDK's `modelUsage`, which grows for the life of one CLI process. */
 export type ClaudeModelLedger = ReadonlyMap<
   string,
-  { readonly input: number; readonly output: number }
+  { readonly input: number; readonly cacheRead: number; readonly output: number }
 >;
 
 export interface ClaudeLedgerUsage {
+  /** Includes cache reads and writes. */
   readonly inputTokens: number;
+  readonly cachedInputTokens: number;
   readonly outputTokens: number;
 }
 
@@ -64,7 +66,10 @@ export interface ClaudeLedgerUsage {
 export function claudeModelLedger(modelUsage: unknown): ClaudeModelLedger | undefined {
   if (typeof modelUsage !== "object" || modelUsage === null) return undefined;
   if (Object.keys(modelUsage).length === 0) return undefined;
-  const ledger = new Map<string, { readonly input: number; readonly output: number }>();
+  const ledger = new Map<
+    string,
+    { readonly input: number; readonly cacheRead: number; readonly output: number }
+  >();
   for (const [model, entry] of Object.entries(modelUsage as Record<string, unknown>)) {
     const fields = (entry ?? {}) as Record<string, unknown>;
     const input = finiteNonNegativeInteger(fields.inputTokens);
@@ -72,7 +77,7 @@ export function claudeModelLedger(modelUsage: unknown): ClaudeModelLedger | unde
     if (input === undefined || output === undefined) return undefined;
     const cacheRead = finiteNonNegativeInteger(fields.cacheReadInputTokens) ?? 0;
     const cacheWrite = finiteNonNegativeInteger(fields.cacheCreationInputTokens) ?? 0;
-    ledger.set(model, { input: input + cacheRead + cacheWrite, output });
+    ledger.set(model, { input: input + cacheRead + cacheWrite, cacheRead, output });
   }
   return ledger;
 }
@@ -113,19 +118,26 @@ export function claudeLedgerDelta(
 ): ClaudeLedgerUsage | undefined {
   if (previous === undefined || current === undefined) return undefined;
   let inputTokens = 0;
+  let cachedInputTokens = 0;
   let outputTokens = 0;
   for (const [model, before] of previous) {
     const after = current.get(model);
-    if (after === undefined || after.input < before.input || after.output < before.output) {
+    if (
+      after === undefined ||
+      after.input < before.input ||
+      after.cacheRead < before.cacheRead ||
+      after.output < before.output
+    ) {
       return undefined;
     }
   }
   for (const [model, after] of current) {
     const before = previous.get(model);
     inputTokens += after.input - (before?.input ?? 0);
+    cachedInputTokens += after.cacheRead - (before?.cacheRead ?? 0);
     outputTokens += after.output - (before?.output ?? 0);
   }
-  return { inputTokens, outputTokens };
+  return { inputTokens, cachedInputTokens, outputTokens };
 }
 
 export function addClaudeLedgerUsage(
@@ -136,13 +148,81 @@ export function addClaudeLedgerUsage(
     ? undefined
     : {
         inputTokens: left.inputTokens + right.inputTokens,
+        cachedInputTokens: left.cachedInputTokens + right.cachedInputTokens,
         outputTokens: left.outputTokens + right.outputTokens,
       };
+}
+
+/** One subagent API response's usage; input includes cache reads and writes. */
+export interface ClaudeSubagentResponseUsage {
+  readonly model: string;
+  readonly inputTokens: number;
+  readonly cachedInputTokens: number;
+  readonly outputTokens: number;
+}
+
+/**
+ * Records a subagent's assistant message by response id: the SDK repeats one response once per
+ * content block, so the latest copy replaces earlier ones.
+ */
+export function recordClaudeSubagentResponse(
+  responses: Map<string, ClaudeSubagentResponseUsage>,
+  message: { readonly id?: unknown; readonly model?: unknown; readonly usage?: unknown },
+): void {
+  if (typeof message.id !== "string" || typeof message.model !== "string") return;
+  if (message.model === "" || message.model === "<synthetic>") return;
+  const usage = (message.usage ?? {}) as Record<string, unknown>;
+  const cachedInputTokens = finiteNonNegativeInteger(usage.cache_read_input_tokens) ?? 0;
+  const inputTokens =
+    (finiteNonNegativeInteger(usage.input_tokens) ?? 0) +
+    (finiteNonNegativeInteger(usage.cache_creation_input_tokens) ?? 0) +
+    cachedInputTokens;
+  const outputTokens = finiteNonNegativeInteger(usage.output_tokens) ?? 0;
+  if (inputTokens + outputTokens === 0) return;
+  responses.set(message.id, { model: message.model, inputTokens, cachedInputTokens, outputTokens });
+}
+
+/** Subagent usage by model, capped at the lump it is part of so it never exceeds the ledger. */
+function splitSubagentUsage(
+  other: ClaudeLedgerUsage,
+  responses: Iterable<ClaudeSubagentResponseUsage>,
+): ReadonlyArray<ClaudeSubagentResponseUsage> {
+  const byModel = new Map<string, ClaudeSubagentResponseUsage>();
+  for (const response of responses) {
+    const previous = byModel.get(response.model);
+    byModel.set(response.model, {
+      model: response.model,
+      inputTokens: (previous?.inputTokens ?? 0) + response.inputTokens,
+      cachedInputTokens: (previous?.cachedInputTokens ?? 0) + response.cachedInputTokens,
+      outputTokens: (previous?.outputTokens ?? 0) + response.outputTokens,
+    });
+  }
+  let input = other.inputTokens;
+  let cached = other.cachedInputTokens;
+  let output = other.outputTokens;
+  const split: ClaudeSubagentResponseUsage[] = [];
+  for (const entry of [...byModel.values()].toSorted(
+    (left, right) =>
+      right.inputTokens + right.outputTokens - (left.inputTokens + left.outputTokens),
+  )) {
+    const inputTokens = Math.min(entry.inputTokens, input);
+    const cachedInputTokens = Math.min(entry.cachedInputTokens, cached, inputTokens);
+    const outputTokens = Math.min(entry.outputTokens, output);
+    input -= inputTokens;
+    cached -= cachedInputTokens;
+    output -= outputTokens;
+    if (inputTokens + outputTokens > 0) {
+      split.push({ model: entry.model, inputTokens, cachedInputTokens, outputTokens });
+    }
+  }
+  return split;
 }
 
 export interface ClaudeTurnObservations {
   // Models on the turn's root assistant messages.
   readonly rootModels?: ReadonlySet<string>;
+  // This turn's subagent API responses, by response id.
+  readonly subagentResponses?: ReadonlyMap<string, ClaudeSubagentResponseUsage>;
   // Ledger growth across every result this turn consumed, including steered segments.
   readonly ledger?: ClaudeLedgerUsage | undefined;
 }
@@ -215,12 +295,25 @@ export function normalizeClaudeTurnTokenUsage(
     observed.ledger.outputTokens >= rawOutputTokens
       ? {
           inputTokens: observed.ledger.inputTokens - inputTokens,
+          cachedInputTokens: Math.max(
+            0,
+            observed.ledger.cachedInputTokens - (cachedInputContribution ?? 0),
+          ),
           outputTokens: observed.ledger.outputTokens - rawOutputTokens,
         }
       : undefined;
+  const subagentUsage =
+    otherUsage === undefined || observed.subagentResponses === undefined
+      ? []
+      : splitSubagentUsage(otherUsage, observed.subagentResponses.values());
   const commonUsage = {
     ...observedFields,
-    ...(otherUsage === undefined ? {} : { otherUsage }),
+    ...(otherUsage === undefined
+      ? {}
+      : {
+          otherUsage:
+            subagentUsage.length === 0 ? otherUsage : { ...otherUsage, subagents: subagentUsage },
+        }),
     usageScope: "main_agent",
     ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
     ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),

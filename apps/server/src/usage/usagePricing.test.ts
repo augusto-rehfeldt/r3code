@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { UsageSpeed } from "@t3tools/provider-core/server/usage";
 import {
+  parseCommandCodeRateTable,
+  parseModelsDevRateTable,
+  publishedRate,
+  rateLookupNames,
   cacheSavingsUsd,
   createOverrideRateTable,
   lookupRate,
@@ -299,5 +303,81 @@ describe("usage pricing", () => {
         lookupRate(table, "gemini/gemini-4-argon"),
       );
     }
+  });
+});
+
+describe("parseCommandCodeRateTable", () => {
+  it("keys Command Code's own prices and aliases under its prefix", () => {
+    const table = parseCommandCodeRateTable({
+      data: [
+        {
+          id: "claude-sonnet-5-5",
+          aliases: ["claude-sonnet-5-5-latest"],
+          pricing: { inputCost: 2, outputCost: 10, cacheReadCost: 0.1, cacheWriteCost: 2.5 },
+        },
+        { id: "free-model", aliases: [], pricing: { inputCost: 0, outputCost: 0 } },
+        { id: "unpriced", aliases: [] },
+      ],
+    });
+    const sonnet = table.get("commandcode/claude-sonnet-5-5");
+    expect(sonnet?.inputCostPerToken).toBeCloseTo(2 / 1_000_000);
+    expect(sonnet?.cacheReadCostPerToken).toBeCloseTo(0.1 / 1_000_000);
+    expect(sonnet?.cacheCreation1hCostPerToken).toBeCloseTo(2.5 / 1_000_000);
+    expect(table.get("commandcode/claude-sonnet-5-5-latest")).toBe(sonnet);
+    expect(table.get("commandcode/free-model")?.outputCostPerToken).toBe(0);
+    expect(table.has("commandcode/unpriced")).toBe(false);
+    expect(table.has("claude-sonnet-5-5")).toBe(false);
+  });
+});
+
+describe("parseModelsDevRateTable", () => {
+  it("keys models.dev prices by OpenCode's provider/model ids, per token", () => {
+    const table = parseModelsDevRateTable({
+      "opencode-go": {
+        models: {
+          "muse-ember-1.1": { cost: { input: 0.07, output: 0.35, cache_read: 0.002 } },
+          unpriced: {},
+        },
+      },
+    });
+    expect(table.size).toBe(1);
+    const rate = table.get("opencode-go/muse-ember-1.1")!;
+    expect(rate.inputCostPerToken).toBeCloseTo(0.07e-6);
+    expect(rate.outputCostPerToken).toBeCloseTo(0.35e-6);
+    expect(rate.cacheReadCostPerToken).toBeCloseTo(0.002e-6);
+    // No published cache write rate: the input rate stands in.
+    expect(rate.cacheCreationCostPerToken).toBeCloseTo(0.07e-6);
+  });
+});
+
+describe("rateLookupNames", () => {
+  it("tries the routed id, its bare name, then both without speed, effort or dotted versions", () => {
+    const names = (model: string) =>
+      rateLookupNames(model).map(({ name, speed }) => `${name}:${speed}`);
+    expect(names("gemini-4-neon-high")).toEqual([
+      "gemini-4-neon-high:standard",
+      "gemini-4-neon:standard",
+    ]);
+    expect(names("opencode-go/Muse-Ember-1.1")).toEqual([
+      "opencode-go/muse-ember-1.1:standard",
+      "opencode/muse-ember-1.1:standard",
+      "muse-ember-1.1:standard",
+    ]);
+    // A speed suffix prices the base model at that tier.
+    expect(names("openai/gpt-6.1-sol-ultrafast")).toContain("gpt-6.1-sol:ultrafast");
+    expect(names("claude-sonnet-4.5-thinking")).toContain("claude-sonnet-4-5:standard");
+  });
+
+  it("aliases first-party models.dev prices by bare name", () => {
+    const table = parseModelsDevRateTable({
+      google: { models: { "gemini-4-neon": { cost: { input: 3, output: 15 } } } },
+      reseller: { models: { "gemini-4-neon": { cost: { input: 9, output: 45 } } } },
+    });
+    expect(table.get("gemini-4-neon")?.inputCostPerToken).toBeCloseTo(3e-6);
+  });
+
+  it("prices Cursor's Composer 2.5 from Cursor's published rates", () => {
+    expect(publishedRate("composer-2.5")?.outputCostPerToken).toBeCloseTo(2.5e-6);
+    expect(publishedRate("composer-2")).toBeNull();
   });
 });

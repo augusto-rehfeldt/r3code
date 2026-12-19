@@ -46,6 +46,7 @@ import {
 } from "./threadRequests.ts";
 import { arrayElementsEqual, parseThreadKey, threadKey } from "./entities.ts";
 import { getProjectionArrayReplacementIndex } from "./orchestrationV2Projection.ts";
+import { createLiveOutputTokensProjector, NO_LIVE_OUTPUT_TOKENS } from "./liveOutputTokens.ts";
 
 const NO_FORK = Atom.make(null);
 const EMPTY_VISIBLE_TURN_ITEMS: OrchestrationV2ThreadProjection["visibleTurnItems"] = Object.freeze(
@@ -910,6 +911,14 @@ export function createEnvironmentThreadDetailAtoms<E>(
         Option.getOrNull(get(threadStateValueAtomFamily(key)).data)?.thread.lastVisitedAt ?? null,
     ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-last-visited:${key}`)),
   );
+  const liveOutputTokensAtomFamily = Atom.family((key: string) => {
+    const project = createLiveOutputTokensProjector();
+    return Atom.make((get) => {
+      const projection = Option.getOrNull(get(threadStateValueAtomFamily(key)).data);
+      return projection === null ? NO_LIVE_OUTPUT_TOKENS : project(projection);
+    }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-live-output-tokens:${key}`));
+  });
+
   const updatedAtAtomFamily = Atom.family((key: string) =>
     Atom.make(
       (get) => Option.getOrNull(get(threadStateValueAtomFamily(key)).data)?.updatedAt ?? null,
@@ -986,6 +995,8 @@ export function createEnvironmentThreadDetailAtoms<E>(
     latestForkTargetAtom: (ref: ScopedThreadRef | null) =>
       ref === null ? NO_FORK : latestForkTargetAtomFamily(threadKey(ref)),
     quietThreadAtom: (ref: ScopedThreadRef) => quietThreadAtomFamily(threadKey(ref)),
+    /** Output tokens each running turn streamed since its last usage report, estimated. */
+    liveOutputTokensAtom: (ref: ScopedThreadRef) => liveOutputTokensAtomFamily(threadKey(ref)),
     visibleTurnItemsAtom: (ref: ScopedThreadRef) => visibleTurnItemsAtomFamily(threadKey(ref)),
     quietVisibleTurnItemsAtom: (ref: ScopedThreadRef) =>
       quietVisibleTurnItemsAtomFamily(threadKey(ref)),

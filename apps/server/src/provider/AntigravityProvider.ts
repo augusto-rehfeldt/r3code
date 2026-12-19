@@ -67,6 +67,20 @@ const isOtherAccount = (draft: ServerProviderDraft, email: string | undefined) =
   draft.auth.email?.toLowerCase() !== email?.toLowerCase() &&
   (draft.auth.email !== undefined || !!draft.usageLimits?.windows.length);
 
+const SessionTier = Schema.Struct({
+  antigravity: Schema.Struct({ tier: Schema.Struct({ id: Schema.String, name: Schema.String }) }),
+});
+const decodeSessionTier = Schema.decodeUnknownOption(SessionTier);
+
+/** `agy acp` names the account's tier; only Google AI (`g1-`) tier names are plan names. */
+function antigravityPlanLabel(meta: unknown): string | undefined {
+  const tier = Option.getOrUndefined(decodeSessionTier(meta))?.antigravity.tier;
+  if (tier?.id === "free-tier") return "Antigravity Free";
+  return tier?.id.startsWith("g1-") && tier.name.trim()
+    ? `${tier.name.trim()} Subscription`
+    : undefined;
+}
+
 const PublishingUsage = Context.Reference<boolean>("t3/provider/AntigravityPublishingUsage", {
   defaultValue: () => false,
 });
@@ -270,7 +284,9 @@ interface AntigravityProviderOptions {
   readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   readonly rememberRuntimeModes?: (modes: ReadonlyArray<RuntimeMode>) => Effect.Effect<void>;
   /** Last saved values, because passive health checks do not open an ACP session to observe slash commands or unversioned overrides. */
-  readonly rememberedMetadata?: Pick<ServerProvider, "version" | "slashCommands">;
+  readonly rememberedMetadata?: Pick<ServerProvider, "version" | "slashCommands"> & {
+    readonly auth?: ServerProvider["auth"];
+  };
 }
 
 const RUNTIME_MODES_WITHOUT_AUTO = [
@@ -334,6 +350,15 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     authRevision: 0,
     supportsAudioInput: false,
   });
+  const signInLabel = options.auth?.label ?? "Google account";
+  // Only a session reports the plan, so the last one is kept for the account it was read for.
+  const rememberedAuth = options.rememberedMetadata?.auth;
+  let plan =
+    rememberedAuth?.label && rememberedAuth.label !== signInLabel
+      ? { label: rememberedAuth.label, email: rememberedAuth.email }
+      : undefined;
+  const authLabel = (email: string | undefined) =>
+    plan && plan.email?.toLowerCase() === email?.toLowerCase() ? plan.label : undefined;
   // Skills from the registry's last scan of each folder. A folder without them stays pending so it is scanned.
   const discoveredSkills = new Map<string, ServerProvider["skills"]>();
   // Commands of folders whose draft entry a skill scan dropped, so later scans still report them.
@@ -417,7 +442,15 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
               authRevision: cliRead ? state.authRevision + 1 : state.authRevision,
               draft: {
                 ...draft,
-                auth: cliRead ? { ...draft.auth, email: cliEmail } : draft.auth,
+                auth: cliRead
+                  ? {
+                      ...draft.auth,
+                      email: cliEmail,
+                      label:
+                        authLabel(cliEmail) ??
+                        (draft.auth.label === undefined ? undefined : signInLabel),
+                    }
+                  : draft.auth,
                 usageLimits: cliRead
                   ? probed
                   : resolveUsageLimitsAfterProbe({
@@ -498,7 +531,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     const applyCheck = (state: AntigravityProviderState) => {
       if (state.authRevision !== before.authRevision) return state;
       const { message: _previousMessage, ...draft } = state.draft;
-      const { email: _previousEmail, ...auth } = draft.auth;
+      const { email: _previousEmail, label: previousLabel, ...auth } = draft.auth;
+      const label =
+        (auth.status === "unauthenticated" ? undefined : authLabel(email)) ??
+        (previousLabel === undefined ? undefined : signInLabel);
       const previousVersion =
         initialized?.invalidatedVersion === draft.version ? null : draft.version;
       const authenticated = draft.auth.status === "authenticated";
@@ -515,6 +551,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           ...draft,
           auth: {
             ...auth,
+            ...(label === undefined ? {} : { label }),
             // Usage access can be revoked while this check runs; a denied instance shows no address.
             ...(email && auth.status !== "unauthenticated" && !draft.usageLimits?.needsUsageAccess
               ? { email }
@@ -626,6 +663,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     const sessionEmail = yield* readAccountEmail;
     const accountChanged = isOtherAccount(before.draft, sessionEmail);
     if (accountChanged) yield* resetUsage;
+    const planLabel = antigravityPlanLabel(started.sessionSetupResult._meta);
     const storeSession = SubscriptionRef.modify(metadata, (state) => {
       if (
         state.authRevision !== before.authRevision &&
@@ -635,6 +673,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       }
       const { message: _previousMessage, ...draft } = state.draft;
       const email = state.authRevision === before.authRevision ? sessionEmail : draft.auth.email;
+      if (planLabel !== undefined) plan = { label: planLabel, email };
       const workspaces = draft.workspaceSnapshots ?? [];
       const workspace = cwd ? workspaces.find((entry) => entry.cwd === cwd) : undefined;
       const skills = cwd ? discoveredSkills.get(cwd) : undefined;
@@ -652,7 +691,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           auth: {
             status: "authenticated",
             type: options.auth?.type ?? "oauth-personal",
-            label: options.auth?.label ?? "Google account",
+            label: authLabel(email) ?? signInLabel,
             ...(email && !draft.usageLimits?.needsUsageAccess ? { email } : {}),
           },
           checkedAt: updatedAt,
@@ -773,6 +812,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
 
   const clearAccountMetadata = Effect.fn("AntigravityProvider.clearAccountMetadata")(function* () {
     yield* resetUsage;
+    plan = undefined;
     if (!settings.enabled) return;
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
     const previousModes = yield* SubscriptionRef.modify(metadata, (state) => [

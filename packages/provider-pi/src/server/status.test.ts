@@ -1,8 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -185,6 +187,9 @@ const BROKEN_ADVISORY = {
   recommendedRange: ">=1.0.0",
 } as const;
 
+// A `pi.cmd` installed on Windows would wrap the arguments the fake spawners match on.
+const testLayer = Layer.merge(NodeServices.layer, Layer.succeed(HostProcess.Platform, "linux"));
+
 describe("PiProvider", () => {
   it.effect("reports a version the policy rates broken as an error", () =>
     Effect.gen(function* () {
@@ -196,7 +201,7 @@ describe("PiProvider", () => {
       assert.equal(snapshot.status, "error");
       assert.equal(snapshot.version, "0.84.2");
       assert.include(snapshot.message ?? "", "Pi 0.84.2 does not work");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(testLayer)),
   );
 
   it.effect("keeps compatible Pi selectable when optional discovery fails", () =>
@@ -211,7 +216,7 @@ describe("PiProvider", () => {
         ["default"],
       );
       assert.include(snapshot.message ?? "", "could not refresh its models and commands");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(testLayer)),
   );
 
   it.effect.each([
@@ -245,7 +250,7 @@ describe("PiProvider", () => {
       assert.equal(snapshot.version, row.version);
       assert.include(snapshot.message ?? "", row.message);
       assert.equal(spawned.length > 1, row.probesAfterVersion);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(testLayer)),
   );
 
   it.effect("reports a known unauthenticated inventory when Pi returns no usable models", () =>
@@ -260,7 +265,7 @@ describe("PiProvider", () => {
         snapshot.models.map((model) => model.slug),
         ["default"],
       );
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(testLayer)),
   );
 
   it.effect.each([
@@ -321,7 +326,7 @@ describe("PiProvider", () => {
       assert.equal(snapshot.auth.status, "authenticated");
       if (row.message === undefined) assert.isUndefined(snapshot.message);
       else assert.include(snapshot.message ?? "", row.message);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(testLayer)),
   );
 
   it.effect("marks models that only load with Pi extensions as unusable for text generation", () =>
@@ -347,7 +352,7 @@ describe("PiProvider", () => {
         ],
       );
       assert.equal(snapshot.supportsTextGeneration, undefined);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(testLayer)),
   );
 
   it.effect("advertises a model's service tiers beside its thinking levels", () =>
@@ -406,7 +411,7 @@ describe("PiProvider", () => {
         ],
         currentValue: "default",
       });
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(testLayer)),
   );
 
   it.effect.each([
@@ -442,6 +447,6 @@ describe("PiProvider", () => {
           snapshot.models.map((model) => model.slug),
           row.models,
         );
-      }).pipe(Effect.provide(NodeServices.layer)),
+      }).pipe(Effect.provide(testLayer)),
   );
 });

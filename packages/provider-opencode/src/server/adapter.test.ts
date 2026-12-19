@@ -1130,7 +1130,12 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
             : [ev.status("busy"), ev.status("idle")]),
         );
         yield* turn.awaitTerminal();
-        const completed = harness.eventsOf("provider_turn.updated").at(-1)?.providerTurn;
+        const turns = harness.eventsOf("provider_turn.updated").map((e) => e.providerTurn);
+        const completed = turns.at(-1);
+        assert.equal(
+          turns.some((t) => t.status === "running" && (t.turnTokenUsage?.outputTokens ?? 0) > 0),
+          ending !== "unavailable",
+        );
         assert.deepEqual(
           completed?.turnTokenUsage,
           ending === "unavailable"
