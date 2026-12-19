@@ -304,6 +304,7 @@ import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAut
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
+import * as HeapSnapshot from "./observability/HeapSnapshot.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
@@ -3465,6 +3466,7 @@ const layerWsRpc = (
           true,
         );
         const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
+        const heapSnapshot = yield* HeapSnapshot.HeapSnapshot;
         const triage = yield* TriageService.TriageService;
         const hostResources = yield* HostResources.HostResources;
         const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
@@ -4372,6 +4374,7 @@ const layerWsRpc = (
           [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
           [WS_METHODS.serverPrepareTriage]: (input) => triage.prepare(input),
           [WS_METHODS.serverSignalProcess]: (input) => processDiagnostics.signal(input),
+          [WS_METHODS.serverWriteHeapSnapshot]: (_input) => heapSnapshot.write,
           [WS_METHODS.cloudGetRelayClientStatus]: (_input) => relayClient.resolve,
           [WS_METHODS.cloudInstallRelayClient]: (_input) =>
             Stream.callback<RelayClientInstallProgressEvent, RelayClientInstallFailedError>(

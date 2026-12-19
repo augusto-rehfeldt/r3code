@@ -1028,6 +1028,27 @@ export const ServerSignalProcessResult = Schema.Struct({
 });
 export type ServerSignalProcessResult = typeof ServerSignalProcessResult.Type;
 
+export const ServerHeapSnapshotResult = Schema.Struct({
+  path: TrimmedNonEmptyString,
+});
+export type ServerHeapSnapshotResult = typeof ServerHeapSnapshotResult.Type;
+
+export class ServerHeapSnapshotError extends Schema.TaggedError<ServerHeapSnapshotError>()(
+  "ServerHeapSnapshotError",
+  {
+    path: TrimmedNonEmptyString,
+    detail: Schema.String,
+    /** False when a partial file may still be on disk at `path`. */
+    partialFileRemoved: Schema.Boolean,
+  },
+) {
+  override get message(): string {
+    return this.partialFileRemoved
+      ? `Could not write a heap snapshot to ${this.path}: ${this.detail}`
+      : `Could not write a heap snapshot to ${this.path}: ${this.detail} A partial file may remain there.`;
+  }
+}
+
 export const EnvironmentThemeColor = Schema.String.check(
   Schema.isPattern(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/),
 );

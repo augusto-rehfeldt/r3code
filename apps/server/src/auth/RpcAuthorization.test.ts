@@ -134,7 +134,11 @@ it("requires operate permission for tool updates even alongside a read-only chec
 });
 
 describe("RPC scope middleware", () => {
-  const tested = [WS_METHODS.serverProbe, WS_METHODS.serverRetryResourceTelemetry] as const;
+  const tested = [
+    WS_METHODS.serverProbe,
+    WS_METHODS.serverRetryResourceTelemetry,
+    WS_METHODS.serverWriteHeapSnapshot,
+  ] as const;
   const group = WsRpcGroup.omit(
     ...[...WsRpcGroup.requests.keys()].filter(
       (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof tested)[number]> =>
@@ -158,6 +162,7 @@ describe("RPC scope middleware", () => {
             group.toLayerHandler(WS_METHODS.serverRetryResourceTelemetry, () =>
               Effect.sync(() => handled.push("retry")).pipe(Effect.andThen(Effect.never)),
             ),
+            group.toLayerHandler(WS_METHODS.serverWriteHeapSnapshot, () => Effect.never),
             RpcAuthorization.layer(scopes),
           ),
         ),
@@ -171,6 +176,44 @@ describe("RPC scope middleware", () => {
         requiredPermission: missing,
       });
       expect(handled).toEqual([]);
+    }),
+  );
+
+  // A heap snapshot holds the server's secrets, so diagnostics readers alone may not take one.
+  it.effect.each([
+    { scopes: [AuthOrchestrationReadScope, AuthDiagnosticsReadScope], allowed: false },
+    { scopes: [AuthOrchestrationReadScope, AuthEnvironmentMaintainScope], allowed: false },
+    { scopes: mcpClientScopes("full-access"), allowed: false },
+    { scopes: [AuthEnvironmentMaintainScope, AuthDiagnosticsReadScope], allowed: true },
+  ])("heap snapshot with $scopes: allowed=$allowed", ({ scopes, allowed }) =>
+    Effect.gen(function* () {
+      const handled: Array<string> = [];
+      const client = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            group.toLayerHandler(WS_METHODS.serverProbe, () => Effect.succeed({})),
+            group.toLayerHandler(WS_METHODS.serverRetryResourceTelemetry, () => Effect.never),
+            group.toLayerHandler(WS_METHODS.serverWriteHeapSnapshot, () =>
+              Effect.sync(() => handled.push("snapshot")).pipe(
+                Effect.as({ path: "/logs/server.heapsnapshot" }),
+              ),
+            ),
+            RpcAuthorization.layer(scopes),
+          ),
+        ),
+      );
+
+      const result = yield* client[WS_METHODS.serverWriteHeapSnapshot]({}).pipe(Effect.result);
+      if (allowed) {
+        expect(result).toMatchObject({ _tag: "Success" });
+        expect(handled).toEqual(["snapshot"]);
+      } else {
+        expect(result).toMatchObject({
+          _tag: "Failure",
+          failure: { _tag: "EnvironmentAuthorizationError" },
+        });
+        expect(handled).toEqual([]);
+      }
     }),
   );
 });

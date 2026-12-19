@@ -49,7 +49,9 @@ vp run dev
 
 ## Heap snapshots
 
-On macOS and Linux (not Windows), send `SIGUSR2` to the server PID from `server-runtime.json` (in the server's state dir beside `logs/`) to write `<logsDir>/server-<pid>-<timestamp>.heapsnapshot` for Chrome DevTools Memory tab:
+On any OS, **Settings → Maintenance → View diagnostics → Memory Snapshots → Save memory snapshot** writes the server's snapshot (needs the `environment:maintain` and `diagnostics:read` permissions). In the desktop app it also writes `main-<pid>-<timestamp>.heapsnapshot` (Electron main process) and `renderer-<pid>-<timestamp>.heapsnapshot` (that window) to the desktop logs folder.
+
+On macOS and Linux you can instead send `SIGUSR2` to the server PID from `server-runtime.json` (in the server's state dir beside `logs/`) to write `<logsDir>/server-<pid>-<timestamp>.heapsnapshot` for Chrome DevTools Memory tab:
 
 ```sh
 pid="$(jq .pid "${T3CODE_HOME:-$HOME/.t3}/userdata/server-runtime.json")"

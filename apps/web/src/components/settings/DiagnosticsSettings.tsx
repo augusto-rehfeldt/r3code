@@ -49,6 +49,7 @@ import {
   formatShortProcessName,
 } from "./DiagnosticsSettings.logic";
 import { ExpandableText } from "./ExpandableText";
+import { MemorySnapshotSection } from "./MemorySnapshotSection";
 import { ResourceTelemetryDiagnostics } from "./ResourceTelemetryDiagnostics";
 import {
   formatCpuPercent,
@@ -964,6 +965,11 @@ function DiagnosticsSettingsBody() {
   return (
     <SettingsPageContainer width="expanded" className="gap-10">
       <ResourceTelemetryDiagnostics environmentId={environmentId} />
+
+      <MemorySnapshotSection
+        environmentId={environmentId}
+        onOpenServerLogsFolder={openLogsDirectory}
+      />
 
       <SettingsSection
         title={gt`Live Processes`}

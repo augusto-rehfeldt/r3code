@@ -1253,6 +1253,10 @@ export interface DesktopBridge {
   /** Writes a PNG from the main process; the renderer's clipboard rejects writes while the window is unfocused. */
   writeClipboardPng: (png: Uint8Array) => Promise<void>;
   openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
+  /** Snapshots this app's main process and the calling window; absent in older desktop builds. */
+  writeHeapSnapshots?: () => Promise<DesktopHeapSnapshots>;
+  /** Shows a `.heapsnapshot` from the desktop logs folder; false for any other path. */
+  revealHeapSnapshot?: (path: string) => Promise<boolean>;
   checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
   probeRemoteEditors: () => Promise<readonly EditorId[]>;
   /**
@@ -1485,6 +1489,21 @@ export interface DesktopPreviewBridge {
   onPointerEvent: (listener: (event: DesktopPreviewPointerEvent) => void) => () => void;
   onOpenLink: (listener: (event: DesktopPreviewOpenLinkEvent) => void) => () => void;
   onFindResult: (listener: (event: DesktopPreviewFindResultEvent) => void) => () => void;
+}
+
+export type DesktopHeapSnapshotOutcome =
+  | { readonly status: "written"; readonly path: string }
+  | {
+      readonly status: "failed";
+      readonly path: string;
+      readonly message: string;
+      /** False when a partial file may still be on disk at `path`. */
+      readonly partialFileRemoved: boolean;
+    };
+
+export interface DesktopHeapSnapshots {
+  readonly main: DesktopHeapSnapshotOutcome;
+  readonly renderer: DesktopHeapSnapshotOutcome;
 }
 
 export type ConfirmDialogVariant = "default" | "destructive";
