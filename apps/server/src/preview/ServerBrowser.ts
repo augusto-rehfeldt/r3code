@@ -2274,6 +2274,34 @@ const make = Effect.gen(function* () {
     );
   };
 
+  /**
+   * A desktop app puts hidden, idle tabs to sleep: their webview and its page go, so the
+   * desktop detaches them while their session stays. Reaching one wakes it through findTab.
+   */
+  const sleepingThreadTabs = Effect.fn("ServerBrowser.sleepingThreadTabs")(function* (
+    threadId: string,
+  ) {
+    const { sessions } = yield* manager.list({ threadId: ThreadId.make(threadId) });
+    return sessions
+      .filter(
+        (session) =>
+          session.runtime === "server" && !tabs.has(tabKey(session.threadId, session.tabId)),
+      )
+      .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  });
+
+  /** The tab a request without a tabId acts on, waking a sleeping one when none is live. */
+  const resolveThreadTab = async (threadId: string, agentSessionId?: string) => {
+    const live = latestThreadTab(threadId, agentSessionId);
+    if (live) return live;
+    const sleeping = await runPromise(sleepingThreadTabs(threadId));
+    const snapshot =
+      sleeping.find((session) => session.automationOwner === agentSessionId) ?? sleeping[0];
+    return snapshot
+      ? runPromise(findTab(threadId, snapshot.tabId).pipe(Effect.orElseSucceed(() => undefined)))
+      : undefined;
+  };
+
   const tabOwner = (tab: ServerTab) =>
     tab.control.controller !== null
       ? ("human" as const)
@@ -2486,7 +2514,7 @@ const make = Effect.gen(function* () {
     }
     const loadError = loadErrorOf(tab);
     const statusUrl = statusUrlOf(tab, loadError);
-    const [viewport, title] = await Promise.all([
+    const [viewport, title, sleeping] = await Promise.all([
       // A late measurement still lands in desktopViewport for the next status.
       tab.desktop
         ? withinStatusDeadline(desktopStatusViewport(tab), () => tab.desktopViewport)
@@ -2497,6 +2525,7 @@ const make = Effect.gen(function* () {
             tab.page.title().catch(() => ""),
             () => "",
           ).then((title) => title || null),
+      runPromise(sleepingThreadTabs(tab.threadId)),
     ]);
     const visible = isVisible(tab);
     return {
@@ -2530,7 +2559,19 @@ const make = Effect.gen(function* () {
           ownedByCaller: candidate.control.agentId === agentSessionId,
           visible: isVisible(candidate),
           ...(candidate.profileId === undefined ? {} : { profileId: candidate.profileId }),
-        })),
+        }))
+        .concat(
+          sleeping.map((session) => ({
+            tabId: session.tabId,
+            url: session.navStatus._tag === "Idle" ? null : session.navStatus.url,
+            ...(session.openerTabId === undefined ? {} : { openerTabId: session.openerTabId }),
+            owner:
+              session.automationOwner === undefined ? ("unclaimed" as const) : ("agent" as const),
+            ownedByCaller: session.automationOwner === agentSessionId,
+            visible: false,
+            ...(session.profileId === undefined ? {} : { profileId: session.profileId }),
+          })),
+        ),
       ...profileStatus(),
       downloads: tab.downloads.map(({ fileName, path, sizeBytes, url, completedAt }) => ({
         fileName,
@@ -2990,7 +3031,7 @@ const make = Effect.gen(function* () {
       });
     const tab =
       request.tabId === undefined
-        ? latestThreadTab(request.threadId, request.agentSessionId)
+        ? await resolveThreadTab(request.threadId, request.agentSessionId)
         : await runPromise(
             findTab(request.threadId, request.tabId).pipe(Effect.orElseSucceed(constVoid)),
           );
@@ -3029,8 +3070,12 @@ const make = Effect.gen(function* () {
       case "status":
         return statusWithTitle(
           request.tabId === undefined
-            ? latestThreadTab(request.threadId, request.agentSessionId)
-            : tabs.get(tabKey(request.threadId, request.tabId)),
+            ? await resolveThreadTab(request.threadId, request.agentSessionId)
+            : await runPromise(
+                findTab(request.threadId, request.tabId).pipe(
+                  Effect.orElseSucceed(() => undefined),
+                ),
+              ),
           request.agentSessionId,
         );
       case "open": {

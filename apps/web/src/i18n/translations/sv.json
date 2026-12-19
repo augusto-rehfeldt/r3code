@@ -17322,6 +17322,14 @@
   "3d0196e1070ccbe0": "Visa den flytande förhandsvisningen när en agent öppnar en webbläsare eller enhet, om inte agenten säger något annat, och när du stänger den högra panelen.",
   "764b9b9c1633148c": "Återställ automatisk visning av flytande förhandsvisning till standard",
   "895464babf5c9670": "Visa flytande förhandsvisning automatiskt",
+  "c86574fb848e2e00": "Aldrig",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " minut"], "other": [["count"], " minuter"] }]
+  ],
+  "05feaddc4fb0051d": "Laddar ur webbläsarflikar som du inte har visat på så här länge för att frigöra deras minne. Inget som en agent, en inspelning eller ljud fortfarande använder somnar. En sovande flik laddar om sin sida när du visar den eller en agent använder den.",
+  "3b76c7770ce81034": "Återställ vila för dolda flikar till standard",
+  "f24548acc620d0c0": "Låt dolda flikar vila",
+  "7dad19ecb5eea0ac": "webbläsare förhandsvisning minne ladda ur kasta inaktiva bakgrund flikar renderare",
   "b8de3609a7a4e82e": ["Kunde inte rensa data för ", ["name"]],
   "1374044e6d7d4c5a": "Du är inte ansluten till någon server än.",
   "6e7dabc9f8ba117d": ["Rensade cookies och cache för ", ["name"]],

@@ -88,6 +88,7 @@ import { lockedViewportAspectRatio } from "~/browser/browserDeviceToolbarState";
 import { BROWSER_DEVICE_TOOLBAR_HEIGHT } from "~/browser/browserViewportLayout";
 import { useBrowserLayoutZoomFactor } from "~/browser/useBrowserLayoutZoomFactor";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
+import { holdPreviewTabAwake } from "~/browser/previewTabSleep";
 import { isBrowserSettingsReadError } from "~/browser/openFileInPreview";
 import { PreviewFileNotShown, PreviewUnreachable } from "./PreviewUnreachable";
 import type { MessageResolver } from "~/i18n/messages";
@@ -892,6 +893,12 @@ export function PreviewView({
       .setAnnotationSendEnabled(runtimeTabId, canSendAnnotation)
       .catch(() => undefined);
   }, [canSendAnnotation, pickActive, runtimeTabId]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the picked page live in the desktop host while a pick is open
+  useEffect(() => {
+    if (!pickActive || !runtimeTabId) return;
+    return holdPreviewTabAwake(runtimeTabId);
+  }, [pickActive, runtimeTabId]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels an in-progress element pick on the preview bridge when the tab changes or on unmount
   useEffect(() => {

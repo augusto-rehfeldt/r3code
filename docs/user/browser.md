@@ -17,6 +17,7 @@ Configure defaults in **Settings → Browser**:
 - **Browser profiles**: Maintain separate cookie/storage profiles and set a **Default browser profile**. Desktop users can copy signed-in cookies from Chrome, Safari, Firefox, Zen, or Helium ([Import browser sessions](./browser-import.md)).
 - **Viewport, zoom & appearance**: Set **Default browser viewport** (fill, freeform, or phone/tablet presets with portrait/landscape rotation), **Default browser zoom**, and **Default browser appearance** (system/light/dark).
 - **Links & search**: Configure **Open links in** and **Search engine**.
+- **Sleep hidden tabs** (desktop): A tab you have not shown for this long (10 minutes by default) unloads its page to free memory, unless an agent's turn, a recording, a stream, an open page dialog, or sound you can hear still uses it. It keeps its address, back and forward history, zoom, and profile, and reloads the page when you show it or an agent uses it, so unsaved in-page state such as a half-filled form can be lost. Choose **Never** to keep every tab loaded.
 
 ## Pick elements, annotate, and record
 

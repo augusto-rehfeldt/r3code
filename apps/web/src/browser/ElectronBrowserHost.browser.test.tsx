@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
+  PREVIEW_RESTORE_HISTORY_SRC,
   ThreadId,
   type ClientSettings,
   type DesktopPreviewBridge,
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   createTab: vi.fn<DesktopPreviewBridge["createTab"]>(),
   closeTab: vi.fn<DesktopPreviewBridge["closeTab"]>(),
   registerWebview: vi.fn<DesktopPreviewBridge["registerWebview"]>(),
+  suspendTab: vi.fn<DesktopPreviewBridge["suspendTab"]>(),
   getPreviewConfig: vi.fn<DesktopPreviewBridge["getPreviewConfig"]>(),
 }));
 
@@ -42,6 +44,7 @@ vi.mock(import("~/components/preview/previewBridge"), async (original) => ({
     createTab: mocks.createTab,
     closeTab: mocks.closeTab,
     registerWebview: mocks.registerWebview,
+    suspendTab: mocks.suspendTab,
     getPreviewConfig: mocks.getPreviewConfig,
     onStateChange: () => () => {},
   } as never,
@@ -56,9 +59,15 @@ import {
   __resetClientSettingsPersistenceForTests,
   ensureClientSettingsHydrated,
 } from "~/hooks/useSettings";
-import { reconcilePreviewServerSessions, resetPreviewStateForTests } from "~/previewStateStore";
+import {
+  applyPreviewServerEvent,
+  reconcilePreviewServerSessions,
+  resetPreviewStateForTests,
+} from "~/previewStateStore";
 import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
+import { useBrowserSurfaceStore } from "./browserSurfaceStore";
 import { ElectronBrowserHost } from "./ElectronBrowserHost";
+import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 const threadRef = scopeThreadRef(
   EnvironmentId.make("host-webview-order"),
@@ -74,13 +83,16 @@ const snapshot = (tabId: string, updatedAt: string): PreviewSessionSnapshot => (
   updatedAt,
 });
 
-function setup(): Disposable {
+function setup(settings: Partial<ClientSettings> = {}): Disposable {
   __resetClientSettingsPersistenceForTests();
-  mocks.getClientSettings.mockReset().mockResolvedValue(DEFAULT_CLIENT_SETTINGS);
+  mocks.getClientSettings
+    .mockReset()
+    .mockResolvedValue({ ...DEFAULT_CLIENT_SETTINGS, ...settings });
   mocks.setClientSettings.mockReset().mockResolvedValue(undefined);
   mocks.createTab.mockReset().mockResolvedValue(undefined);
   mocks.closeTab.mockReset().mockResolvedValue(undefined);
   mocks.registerWebview.mockReset().mockResolvedValue(undefined);
+  mocks.suspendTab.mockReset().mockResolvedValue(false);
   mocks.getPreviewConfig.mockReset().mockResolvedValue({
     partition: "persist:t3-preview-default",
     webPreferences: "contextIsolation=yes",
@@ -160,5 +172,76 @@ describe("ElectronBrowserHost", () => {
     const after = webviews();
     expect(after).toHaveLength(2);
     expect(after.every((node, index) => node.isSameNode(before[index]!))).toBe(true);
+  });
+
+  it("puts hidden idle tabs to sleep in place and wakes them for the server or when shown", async () => {
+    using _state = setup({ browserSleepAfterMinutes: 5 });
+    using _timers = fakeTimers();
+    // The desktop keeps tab_7's back/forward history; tab_8 has none to keep.
+    const historyTabId = previewRuntimeTabId(threadRef, "server-a", "tab_7");
+    mocks.suspendTab.mockImplementation(async (tabId) => tabId === historyTabId);
+    reconcilePreviewServerSessions(threadRef, {
+      sessions: [
+        snapshot("tab_7", "2026-01-01T00:00:01.000Z"),
+        snapshot("tab_8", "2026-01-01T00:00:02.000Z"),
+      ],
+      serverEpoch: "server-a",
+      revision: 1,
+    });
+    await using screen = await renderHost();
+    const host = screen.container.querySelector("[data-electron-browser-host]")!;
+    const wrappers = [...host.children];
+    const webviewTabs = () =>
+      [...host.querySelectorAll("webview")].map((node) =>
+        node.getAttribute("data-preview-server-tab"),
+      );
+    expect(webviewTabs()).toEqual(["tab_7", "tab_8"]);
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 - 1));
+    expect(webviewTabs()).toEqual(["tab_7", "tab_8"]);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(webviewTabs()).toEqual([]);
+    expect(mocks.suspendTab.mock.calls.map(([tabId]) => tabId).toSorted()).toEqual([
+      historyTabId,
+      previewRuntimeTabId(threadRef, "server-a", "tab_8"),
+    ]);
+    // Sleeping is not closing: the desktop tab and every wrapper stay where they were.
+    expect(mocks.closeTab).not.toHaveBeenCalled();
+    expect([...host.children].every((node, index) => node.isSameNode(wrappers[index]!))).toBe(true);
+
+    // The server announces a tab it needs, as before an agent command.
+    await act(async () => {
+      applyPreviewServerEvent(threadRef, {
+        type: "resized",
+        threadId: threadRef.threadId,
+        tabId: "tab_7",
+        createdAt: "2026-01-01T00:00:04.000Z",
+        serverEpoch: "server-a",
+        revision: 2,
+        snapshot: snapshot("tab_7", "2026-01-01T00:00:01.000Z"),
+      });
+    });
+    expect(webviewTabs()).toEqual(["tab_7"]);
+    // Its guest mounts blank so the desktop can restore the kept history in it.
+    expect(host.querySelector("webview")!.getAttribute("src")).toBe(PREVIEW_RESTORE_HISTORY_SRC);
+
+    // Showing a tab wakes it, and a shown tab never sleeps.
+    const owner = Symbol("panel");
+    const shownTabId = previewRuntimeTabId(threadRef, "server-a", "tab_8");
+    await act(async () => {
+      useBrowserSurfaceStore.getState().claim(shownTabId, owner, false);
+      useBrowserSurfaceStore
+        .getState()
+        .present(shownTabId, owner, { x: 0, y: 0, width: 400, height: 300 }, true, 0, 30);
+    });
+    expect(webviewTabs()).toEqual(["tab_7", "tab_8"]);
+    // Without kept history, a tab wakes on its last URL.
+    expect(
+      host.querySelector('webview[data-preview-server-tab="tab_8"]')!.getAttribute("src"),
+    ).toBe("https://example.com/tab_8");
+    await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+    expect(webviewTabs()).toEqual(["tab_8"]);
+    expect([...host.children].every((node, index) => node.isSameNode(wrappers[index]!))).toBe(true);
+    await act(async () => useBrowserSurfaceStore.getState().release(shownTabId, owner));
   });
 });

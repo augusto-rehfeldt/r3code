@@ -17499,6 +17499,14 @@
   "3d0196e1070ccbe0": "Affiche l’aperçu flottant quand un agent ouvre un navigateur ou un appareil, sauf si l’agent indique le contraire, et quand vous fermez le panneau de droite.",
   "764b9b9c1633148c": "Réinitialiser l’affichage automatique de l’aperçu flottant à la valeur par défaut",
   "895464babf5c9670": "Afficher automatiquement l’aperçu flottant",
+  "c86574fb848e2e00": "Jamais",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " minute"], "other": [["count"], " minutes"] }]
+  ],
+  "05feaddc4fb0051d": "Décharge les onglets du navigateur que vous n’avez pas affichés depuis ce délai pour libérer leur mémoire. Rien de ce qu’un agent, un enregistrement ou l’audio utilise encore ne se met en veille. Un onglet en veille recharge sa page quand vous l’affichez ou qu’un agent l’utilise.",
+  "3b76c7770ce81034": "Réinitialiser la mise en veille des onglets masqués",
+  "f24548acc620d0c0": "Mettre en veille les onglets masqués",
+  "7dad19ecb5eea0ac": "navigateur aperçu mémoire décharger supprimer inactifs arrière-plan onglets moteur de rendu",
   "b8de3609a7a4e82e": ["Impossible d’effacer les données de ", ["name"]],
   "1374044e6d7d4c5a": "Vous n’êtes encore connecté à aucun serveur.",
   "6e7dabc9f8ba117d": ["Cookies et cache de ", ["name"], " effacés"],

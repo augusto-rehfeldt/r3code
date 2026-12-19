@@ -246,6 +246,18 @@ export const BrowserRecordingFrameRate = Schema.Literals(BROWSER_RECORDING_FRAME
 export type BrowserRecordingFrameRate = typeof BrowserRecordingFrameRate.Type;
 export const DEFAULT_BROWSER_RECORDING_FRAME_RATE: BrowserRecordingFrameRate = 30;
 
+/** Minutes a hidden, idle desktop browser tab keeps its page before it sleeps; 0 never sleeps. */
+export const BROWSER_SLEEP_AFTER_MINUTES = [0, 5, 10, 30, 60] as const;
+export const BrowserSleepAfterMinutes = Schema.Literals(BROWSER_SLEEP_AFTER_MINUTES);
+export type BrowserSleepAfterMinutes = typeof BrowserSleepAfterMinutes.Type;
+export const DEFAULT_BROWSER_SLEEP_AFTER_MINUTES: BrowserSleepAfterMinutes = 10;
+/**
+ * The src a woken desktop webview mounts on when its history was kept. The desktop clears it
+ * before the guest loads anything, since Electron restores history only on a guest that has
+ * never loaded a page, and then restores the tab's history in its place.
+ */
+export const PREVIEW_RESTORE_HISTORY_SRC = "about:blank#t3-restore-history";
+
 export const PreviewReportProfilesInput = Schema.Struct({
   profiles: Schema.Array(BrowserProfile).check(Schema.isMaxLength(BROWSER_PROFILE_MAX_COUNT)),
   defaultProfileId: BrowserProfileId,

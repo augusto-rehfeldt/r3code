@@ -15,11 +15,14 @@ import {
   type EnvironmentId,
   BROWSER_PROFILE_NAME_MAX_LENGTH,
   BROWSER_RECORDING_FRAME_RATES,
+  BROWSER_SLEEP_AFTER_MINUTES,
+  type BrowserSleepAfterMinutes,
   DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW,
   DEFAULT_BROWSER_PROFILE_ID,
   DEFAULT_BROWSER_LINK_TARGET,
   DEFAULT_BROWSER_RECORDING_FRAME_RATE,
   DEFAULT_BROWSER_SEARCH_ENGINE,
+  DEFAULT_BROWSER_SLEEP_AFTER_MINUTES,
   DEFAULT_BROWSER_VIEWPORT,
   DEFAULT_PREVIEW_APPEARANCE,
   DEFAULT_PREVIEW_ZOOM_FACTOR,
@@ -42,7 +45,7 @@ import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
 import { MoreVertical, Plus as PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { useRef, useState } from "react";
-import { getMessages, msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
+import { getMessages, msg, part, plural, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";
 
 import { ScreenRotationIcon } from "~/browser/ScreenRotationIcon";
@@ -1177,6 +1180,56 @@ function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled
   );
 }
 
+function BrowserSleepAfterSetting({ disabled }: { readonly disabled: boolean }) {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const sleepAfter = useClientSettings((settings) => settings.browserSleepAfterMinutes);
+  const updateSettings = useUpdateScopedSettings();
+  const label = (count: BrowserSleepAfterMinutes) =>
+    count === 0
+      ? gt({ context: "browser tabs sleep setting" })`Never`
+      : gt`${plural({ count }, { one: part`${{ count }} minute`, other: part`${{ count }} minutes` })}`;
+
+  return (
+    <SettingsRow
+      {...searchableSetting("browser-sleep-after")}
+      devicePreference
+      description={gt`Unload browser tabs you have not shown for this long to free their memory. Nothing an agent, a recording or audio still uses sleeps. A sleeping tab reloads its page when you show it or an agent uses it.`}
+      resetAction={
+        !disabled && sleepAfter !== DEFAULT_BROWSER_SLEEP_AFTER_MINUTES ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset sleep hidden tabs to default`}
+            onClick={() =>
+              updateSettings({ browserSleepAfterMinutes: DEFAULT_BROWSER_SLEEP_AFTER_MINUTES })
+            }
+          />
+        ) : null
+      }
+      control={
+        <Select
+          disabled={disabled}
+          value={String(sleepAfter)}
+          onValueChange={(value) => {
+            const next = BROWSER_SLEEP_AFTER_MINUTES.find((minutes) => String(minutes) === value);
+            if (next !== undefined) updateSettings({ browserSleepAfterMinutes: next });
+          }}
+        >
+          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Sleep hidden tabs`}>
+            <SelectValue>{label(sleepAfter)}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {BROWSER_SLEEP_AFTER_MINUTES.map((minutes) => (
+              <SelectItem hideIndicator key={minutes} value={String(minutes)}>
+                {label(minutes)}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      }
+    />
+  );
+}
+
 function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -1700,6 +1753,7 @@ export function BrowserSettingsPanel() {
           <BrowserProfilesSetting disabled={desktopOnly} />
           <BrowserLinkTargetSetting disabled={desktopOnly} />
           <BrowserAutoShowFloatingPreviewSetting disabled={desktopOnly} />
+          <BrowserSleepAfterSetting disabled={desktopOnly} />
         </SettingsUnavailableGroup>
         {/* Not desktop-only: web clients search from server-run browser tabs too. */}
         <BrowserSearchEngineSetting />

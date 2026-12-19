@@ -17502,6 +17502,14 @@
   "3d0196e1070ccbe0": "Die schwebende Vorschau anzeigen, wenn ein Agent einen Browser oder ein Gerät öffnet, sofern der Agent nichts anderes angibt, und wenn du das rechte Panel schließt.",
   "764b9b9c1633148c": "Schwebende Vorschau automatisch anzeigen auf Standard zurücksetzen",
   "895464babf5c9670": "Schwebende Vorschau automatisch anzeigen",
+  "c86574fb848e2e00": "Nie",
+  "cf569fa5c17be3bc": [
+    ["count", "plural", { "one": [["count"], " Minute"], "other": [["count"], " Minuten"] }]
+  ],
+  "05feaddc4fb0051d": "Entlädt Browser-Tabs, die du so lange nicht angezeigt hast, um ihren Speicher freizugeben. Nichts, was ein Agent, eine Aufnahme oder Audio noch nutzt, schläft. Ein schlafender Tab lädt seine Seite neu, wenn du ihn anzeigst oder ein Agent ihn nutzt.",
+  "3b76c7770ce81034": "Ruhezustand für versteckte Tabs auf Standard zurücksetzen",
+  "f24548acc620d0c0": "Versteckte Tabs schlafen legen",
+  "7dad19ecb5eea0ac": "Browser Vorschau Speicher entladen verwerfen inaktiv Hintergrund Tabs Renderer",
   "b8de3609a7a4e82e": ["Daten von ", ["name"], " konnten nicht gelöscht werden"],
   "1374044e6d7d4c5a": "Du bist noch mit keinem Server verbunden.",
   "6e7dabc9f8ba117d": ["Cookies und Cache von ", ["name"], " gelöscht"],
