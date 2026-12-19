@@ -94,20 +94,23 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
-  it("selects the requested Economy model and effort for each tier", () => {
+  it("selects Google, OpenAI, Claude, and fallback candidates for each Economy tier", () => {
     const tiers = [
-      ["trivial", "opencode", "opencode-go/muse-ember-1.1", "max", 5],
-      ["easy", "opencode", "opencode-go/muse-ember-1.1", "max", 5],
-      ["medium", "antigravity", "gemini-helium", "medium", undefined],
-      ["hard", "antigravity", "gemini-4-neon", "medium", undefined],
-      ["expert", "codex", "gpt-6.3-astra", "medium", 159],
-      ["review", "codex", "gpt-6.3-astra", "medium", 159],
+      ["trivial", "antigravity", "gemini-helium", "medium"],
+      ["easy", "antigravity", "gemini-helium", "medium"],
+      ["medium", "antigravity", "gemini-helium", "medium"],
+      ["hard", "antigravity", "gemini-4-neon", "medium"],
+      ["expert", "antigravity", "gemini-4-neon", "xhigh"],
+      ["review", "antigravity", "gemini-4-neon", "medium"],
     ] as const;
-    for (const [tier, provider, model, effort, cents] of tiers) {
-      expect(economyCandidates(tier)[0]?.cents).toBe(cents);
+    for (const [tier, provider, model, effort] of tiers) {
       expect(workerCandidates("economy", tier)[0]).toEqual([provider, model, effort]);
+      const drivers = new Set(workerCandidates("economy", tier).map(([driver]) => driver));
+      expect(drivers.has("antigravity")).toBe(true);
+      expect(drivers.has("codex")).toBe(true);
+      expect(drivers.has("claudeAgent")).toBe(true);
     }
-    expect(economyCandidates("review")[1]?.cents).toBe(823);
+    expect(economyCandidates("review").find((point) => point?.key === "max")?.cents).toBe(823);
   });
 
   it("keeps legacy pins for untouched presets and honors an empty preset reset", () => {

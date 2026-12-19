@@ -512,7 +512,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
     await expect
       .element(page.getByRole("button", { name: "Trivial", exact: true }))
       .toHaveTextContent("Luna");
-    await userEvent.click(page.getByText("Automatic · 2", { exact: true }).first());
+    await userEvent.click(page.getByText("Automatic · 4", { exact: true }).first());
     await expect
       .element(page.getByRole("listitem").filter({ hasText: "Luna" }).first())
       .toBeVisible();
@@ -541,7 +541,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
     expect(state.updateSettings).toHaveBeenCalledWith({ delegationMode: "economy" });
     await userEvent.click(page.getByRole("combobox", { name: "Edit preset" }));
     await userEvent.click(page.getByRole("option", { name: "Economy", exact: true }));
-    await userEvent.click(page.getByText("Automatic · 2", { exact: true }).first());
+    await userEvent.click(page.getByText("Automatic · 4", { exact: true }).first());
     await expect
       .element(page.getByText("opencode-go/muse-ember-1.1", { exact: true }).first())
       .toBeVisible();
