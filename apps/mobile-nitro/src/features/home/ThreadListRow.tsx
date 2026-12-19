@@ -42,7 +42,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-provider-instance";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
-import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
+import {
+  scheduledRunDisplay,
+  shouldRecedeThreadListRow,
+} from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import {
   isDefaultSidebarRowLayout,
@@ -71,6 +74,7 @@ import { beginNewChat, updateNewChat } from "../../state/newChat.ts";
 import { threadHandoffEnvironment } from "../../state/peerLinks.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { useNextScheduledRunAt } from "../../state/scheduledThreadRuns.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { environmentServerConfigsAtom, useNowAfter } from "../../state/threadList.ts";
 import { environmentThreadShells, warmThread } from "../../state/threads.ts";
@@ -530,6 +534,11 @@ const GOAL_STATUS: StatusEntry = {
   icon: "circle.dashed",
   color: (theme) => theme.working,
 };
+const SCHEDULED_STATUS: StatusEntry = {
+  label: msg({ context: "thread status, a scheduled task will post here later" })`Scheduled`,
+  icon: "calendar.badge.clock",
+  color: (theme) => theme.muted,
+};
 const DONE_STATUS: StatusEntry = {
   label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle.fill",
@@ -544,11 +553,13 @@ function preloadRowIcons(theme: Theme, tone: ThreadRowTone) {
   preloadedTones.add(tone);
   const attention = tone.status ?? theme.warningForeground;
   preloadIcons([
-    ...[...Object.values(STATUS_BY_STATUS), GOAL_STATUS, DONE_STATUS].map((entry) => ({
-      name: entry.icon,
-      size: 13,
-      color: tone.status ?? entry.color(theme),
-    })),
+    ...[...Object.values(STATUS_BY_STATUS), GOAL_STATUS, SCHEDULED_STATUS, DONE_STATUS].map(
+      (entry) => ({
+        name: entry.icon,
+        size: 13,
+        color: tone.status ?? entry.color(theme),
+      }),
+    ),
     { name: "alarm.fill", size: 13, color: tone.status ?? theme.working },
     { name: "alarm", size: 12, color: tone.status === null ? theme.working : tone.muted },
     { name: "exclamationmark.triangle", size: 11, color: attention },
@@ -568,18 +579,27 @@ function preloadRowIcons(theme: Theme, tone: ThreadRowTone) {
 }
 
 type StatusThread = Parameters<typeof resolveThreadListRowStatus>[0] &
-  Pick<EnvironmentThreadShell, "goal" | "runtime" | "titleRegeneration">;
+  Pick<EnvironmentThreadShell, "goal" | "runtime" | "titleRegeneration" | "blockedOnThreadWait">;
 
 /** What a card shows of its thread's state; the list row and the Thread rows preview share it. */
 function threadCardStatus(
   thread: StatusThread,
   wokeAt: string | null,
   { selected, syncing = false, multiSelected }: CardContext,
+  nextScheduledRunAt: string | null = null,
 ) {
   const status = resolveThreadListRowStatus(thread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && wokeAt !== null;
   const busy = status === "preparing" || status === "working" || status === "waiting";
+  const scheduledRun = scheduledRunDisplay({
+    status,
+    blockedOnThreadWait: thread.blockedOnThreadWait,
+    isUnread,
+    isWoke: showsWoke,
+    nextRunAt: nextScheduledRunAt,
+  });
+  const scheduledAt = scheduledRun?.at ?? null;
   const recede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -590,18 +610,21 @@ function threadCardStatus(
   return {
     status,
     showsWoke,
+    scheduledAt,
     entry:
-      status === "working" && thread.goal?.status === "active"
-        ? GOAL_STATUS
-        : // A completion read from rows that are still checking in can be old news.
-          (STATUS_BY_STATUS[status] ?? (isUnread && !syncing ? DONE_STATUS : undefined)),
+      scheduledRun?.label === true
+        ? SCHEDULED_STATUS
+        : status === "working" && thread.goal?.status === "active"
+          ? GOAL_STATUS
+          : // A completion read from rows that are still checking in can be old news.
+            (STATUS_BY_STATUS[status] ?? (isUnread && !syncing ? DONE_STATUS : undefined)),
     /** When the timer after the label started, or null for no timer. */
     timerStartedAt: !busy
       ? null
       : status === "waiting"
         ? (thread.latestRun?.completedAt ?? null)
         : resolveThreadWorkingStartedAt(thread),
-    showsTimer: busy,
+    showsTimer: busy && scheduledAt === null,
     recede,
     muteTitle:
       status === "ready" &&
@@ -632,6 +655,33 @@ function Duration(props: {
   return (
     <Text fontSize={13} fontWeight="bold" color={props.color} style={props.style}>
       {formatWorkingDurationLabel(shownMs, m)}
+    </Text>
+  );
+}
+
+/** How long until a scheduled run, as "in 5m", "in 18h" or "in 2d". */
+function ScheduledIn(props: {
+  readonly scheduledAt: string;
+  readonly color: string;
+  readonly style?: { readonly opacity: number };
+}) {
+  const m = useMessages();
+  const dueMs = Date.parse(props.scheduledAt);
+  // Counts whole minutes left, so the row redraws once a minute, not every second.
+  const minutes = useSecondClock(true, (nowMs) => Math.ceil((dueMs - nowMs) / 60_000));
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  const hours = Math.round(minutes / 60);
+  return (
+    <Text fontSize={13} fontWeight="bold" color={props.color} style={props.style}>
+      {minutes < 60
+        ? m(msg({ context: "time until a scheduled run" })`in ${{ minutes }}m`)
+        : hours < 24
+          ? m(msg({ context: "time until a scheduled run" })`in ${{ hours }}h`)
+          : m(
+              msg({
+                context: "time until a scheduled run",
+              })`in ${{ days: Math.round(hours / 24) }}d`,
+            )}
     </Text>
   );
 }
@@ -741,6 +791,8 @@ interface ThreadCardLive {
 interface ThreadCardProps {
   readonly thread: EnvironmentThreadShell;
   readonly wokeAt: string | null;
+  /** The thread's next scheduled run; the Thread rows preview leaves it out. */
+  readonly nextScheduledRunAt?: string | null;
   readonly pinned: boolean;
   readonly hasQueuedMessages: boolean;
   readonly timeLabel: string;
@@ -829,7 +881,7 @@ function threadCardError(
  */
 export function threadCardLines(props: ThreadCardProps, theme: Theme, m: MessageResolver) {
   const { thread, context, live } = props;
-  const card = threadCardStatus(thread, props.wokeAt, context);
+  const card = threadCardStatus(thread, props.wokeAt, context, props.nextScheduledRunAt ?? null);
   const pr = threadPrBadge(thread);
   const outline = props.outline;
   const provider = threadCardProvider(thread, context);
@@ -908,6 +960,11 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
                 ? m(msg({ context: "thread came back from snooze" })`Woke`)
                 : m(card.entry!.label)}
             </Text>
+            {card.scheduledAt !== null ? (
+              <View layout={MARGIN_LEFT_4_LAYOUT}>
+                <ScheduledIn scheduledAt={card.scheduledAt} color={statusColor} style={fadeStyle} />
+              </View>
+            ) : null}
             {card.showsTimer ? (
               <View layout={MARGIN_LEFT_4_LAYOUT}>
                 <Duration
@@ -1000,6 +1057,11 @@ function renderStatusControl(input: {
             ? input.timeLabel
             : m(card.entry.label)}
       </Text>
+      {card.scheduledAt !== null ? (
+        <View layout={MARGIN_LEFT_4_LAYOUT}>
+          <ScheduledIn scheduledAt={card.scheduledAt} color={color} style={fadeStyle} />
+        </View>
+      ) : null}
       {card.showsTimer ? (
         <View layout={MARGIN_LEFT_4_LAYOUT}>
           <Duration
@@ -1024,7 +1086,7 @@ function defaultThreadCard(
   m: MessageResolver,
 ) {
   const { thread, context, live } = props;
-  const card = threadCardStatus(thread, props.wokeAt, context);
+  const card = threadCardStatus(thread, props.wokeAt, context, props.nextScheduledRunAt ?? null);
   const cardTitleParts = searchTitleParts(thread.title, context.titleQuery);
   const pr = threadPrBadge(thread);
   const provider = threadCardProvider(thread, context);
@@ -1568,6 +1630,7 @@ function ThreadListRowView(props: ThreadRowData) {
     ) : null;
 
   const hostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
+  const nextScheduledRunAt = useNextScheduledRunAt(thread.environmentId, thread.id);
   const projectTitle = project?.title ?? "";
   const openThread = () => {
     rememberActiveThreadSearch();
@@ -1633,7 +1696,9 @@ function ThreadListRowView(props: ThreadRowData) {
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
   const inFolder = variant === "folder";
-  const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
+  const folderCard = inFolder
+    ? threadCardStatus(thread, item.item.wokeAt, context, nextScheduledRunAt)
+    : null;
   const syncDimmed =
     context.syncing === true &&
     (folderCard?.syncDimmed ?? resolveThreadListRowStatus(thread) === "ready");
@@ -1674,6 +1739,7 @@ function ThreadListRowView(props: ThreadRowData) {
             {
               thread,
               wokeAt: item.item.wokeAt,
+              nextScheduledRunAt,
               pinned: item.item.pinned,
               hasQueuedMessages: item.hasQueuedMessages,
               timeLabel: item.timeLabel,
@@ -1696,6 +1762,7 @@ function ThreadListRowView(props: ThreadRowData) {
           {
             thread,
             wokeAt: item.item.wokeAt,
+            nextScheduledRunAt,
             pinned: item.item.pinned,
             hasQueuedMessages: item.hasQueuedMessages,
             timeLabel: item.timeLabel,
