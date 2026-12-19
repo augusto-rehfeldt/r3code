@@ -153,19 +153,40 @@ export function claudeRateLimitEventToUpdate(
   info: SDKRateLimitInfo,
   names: ClaudeScopedLimitNames,
 ): ProviderUsageLimitsUpdate | undefined {
+  const windows = new Map<string, ServerProviderUsageWindow>();
+  for (const [id, entry] of readUnifiedWindows(info)) {
+    if (id in WINDOWS) {
+      windows.set(id, makeWindow(id, entry.utilization * 100, isoFromEpochSeconds(entry.resetsAt)));
+    }
+  }
   const type: string | undefined = info.rateLimitType;
-  if (!type || typeof info.utilization !== "number") {
-    return undefined;
+  if (type && typeof info.utilization === "number") {
+    const usedPercent = info.utilization * 100;
+    const resetsAt = isoFromEpochSeconds(info.resetsAt);
+    if (type in WINDOWS) {
+      windows.set(type, makeWindow(type, usedPercent, resetsAt));
+    } else if (type === OVERAGE_INCLUDED_EVENT_TYPE && names.overageIncluded) {
+      const window = scopedWindow(names.overageIncluded, usedPercent, resetsAt);
+      windows.set(window.id, window);
+    }
   }
-  const usedPercent = info.utilization * 100;
-  const resetsAt = isoFromEpochSeconds(info.resetsAt);
-  if (type in WINDOWS) {
-    return { windows: [makeWindow(type, usedPercent, resetsAt)] };
-  }
-  if (type === OVERAGE_INCLUDED_EVENT_TYPE && names.overageIncluded) {
-    return { windows: [scopedWindow(names.overageIncluded, usedPercent, resetsAt)] };
-  }
-  return undefined;
+  return windows.size > 0 ? { windows: [...windows.values()] } : undefined;
+}
+
+// Newer CLIs report every rolling window under `unifiedWindows` and omit the top-level utilization.
+function readUnifiedWindows(
+  info: SDKRateLimitInfo,
+): ReadonlyArray<readonly [string, { readonly utilization: number; readonly resetsAt?: number }]> {
+  const raw = (info as { readonly unifiedWindows?: unknown }).unifiedWindows;
+  if (typeof raw !== "object" || raw === null) return [];
+  return Object.entries(raw).flatMap(([id, entry]) => {
+    const { utilization, resetsAt } = (entry ?? {}) as {
+      readonly utilization?: unknown;
+      readonly resetsAt?: unknown;
+    };
+    if (typeof utilization !== "number" || !Number.isFinite(utilization)) return [];
+    return [[id, { utilization, ...(typeof resetsAt === "number" ? { resetsAt } : {}) }] as const];
+  });
 }
 
 /** get_usage percentages are already 0-100. */
@@ -188,6 +209,13 @@ export function claudeUsageResponseToLimits(input: {
     const window = response.rate_limits[id as "five_hour" | "seven_day"];
     if (!window || typeof window.utilization !== "number") continue;
     windows.push(makeWindow(id, window.utilization, isoFromString(window.resets_at)));
+  }
+  // Subscriptions report no five-hour window until the next message opens one, so it is unused.
+  if (
+    windows.some((window) => window.id === "seven_day") &&
+    !windows.some((window) => window.id === "five_hour")
+  ) {
+    windows.unshift(makeWindow("five_hour", 0, undefined));
   }
   // The CLI's overage allowlist currently has one model; events refer to its first entry.
   let overageIncluded: string | undefined;

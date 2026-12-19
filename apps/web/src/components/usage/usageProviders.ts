@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@t3tools/contracts";
+import type { ServerProvider, UsageProviderKind } from "@t3tools/contracts";
 
 import { PROVIDER_DISPLAY_NAMES, ProviderDriverKind } from "@t3tools/contracts";
 
@@ -54,6 +54,18 @@ export const PROVIDER_PRESENTATION = {
 } satisfies Record<UsageProviderKind, UsageProviderPresentation>;
 
 export const PROVIDER_ORDER = Object.keys(PROVIDER_PRESENTATION) as UsageProviderKind[];
+
+export function barColor(driver: ServerProvider["driver"]): string {
+  const presentation = Object.values(PROVIDER_PRESENTATION).find(
+    (entry) => entry.driverKind === driver,
+  );
+  return presentation?.color ?? "var(--foreground)";
+}
+
+export function usageLevelColor(usedPercent: number): string {
+  const used = Math.min(100, Math.max(0, usedPercent));
+  return `oklch(0.7 0.17 ${145 - used * 1.2})`;
+}
 
 export function providersWithUsage(
   totals: readonly {

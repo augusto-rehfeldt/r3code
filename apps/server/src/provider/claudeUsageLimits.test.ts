@@ -150,4 +150,42 @@ describe("claudeRateLimitEventToUpdate", () => {
       ],
     });
   });
+  it("reads every rolling window from unifiedWindows when top-level utilization is absent", () => {
+    expect(
+      claudeRateLimitEventToUpdate(
+        {
+          status: "allowed",
+          rateLimitType: "five_hour",
+          resetsAt: 1_797_400_800,
+          ...({
+            unifiedWindows: {
+              five_hour: { utilization: 0.12, resetsAt: 1_797_400_800, status: "allowed" },
+              seven_day: { utilization: 0.46, resetsAt: 1_797_872_400, status: "allowed" },
+            },
+          } as object),
+        },
+        noNames,
+      )?.windows.map((window) => [window.id, window.usedPercent]),
+    ).toEqual([
+      ["five_hour", 12],
+      ["seven_day", 46],
+    ]);
+  });
+});
+
+it("reports an idle subscription session as unused instead of dropping it", () => {
+  const { limits } = claudeUsageResponseToLimits({
+    checkedAt,
+    response: {
+      rate_limits_available: true,
+      rate_limits: {
+        five_hour: null,
+        seven_day: { utilization: 46, resets_at: "2026-07-24T08:59:00Z" },
+      },
+    },
+  });
+  expect(limits.windows.map((window) => [window.id, window.usedPercent])).toEqual([
+    ["five_hour", 0],
+    ["seven_day", 46],
+  ]);
 });

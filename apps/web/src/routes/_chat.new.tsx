@@ -4,6 +4,7 @@ import { T, useMessages } from "gt-react";
 import { NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
 import { useRawLocationSearch } from "../components/promptLinks/useRawLocationSearch";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
+import { UsageBar } from "../components/usage/UsageBar";
 import { SidebarInset } from "../components/ui/sidebar";
 import { useFormattingLocale } from "../i18n/I18nProvider";
 
@@ -23,6 +24,7 @@ function NewThreadLinkRoute() {
             <EmptyDescription>{parsed.error}</EmptyDescription>
           </EmptyHeader>
         </Empty>
+        <UsageBar />
       </SidebarInset>
     );
   }
