@@ -49,7 +49,9 @@ import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
 import {
   BrowserRecordingFrameRate,
+  BrowserSleepAfterMinutes,
   DEFAULT_BROWSER_RECORDING_FRAME_RATE,
+  DEFAULT_BROWSER_SLEEP_AFTER_MINUTES,
   DEFAULT_PREVIEW_APPEARANCE,
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   FILL_PREVIEW_VIEWPORT,
@@ -328,8 +330,11 @@ export const DEFAULT_BROWSER_VIEWPORT: PreviewViewportSetting = FILL_PREVIEW_VIE
 export const DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW = true;
 export {
   BROWSER_RECORDING_FRAME_RATES,
+  BROWSER_SLEEP_AFTER_MINUTES,
   BrowserRecordingFrameRate,
+  BrowserSleepAfterMinutes,
   DEFAULT_BROWSER_RECORDING_FRAME_RATE,
+  DEFAULT_BROWSER_SLEEP_AFTER_MINUTES,
 } from "./preview.ts";
 export const BrowserLinkTarget = Schema.Literals(["system", "app"]);
 export type BrowserLinkTarget = typeof BrowserLinkTarget.Type;
@@ -489,6 +494,10 @@ export const ClientSettingsSchema = Schema.Struct({
 
   browserAutoShowFloatingPreview: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW)),
+  ),
+
+  browserSleepAfterMinutes: BrowserSleepAfterMinutes.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_SLEEP_AFTER_MINUTES)),
   ),
 
   browserProfiles: Schema.Array(BrowserProfile).pipe(

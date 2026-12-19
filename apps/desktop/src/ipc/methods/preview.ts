@@ -122,6 +122,16 @@ const registerWebview = DesktopIpc.makeIpcMethod({
   }),
 });
 
+const suspendTab = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_SUSPEND_TAB_CHANNEL,
+  payload: DesktopPreviewTabInputSchema,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.preview.suspendTab")(function* ({ tabId }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.suspendTab(tabId);
+  }),
+});
+
 const navigate = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PREVIEW_NAVIGATE_CHANNEL,
   payload: DesktopPreviewNavigateInputSchema,
@@ -562,6 +572,7 @@ export const methods = [
   createTab,
   closeTab,
   registerWebview,
+  suspendTab,
   navigate,
   goBack,
   goForward,

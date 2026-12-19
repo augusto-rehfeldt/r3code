@@ -639,6 +639,8 @@ export interface DesktopPreviewTabState {
   /** Chromium reports playback even when audioMuted is true. */
   audible: boolean;
   controller: "human" | "agent" | "none";
+  /** An alert, confirm, prompt or beforeunload dialog waits on the page. */
+  dialogOpen: boolean;
   /** A screenshot or stream of the guest is pending, so the client keeps it painting while hidden. */
   capturing: boolean;
   /** A streamed viewer's panel size, which a fill tab takes while no desktop window shows it. */
@@ -1390,6 +1392,11 @@ export interface DesktopPreviewBridge {
   createTab: (tabId: string, defaults?: DesktopPreviewTabDefaults) => Promise<void>;
   closeTab: (tabId: string) => Promise<void>;
   registerWebview: (tabId: string, webContentsId: number) => Promise<void>;
+  /**
+   * Keeps the guest's back/forward history in desktop memory before the tab sleeps. True when it
+   * was kept: the woken webview then mounts on PREVIEW_RESTORE_HISTORY_SRC to get it back.
+   */
+  suspendTab: (tabId: string) => Promise<boolean>;
   navigate: (tabId: string, url: string) => Promise<void>;
   goBack: (tabId: string) => Promise<void>;
   goForward: (tabId: string) => Promise<void>;
