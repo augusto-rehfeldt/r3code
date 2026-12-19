@@ -7928,6 +7928,8 @@
   "aaaf9d1c347e7d96": "No se pudo fijar el hilo",
   "00659cc1f70ba570": "No se pudo desfijar el hilo",
   "b06495be9eda6e6c": "No se pudieron reordenar los hilos activos",
+  "1b5f720f65e3c99e": ["¿Resolver «", ["title"], "» mientras sigue trabajando o esperando?"],
+  "dba6ff8f03d58226": "Su agente sigue ejecutándose; resolverlo solo quita el hilo de tu lista.",
   "dff11c9fb579760b": "No se pudieron reordenar los hilos fijados",
   "28aac5ae57d05f80": "No se pudo posponer el hilo",
   "4155b76a259950e4": ["Resolver (", ["count"], ")"],

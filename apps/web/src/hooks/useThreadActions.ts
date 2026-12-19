@@ -11,7 +11,11 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { canSnooze, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  threadRuntimeCanArchive,
+  type EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
@@ -341,6 +345,19 @@ function threadOperationFailure(target: ScopedThreadRef, m: M) {
           }),
         ),
       );
+}
+
+function threadNeedsSettleConfirmation(
+  thread: Parameters<typeof isThreadWorking>[0] &
+    Pick<EnvironmentThreadShell, "pendingBackgroundTasks">,
+): boolean {
+  return (
+    isThreadWorking(thread) ||
+    thread.hasPendingApprovals ||
+    thread.hasPendingUserInput ||
+    thread.pendingSubagentRequest != null ||
+    (thread.pendingBackgroundTasks?.length ?? 0) > 0
+  );
 }
 
 export function useThreadActions() {
@@ -1014,6 +1031,21 @@ export function useThreadActions() {
       );
     }
     const resolved = resolveThreadTarget(target);
+    const localApi = readLocalApi();
+    if (resolved && localApi && threadNeedsSettleConfirmation(resolved.thread)) {
+      const confirmed = await settlePromise(() =>
+        localApi.dialogs.confirm(
+          [
+            m(
+              msg`Settle "${{ title: resolved.thread.title }}" while it is still working or waiting?`,
+            ),
+            m(msg("Its agent keeps running; settling only moves the thread out of your list.")),
+          ].join("\n"),
+        ),
+      );
+      if (confirmed._tag === "Failure") return confirmed;
+      if (!confirmed.value) return AsyncResult.failure(Cause.interrupt());
+    }
     const nowIso = new Date().toISOString();
     const wokeAt = resolved ? threadWokeAt(resolved.thread, { now: nowIso }) : null;
     const undoPlan = ThreadUndo.planThreadUndo("settle", resolved?.thread);

@@ -7826,6 +7826,8 @@
   "34a59f5a86403a52": "Could not turn thread into a project",
   "47ceb9578c6420dc": "Failed to update auto-settle",
   "d496164500ab1b6d": "Path unavailable",
+  "1b5f720f65e3c99e": ["Settle \"", ["title"], "\" while it is still working or waiting?"],
+  "dba6ff8f03d58226": "Its agent keeps running; settling only moves the thread out of your list.",
   "aed3c03f29d8a756": "This thread does not have a workspace path to copy.",
   "4bc62b1c19ddcfc8": ["Archive thread \"", ["title"], "\"?"],
   "0b4cbe90b5ec4cd8": "Thread archived, but navigation failed",
