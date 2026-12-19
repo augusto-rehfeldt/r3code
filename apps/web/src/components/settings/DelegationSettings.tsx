@@ -1,6 +1,7 @@
 import { useLocation } from "@tanstack/react-router";
 import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
 import {
+  economyCandidates,
   workerReasoning,
   workerPins,
   workerCandidates,
@@ -77,6 +78,7 @@ export function DelegationSettings({
       />
       <SettingsRow
         title={gt`Edit preset`}
+        status={mode === "economy" ? "Arena Coding Index · 2026-12-18 · P50 USD" : undefined}
         description={gt`Edits apply to all chats using this preset. Changing the preview leaves the default unchanged.`}
         control={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -114,13 +116,16 @@ export function DelegationSettings({
         const reasoning = pinnedModel && workerReasoning(pinnedModel);
         const effort = pin?.options?.find((option) => option.id === reasoning?.id)?.value;
         const candidates = workerCandidates(mode, tier);
+        const points = mode === "economy" ? economyCandidates(tier) : [];
         const chain = candidates
-          .map(([driver, model, effort]) => {
+          .map(([driver, model, effort], index) => {
             const provider = providers.find(
               (item) => item.driver === driver && item.models.some((entry) => entry.slug === model),
             );
             const name = provider?.models.find((entry) => entry.slug === model)?.name ?? model;
-            return `${name} (${driver}, ${effort})`;
+            const point = points[index];
+            const label = `${name} (${driver}, ${effort})`;
+            return point ? `${label} · ${point.index} · $${(point.cents / 100).toFixed(2)}` : label;
           })
           .join(" → ");
         const primary = candidates[0];
@@ -138,9 +143,12 @@ export function DelegationSettings({
             description={examples[tier]}
             status={
               <span className="break-words">
-                {pin
-                  ? gt`Pinned to ${{ model: pin.model }} · ${{ provider: pin.instanceId }}`
-                  : gt`Automatic · ${{ chain }}`}
+                {pin ? (
+                  <span className="block">
+                    {gt`Pinned to ${{ model: pin.model }} · ${{ provider: pin.instanceId }}`}
+                  </span>
+                ) : null}
+                {gt`Automatic · ${{ chain }}`}
               </span>
             }
             settingKeys={["delegationModels"]}

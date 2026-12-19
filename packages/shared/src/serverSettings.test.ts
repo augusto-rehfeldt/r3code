@@ -1,4 +1,4 @@
-import { workerPins } from "./delegationRouter.ts";
+import { economyCandidates, workerCandidates, workerPins } from "./delegationRouter.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
@@ -87,6 +87,22 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("selects the requested Economy model and effort for each tier", () => {
+    const tiers = [
+      ["trivial", "opencode-go/muse-ember-1.1", "max", 5],
+      ["easy", "opencode-go/muse-ember-1.1", "max", 5],
+      ["medium", "gemini-helium", "xhigh", undefined],
+      ["hard", "gemini-4-neon", "xhigh", undefined],
+      ["expert", "gpt-6.3-astra", "ultra", undefined],
+      ["review", "gpt-6.3-astra", "ultra", undefined],
+    ] as const;
+    for (const [tier, model, effort, cents] of tiers) {
+      expect(economyCandidates(tier)[0]?.cents).toBe(cents);
+      expect(workerCandidates("economy", tier)[0]?.slice(1)).toEqual([model, effort]);
+    }
+    expect(economyCandidates("review")[1]?.cents).toBe(823);
+  });
+
   it("keeps legacy pins for untouched presets and honors an empty preset reset", () => {
     const easy = createModelSelection(ProviderInstanceId.make("codex"), "worker");
     const { delegationModels } = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {

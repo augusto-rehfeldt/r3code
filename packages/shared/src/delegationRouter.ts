@@ -7,11 +7,12 @@ import type {
 
 type Route = NonNullable<OrchestratorMcpDelegateTaskInput["router"]>;
 
-// Arena Coding Index (2026-12-17) and AA Coding Agent Index. Effort is part of the measured configuration.
+// Effort is part of each benchmarked configuration.
 const models = {
   luna: ["codex", "gpt-6-luna", "low"],
   ember: ["opencode", "opencode-go/muse-ember-1.1", "max"],
   terra: ["codex", "gpt-6.1-terra", "medium"],
+  ultra: ["codex", "gpt-6.3-astra", "ultra"],
   helium: ["antigravity", "gemini-helium", "xhigh"],
   astra: ["codex", "gpt-6.3-astra", "medium"],
   neon: ["antigravity", "gemini-4-neon", "xhigh"],
@@ -19,14 +20,23 @@ const models = {
   fable: ["claudeAgent", "claude-fable-5-2", "max"],
 } as const;
 
+// https://arena.ai/leaderboard/agent/code/pareto — 2026-12-18, P50 USD per coding task.
+const frontier = [
+  { key: "luna", index: 1039, cents: 1 },
+  { key: "ember", index: 1122, cents: 5 },
+  { key: "terra", index: 1192, cents: 27 },
+  { key: "astra", index: 1367, cents: 159 },
+  { key: "max", index: 1428, cents: 823 },
+] as const;
+
 const routes = {
   economy: {
-    trivial: ["luna", "ember"],
-    easy: ["ember", "luna", "terra"],
-    medium: ["terra", "ember"],
-    hard: ["astra", "terra"],
-    expert: ["neon", "astra"],
-    review: ["helium", "terra"],
+    trivial: ["ember", "luna"],
+    easy: ["ember", "luna"],
+    medium: ["helium", "terra", "ember"],
+    hard: ["neon", "astra", "terra"],
+    expert: ["ultra", "max", "astra"],
+    review: ["ultra", "max", "astra"],
   },
   fast: {
     trivial: ["helium", "luna"],
@@ -55,6 +65,10 @@ export type WorkerTier = keyof typeof routes.fast;
 export function workerPins(settings: ServerSettings["delegationModels"], mode: WorkerPreset) {
   const { fast, economy, quality, ...legacy } = settings;
   return { fast, economy, quality }[mode] ?? legacy;
+}
+
+export function economyCandidates(tier: WorkerTier) {
+  return routes.economy[tier].map((key) => frontier.find((point) => point.key === key));
 }
 
 export function workerCandidates(mode: WorkerPreset, tier: WorkerTier) {
