@@ -24,6 +24,15 @@ export function useSetDelegationMode(environmentId: EnvironmentId, threadKey?: s
   };
 }
 
+export function useDelegationDisplay(environmentId: EnvironmentId, threadKey?: string) {
+  const gt = useGT();
+  const { delegationMode: defaultMode, threadDelegationModes: overrides } =
+    useEnvironmentSettings(environmentId);
+  const labels = { off: gt`Off`, fast: gt`Fast`, economy: gt`Economy`, quality: gt`Quality` };
+  const mode = threadKey ? (overrides[threadKey] ?? "inherit") : defaultMode;
+  return { labels, mode, defaultMode, effective: mode === "inherit" ? defaultMode : mode } as const;
+}
+
 export function DelegationModePicker({
   environmentId,
   threadKey,
@@ -34,11 +43,8 @@ export function DelegationModePicker({
   disabled?: boolean;
 }) {
   const gt = useGT();
-  const { delegationMode: defaultMode, threadDelegationModes: overrides } =
-    useEnvironmentSettings(environmentId);
+  const { labels, mode, defaultMode, effective } = useDelegationDisplay(environmentId, threadKey);
   const setMode = useSetDelegationMode(environmentId, threadKey);
-  const labels = { off: gt`Off`, fast: gt`Fast`, economy: gt`Economy`, quality: gt`Quality` };
-  const mode = threadKey ? (overrides[threadKey] ?? "inherit") : defaultMode;
   const inherited = gt`Default (${{ mode: labels[defaultMode] }})`;
   const current = mode === "inherit" ? inherited : labels[mode];
   return (
@@ -67,7 +73,7 @@ export function DelegationModePicker({
               hash="worker-routing"
               state={{
                 settingsTargetHighlight: true,
-                workerPreset: mode === "inherit" ? defaultMode : mode,
+                workerPreset: effective,
               }}
             />
           }

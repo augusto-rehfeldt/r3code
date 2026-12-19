@@ -599,12 +599,17 @@ it("routes a turn from the model picker without inserting instructions in chat",
   await router.load();
   await using _app = await render(<AppRoot router={router} />, { router: false });
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
-  await userEvent.click(
-    document.querySelector<HTMLButtonElement>("[data-chat-provider-model-picker]")!,
-  );
+  const trigger = () =>
+    document.querySelector<HTMLButtonElement>("[data-chat-provider-model-picker]")!;
+  expect(trigger().getAttribute("aria-label")).not.toContain("Workers ·");
+  await userEvent.click(trigger());
   await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
   await userEvent.click(page.getByRole("option", { name: "Fast", exact: true }));
   await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(trigger().getAttribute("aria-label")).toContain("Workers · Fast"));
+  await expect
+    .element(page.elementLocator(trigger()).getByText("Fast", { exact: true }))
+    .toBeVisible();
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("Check routing{Enter}");
   await vi.waitFor(() =>
