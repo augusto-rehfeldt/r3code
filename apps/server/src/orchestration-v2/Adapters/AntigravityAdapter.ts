@@ -53,6 +53,8 @@ import {
   antigravitySwarmAddModel,
   antigravityToolMayChangeOutlivingSubagents,
   antigravityToolOutlivesPrompt,
+  antigravityBackgroundCommandTaskId,
+  antigravityCancelledBackgroundTaskId,
   antigravityCommandOutlivesPrompt,
   antigravitySubagentOutput,
   classifyAntigravitySubagentToolCall,
@@ -414,6 +416,8 @@ export function makeAntigravityAcpAdapterFlavor(
     postSettleCommandHold: {
       timeout: "30 minutes",
       isCommand: antigravityCommandOutlivesPrompt,
+      backgroundTaskId: antigravityBackgroundCommandTaskId,
+      cancelledBackgroundTaskId: antigravityCancelledBackgroundTaskId,
     },
     // session/cancel ends the agent's running commands, so only Stop sends it once the prompt
     // has ended. A message sent while a command runs leaves the command alone.

@@ -4,6 +4,7 @@ import type { CommandOutputView } from "@t3tools/client-runtime/state/command-ou
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import {
+  isOrchestrationV2WorkActive,
   type EnvironmentId,
   type OrchestrationV2PendingBackgroundTask,
   type ThreadId,
@@ -15,22 +16,76 @@ import {
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { T, useGT, useMessages } from "gt-react";
+import { TriangleAlertIcon } from "lucide-react";
 import { useId, useState, type ComponentProps } from "react";
 
 import { cn } from "~/lib/utils";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useChildThreadInputs, useQuietThreadShell } from "../../state/entities";
+import { useEnvironmentProviders } from "../../state/environments";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { InlineButton } from "../ui/button";
 import { BackgroundWorkStatus } from "./AgentElapsed";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
+import { useSubagentUsageLimit } from "./ModelLimitWarning";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useThreadNowDisclosure } from "./ThreadNow";
 import { threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { SubagentTurnItemLink } from "./V2LifecycleRow";
 import { WatchedPullRequests } from "./WatchedPullRequests";
+
+function PendingSubagentStatus({
+  environmentId,
+  childThreadId,
+}: {
+  environmentId: EnvironmentId;
+  childThreadId: ThreadId | null | undefined;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const child = useQuietThreadShell(
+    childThreadId ? scopeThreadRef(environmentId, childThreadId) : null,
+  )?.source;
+  const providers = useEnvironmentProviders().get(environmentId);
+  const provider = child
+    ? providers?.find((candidate) => candidate.instanceId === child.modelSelection.instanceId)
+    : undefined;
+  const status = child?.activityRunStatus ?? child?.status ?? null;
+  const normalizedStatus =
+    status === "preparing" || status === "starting"
+      ? "pending"
+      : status === "running" ||
+          status === "waiting" ||
+          status === "completed" ||
+          status === "failed" ||
+          status === "cancelled" ||
+          status === "interrupted" ||
+          status === "idle"
+        ? status
+        : null;
+  const usageLimit = useSubagentUsageLimit({
+    status: normalizedStatus ?? "idle",
+    active: normalizedStatus !== null && isOrchestrationV2WorkActive(normalizedStatus),
+    childShell: child,
+    provider,
+    modelSlug: child?.modelSelection.model,
+  });
+  if (usageLimit !== null) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-warning">
+        <TriangleAlertIcon aria-hidden className="size-3 shrink-0" />
+        {gt`Usage limit`}
+      </span>
+    );
+  }
+  return (
+    <span className="shrink-0 text-xs font-normal text-muted-foreground">
+      {threadRelationshipStatusLabel(status, m)}
+    </span>
+  );
+}
 
 interface BackgroundWorkCommonProps {
   readonly environmentId: EnvironmentId;
@@ -148,12 +203,7 @@ function PendingSubagentRow({
   action: React.ReactNode;
   onOpenThread: ComponentProps<typeof SubagentTurnItemLink>["onOpenThread"];
 }) {
-  const m = useMessages();
   const trigger = useSideThreadTrigger();
-  const child = useQuietThreadShell(
-    childThreadId ? scopeThreadRef(environmentId, childThreadId) : null,
-  )?.source;
-  const status = child?.activityRunStatus ?? child?.status ?? null;
   return (
     <ThreadDetailsControl
       part="backgroundAgent"
@@ -167,9 +217,7 @@ function PendingSubagentRow({
         {formatSubagentDisplayTitle(title)}
       </span>
       {action ?? (
-        <span className="shrink-0 text-xs font-normal text-muted-foreground/70">
-          {threadRelationshipStatusLabel(status, m)}
-        </span>
+        <PendingSubagentStatus environmentId={environmentId} childThreadId={childThreadId} />
       )}
     </ThreadDetailsControl>
   );

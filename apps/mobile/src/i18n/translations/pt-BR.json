@@ -1,4 +1,5 @@
 {
+  "8a2bea1df682031d": "Usage limit",
   "eee57f650eb1adb9": ["Aguarda a RAM ficar abaixo de ", ["percent"], "%"],
   "33d4f99803a32556": ["A RAM ficou abaixo de ", ["percent"], "% às ", ["time"]],
   "325bce58566f4181": "retomada na fila",

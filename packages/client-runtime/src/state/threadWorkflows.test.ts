@@ -67,7 +67,7 @@ describe("thread workflows", () => {
     },
   );
 
-  it("allows a completed thread to switch providers after its session detaches", () => {
+  it("allows a thread to switch providers unless a session forbids handoff", () => {
     const projection = {
       thread: {
         id: "thread",
@@ -93,14 +93,27 @@ describe("thread workflows", () => {
         ...projection,
         runs: [{ ...projection.runs[0]!, status: "running" }],
       }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       threadSupportsProviderHandoff({
         ...projection,
         providerThreads: [{ ...projection.providerThreads[0]!, nativeThreadRef: null }],
       }),
     ).toBe(true);
-    expect(threadSupportsProviderHandoff({ ...projection, providerThreads: [] })).toBe(false);
+    expect(threadSupportsProviderHandoff({ ...projection, providerThreads: [] })).toBe(true);
+    expect(
+      threadSupportsProviderHandoff({
+        ...projection,
+        providerSessions: [
+          {
+            id: "stopped-session",
+            providerInstanceId: "cursor",
+            status: "stopped",
+            capabilities: { sessions: { supportsProviderSwitchingViaHandoff: false } },
+          },
+        ],
+      } as unknown as OrchestrationV2ThreadProjection),
+    ).toBe(false);
   });
 
   it("sorts queued messages and gates promotion from capabilities", () => {

@@ -1,14 +1,61 @@
-import { CommandId, MessageId, type OrchestrationV2Command } from "@t3tools/contracts";
+import {
+  CommandId,
+  MessageId,
+  type ServerProvider,
+  type OrchestrationV2Command,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import type * as ProjectionStore from "./ProjectionStore.ts";
 
 export const MAX_OVERDUE_ARM_MS = 24 * 60 * 60 * 1000;
+
+// A new Codex window spanning the original deadline proves a reset. A low percentage
+// alone can be stale or belong to a shorter window that was never blocking the run.
+export function hasNewQuotaWindow(
+  provider: Pick<ServerProvider, "driver" | "usageLimits"> | undefined,
+  failedAt: DateTime.Utc | null,
+  resetAt: string,
+  nowMs: number,
+): boolean {
+  const limits = provider?.usageLimits;
+  if (provider?.driver !== "codex" || !failedAt || !limits || limits.unavailable) return false;
+  const checked = Date.parse(limits.checkedAt);
+  const failure = DateTime.toEpochMillis(failedAt);
+  if (!(checked > failure && checked <= nowMs) || limits.windows.some((w) => w.usedPercent >= 100))
+    return false;
+  return limits.windows.some((window) => {
+    if (
+      window.kind !== "weekly" ||
+      !window.resetsAt ||
+      !window.windowDurationMins ||
+      window.modelIds ||
+      window.providerIds
+    )
+      return false;
+    const end = Date.parse(window.resetsAt);
+    const start = end - window.windowDurationMins * 60_000;
+    return start > failure && start <= checked && end > Date.parse(resetAt);
+  });
+}
+
+export function hasManualSnooze(
+  thread: Pick<ProjectionStore.ProjectionLimitRecoveryCandidate, "snoozedUntil" | "limitRecovery">,
+  nowMs: number,
+): boolean {
+  if (thread.snoozedUntil == null) return false;
+  const until = DateTime.toEpochMillis(thread.snoozedUntil);
+  return (
+    until > nowMs &&
+    !(thread.limitRecovery?.snooze && until === Date.parse(thread.limitRecovery.resetAt))
+  );
+}
 
 export function limitRecoveryCommand(
   thread: ProjectionStore.ProjectionLimitRecoveryCandidate,
   autoResume: boolean,
   nowMs: number,
   snooze = false,
+  provider?: Pick<ServerProvider, "driver" | "usageLimits">,
 ): OrchestrationV2Command | null {
   if (
     thread.status !== "failed" ||
@@ -46,11 +93,12 @@ export function limitRecoveryCommand(
   }
   if (
     !recovery.autoResume ||
-    resetMs > nowMs ||
-    (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs)
+    (resetMs > nowMs &&
+      !hasNewQuotaWindow(provider, thread.latestRunCompletedAt, recovery.resetAt, nowMs)) ||
+    hasManualSnooze(thread, nowMs)
   )
     return null;
-  const deliveryIdentity = `${identity}:${recovery.requestId ?? "legacy"}`;
+  const deliveryIdentity = `${resetMs > nowMs ? "early:" : ""}${identity}:${recovery.requestId ?? "legacy"}`;
   return {
     type: "message.dispatch",
     commandId: CommandId.make(`limit-resume:${deliveryIdentity}`),

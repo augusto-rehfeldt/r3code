@@ -85,6 +85,55 @@ export function antigravityCommandOutlivesPrompt(toolCall: AcpToolCallState): bo
   return toolCall.kind === "execute" && !(Predicate.isObject(input) && input.IsDaemon === true);
 }
 
+const ANTIGRAVITY_BACKGROUND_TASK_STARTED =
+  /^Tool is running as a background task with task id: (\S+)$/mu;
+const ANTIGRAVITY_BACKGROUND_TASK_CANCELLED =
+  /^(?:Created At: .*\nCompleted At: .*\n)*Task "([^"]+)" cancelled\.\s*$/u;
+
+function extractBackgroundTaskText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    const parts: Array<string> = [];
+    for (const item of value) {
+      const text = extractBackgroundTaskText(item);
+      if (text !== undefined) parts.push(text);
+    }
+    return parts.length > 0 ? parts.join("\n") : undefined;
+  }
+  if (!Predicate.isObject(value)) return undefined;
+  if (typeof value.text === "string") return value.text;
+  if (typeof value.output === "string") return value.output;
+  if ("content" in value) return extractBackgroundTaskText(value.content);
+  return undefined;
+}
+
+/**
+ * When `run_command` exceeds `WaitMsBeforeAsync`, agy completes the tool call with a background
+ * task id and wakes the agent later when that task exits.
+ */
+export function antigravityBackgroundCommandTaskId(toolCall: AcpToolCallState): string | undefined {
+  if (!antigravityCommandOutlivesPrompt(toolCall)) return undefined;
+  for (const candidate of [toolCall.data.rawOutput, toolCall.data.content]) {
+    const text = extractBackgroundTaskText(candidate);
+    if (text === undefined) continue;
+    const match = ANTIGRAVITY_BACKGROUND_TASK_STARTED.exec(text);
+    if (match?.[1] !== undefined) return match[1];
+  }
+  return undefined;
+}
+
+export function antigravityCancelledBackgroundTaskId(
+  toolCall: AcpToolCallState,
+): string | undefined {
+  for (const candidate of [toolCall.data.rawOutput, toolCall.data.content]) {
+    const text = extractBackgroundTaskText(candidate);
+    if (text === undefined) continue;
+    const match = ANTIGRAVITY_BACKGROUND_TASK_CANCELLED.exec(text);
+    if (match?.[1] !== undefined) return match[1];
+  }
+  return undefined;
+}
+
 /** Native questions share the permission method, but their choices are not approvals. */
 export function isAntigravityUserInputRequest(
   request: EffectAcpSchema.RequestPermissionRequest,

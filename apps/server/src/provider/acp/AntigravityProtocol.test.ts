@@ -9,6 +9,8 @@ import {
   extractAntigravityUserInputQuestion,
   antigravityApprovalOptions,
   antigravityApprovalPresentation,
+  antigravityBackgroundCommandTaskId,
+  antigravityCancelledBackgroundTaskId,
   antigravitySubagentOutput,
   antigravityToolOutlivesPrompt,
   classifyAntigravitySubagentToolCall,
@@ -852,6 +854,54 @@ describe("Antigravity tool results", () => {
     expect(antigravityToolOutlivesPrompt(normalizeAntigravityToolCall(event.toolCall))).toBe(
       outlives,
     );
+  });
+
+  it("extracts background task ids only for non-daemon execute commands and detects cancellations", () => {
+    const bgEvent = parseToolUpdate({
+      sessionId: "session-1",
+      update: {
+        ...commandStarted.update,
+        status: "completed",
+        rawInput: { CommandLine: "vp run check", IsDaemon: false },
+        rawOutput: {
+          output:
+            "Tool is running as a background task with task id: conv-1/task-282\nTask logs are available at: /tmp/task.log",
+        },
+      },
+    });
+    expect(antigravityBackgroundCommandTaskId(normalizeAntigravityToolCall(bgEvent.toolCall))).toBe(
+      "conv-1/task-282",
+    );
+
+    const daemonEvent = parseToolUpdate({
+      sessionId: "session-1",
+      update: {
+        ...commandStarted.update,
+        status: "completed",
+        rawInput: { CommandLine: "vp dev", IsDaemon: true },
+        rawOutput: {
+          output: "Tool is running as a background task with task id: conv-1/task-daemon",
+        },
+      },
+    });
+    expect(
+      antigravityBackgroundCommandTaskId(normalizeAntigravityToolCall(daemonEvent.toolCall)),
+    ).toBeUndefined();
+
+    const cancelEvent = parseToolUpdate({
+      sessionId: "session-1",
+      update: {
+        sessionUpdate: "tool_call",
+        toolCallId: "call_cancel",
+        status: "completed",
+        kind: "other",
+        title: "Manage task",
+        rawOutput: { output: 'Task "conv-1/task-282" cancelled.' },
+      },
+    });
+    expect(
+      antigravityCancelledBackgroundTaskId(normalizeAntigravityToolCall(cancelEvent.toolCall)),
+    ).toBe("conv-1/task-282");
   });
 
   it("removes inline images while preserving valid tool content and the local image path", () => {

@@ -30,15 +30,18 @@ import {
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
+  type ProviderInstanceId,
   type ScopedThreadRef,
   type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
+import { createModelSelection, normalizeSelectionOptions } from "@t3tools/shared/model";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
+  ArrowLeftRightIcon,
   ArrowUpRightIcon,
   BotIcon,
   ChevronDownIcon,
@@ -46,13 +49,17 @@ import {
   GitForkIcon,
   SquareIcon,
   TerminalIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { createContext, Fragment, use, useState, type ReactNode } from "react";
 
 import { RelativeTime } from "~/components/RelativeTime";
+import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { openSideThread } from "~/lib/sideChatPane";
-import { cn } from "~/lib/utils";
+import { cn, newMessageId } from "~/lib/utils";
+import { getCustomModelOptionsByInstance } from "~/modelSelection";
+import { providerInstanceEntriesFor, type ProviderInstanceEntry } from "~/providerInstances";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { resolveChatTabHost, useChatTabsStore } from "~/chatTabsStore";
 import {
@@ -83,6 +90,8 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { AgentElapsed, WorkflowMemberElapsed } from "./AgentElapsed";
+import { useSubagentUsageLimit } from "./ModelLimitWarning";
+import { ProviderModelPicker } from "./ProviderModelPicker";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { phaseElapsed } from "./ThreadLineageWorkflowRow";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
@@ -112,17 +121,27 @@ interface PanelCtxValue {
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
   readonly providersByInstanceId: ReadonlyMap<string, ServerProvider>;
   readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
+  readonly providerEntries: ReadonlyArray<ProviderInstanceEntry>;
+  readonly modelOptionsByInstance: ReturnType<typeof getCustomModelOptionsByInstance>;
   readonly openSurfaceIds: ReadonlySet<string>;
   readonly workflowMemberDescendants: ReadonlyMap<
     ThreadId,
     ReadonlyArray<ThreadSubagentOverviewRow>
   >;
   readonly stoppingId: string | null;
+  readonly switchingModelThreadId: ThreadId | null;
   readonly canOperate: boolean;
   readonly canOperateWorkflow: boolean;
   readonly openSideThread: (threadId: ThreadId, intent: SideThreadOpenIntent) => void;
   readonly openInMain: (threadId: ThreadId) => void;
   readonly stopTarget: (stopKey: string, target: PanelSubagentStopTarget) => void;
+  readonly switchModel: (input: {
+    readonly childShell: OrchestrationV2ThreadShell;
+    readonly active: boolean;
+    readonly status: ThreadSubagentOverviewRow["status"];
+    readonly instanceId: ProviderInstanceId;
+    readonly model: string;
+  }) => void;
 }
 
 const PanelCtx = createContext<PanelCtxValue | null>(null);
@@ -176,32 +195,46 @@ function SubagentRowTrailing(props: {
   readonly status: ThreadSubagentOverviewRow["status"];
   readonly active: boolean;
   readonly attention?: string | null;
+  readonly usageLimit?: boolean;
   readonly timing: ReturnType<typeof toSubagentElapsedInput>;
 }) {
+  const gt = useGT();
   const m = useMessages();
   const failed = props.status === "failed";
+  const limited = props.usageLimit === true && !props.attention;
   const hasElapsed = deriveSubagentElapsedMs(props.timing, 0) !== null;
   const showLabel =
-    props.active || failed || props.status === "waiting" || Boolean(props.attention) || !hasElapsed;
+    props.active ||
+    failed ||
+    limited ||
+    props.status === "waiting" ||
+    Boolean(props.attention) ||
+    !hasElapsed;
   return (
     <span
       className={cn(
         "flex items-center gap-1",
-        props.attention || props.active
+        props.attention
           ? "text-info"
-          : failed
-            ? "text-destructive"
-            : "text-muted-foreground",
+          : limited
+            ? "text-warning"
+            : props.active
+              ? "text-info"
+              : failed
+                ? "text-destructive"
+                : "text-muted-foreground",
       )}
     >
+      {limited ? <TriangleAlertIcon aria-hidden className="size-3 shrink-0" /> : null}
       {showLabel ? (
-        <span className={props.attention ? "font-medium" : undefined}>
-          {props.attention ?? threadRelationshipStatusLabel(props.status, m)}
+        <span className={props.attention || limited ? "font-medium" : undefined}>
+          {props.attention ??
+            (limited ? gt`Usage limit` : threadRelationshipStatusLabel(props.status, m))}
         </span>
       ) : null}
       {hasElapsed ? (
         <>
-          {props.active || failed || props.attention ? <span aria-hidden>·</span> : null}
+          {props.active || failed || limited || props.attention ? <span aria-hidden>·</span> : null}
           <span className="text-muted-foreground">
             <AgentElapsed agent={props.timing} compact />
           </span>
@@ -316,6 +349,7 @@ function SubagentRowLayout(props: {
             "[mask-image:linear-gradient(to_right,transparent,black_1rem)]",
             "pointer-events-none opacity-0 group-hover/subagent-row:pointer-events-auto group-hover/subagent-row:opacity-100",
             "has-[[data-subagent-action]:focus-visible]:pointer-events-auto has-[[data-subagent-action]:focus-visible]:opacity-100",
+            "has-[[data-popup-open]]:pointer-events-auto has-[[data-popup-open]]:opacity-100",
             "pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
           )}
         >
@@ -440,19 +474,6 @@ function SubagentRowItem(props: {
     rawSubagent ?? subagent,
   );
 
-  if (subagent?.remoteChild !== undefined) {
-    return (
-      <RemoteSubagentRow row={row} subagent={{ ...subagent, remoteChild: subagent.remoteChild }} />
-    );
-  }
-
-  const title = formatSubagentDisplayTitle(
-    nonEmptyTitle(workflowGroup?.workflow.workflowName) ??
-      nonEmptyTitle(childShell?.title) ??
-      nonEmptyTitle(subagent?.title) ??
-      (subagent && subagent.prompt.trim().length > 0 ? promptTitle(subagent.prompt) : null) ??
-      gt`Subagent`,
-  );
   const childSelection =
     subagent?.origin === "app_owned" ? childShell?.modelSelection : subagent?.modelSelection;
   const providerInstanceId =
@@ -461,7 +482,6 @@ function SubagentRowItem(props: {
     providerInstanceId !== undefined
       ? ctx.providersByInstanceId.get(providerInstanceId)
       : undefined;
-  const driver = provider?.driver ?? subagent?.driver;
   const childProject =
     childShell?.projectId !== undefined ? ctx.projectsById.get(childShell.projectId) : undefined;
   const metadata = resolveSubagentMetadata(
@@ -476,6 +496,30 @@ function SubagentRowItem(props: {
     },
     m,
   );
+  // A parked agent is idle but alive; only its label and hover read as waiting.
+  const shownStatus = status === "idle" && rawSubagent?.parked === true ? "waiting" : status;
+  const usageLimit = useSubagentUsageLimit({
+    status: shownStatus,
+    active: subagent?.remoteChild === undefined && active,
+    childShell,
+    provider,
+    modelSlug: metadata.modelSlug,
+  });
+
+  if (subagent?.remoteChild !== undefined) {
+    return (
+      <RemoteSubagentRow row={row} subagent={{ ...subagent, remoteChild: subagent.remoteChild }} />
+    );
+  }
+
+  const title = formatSubagentDisplayTitle(
+    nonEmptyTitle(workflowGroup?.workflow.workflowName) ??
+      nonEmptyTitle(childShell?.title) ??
+      nonEmptyTitle(subagent?.title) ??
+      (subagent && subagent.prompt.trim().length > 0 ? promptTitle(subagent.prompt) : null) ??
+      gt`Subagent`,
+  );
+  const driver = provider?.driver ?? subagent?.driver;
   const modelLabel = metadata.modelSlug !== null ? metadata.modelLabel : null;
   const branchLabel =
     childShell?.branch && childShell.branch !== ctx.currentThread?.branch
@@ -497,8 +541,12 @@ function SubagentRowItem(props: {
   );
   const timing = toSubagentElapsedInput(row);
   const hasElapsed = deriveSubagentElapsedMs(timing, 0) !== null;
-  // A parked agent is idle but alive; only its label and hover read as waiting.
-  const shownStatus = status === "idle" && rawSubagent?.parked === true ? "waiting" : status;
+  const canSwitchModel =
+    childThreadId !== null &&
+    childShell !== null &&
+    subagent?.origin !== "provider_native" &&
+    ctx.canOperate &&
+    ctx.providerEntries.length > 0;
   const stopTarget = resolvePanelSubagentStopTarget({
     subagent: rawSubagent ?? subagent,
     childThreadId,
@@ -653,6 +701,7 @@ function SubagentRowItem(props: {
             status={shownStatus}
             active={active}
             attention={attention}
+            usageLimit={usageLimit !== null}
             timing={timing}
           />
         }
@@ -735,8 +784,47 @@ function SubagentRowItem(props: {
           ) : null
         }
         actions={
-          stopTarget !== null || childThreadId !== null ? (
+          stopTarget !== null || canSwitchModel || childThreadId !== null ? (
             <>
+              {canSwitchModel && childShell !== null ? (
+                <span
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => event.stopPropagation()}
+                >
+                  <ProviderModelPicker
+                    environmentId={ctx.threadRef.environmentId}
+                    workspaceCwd={
+                      childShell.worktreePath ?? ctx.currentThread?.worktreePath ?? null
+                    }
+                    activeInstanceId={childShell.modelSelection.instanceId}
+                    model={childShell.modelSelection.model}
+                    lockedProvider={null}
+                    instanceEntries={ctx.providerEntries}
+                    modelOptionsByInstance={ctx.modelOptionsByInstance}
+                    compact
+                    popupAlign="end"
+                    disabled={ctx.switchingModelThreadId === childThreadId}
+                    triggerLabel={gt`Model`}
+                    triggerAriaLabel={gt`Change model for ${{ threadTitle: title }}`}
+                    triggerSuffix={
+                      ctx.switchingModelThreadId === childThreadId ? (
+                        <Spinner size="xs" />
+                      ) : (
+                        <ArrowLeftRightIcon aria-hidden className="size-3 shrink-0" />
+                      )
+                    }
+                    onInstanceModelChange={(instanceId, model) =>
+                      ctx.switchModel({
+                        childShell,
+                        active,
+                        status: shownStatus,
+                        instanceId,
+                        model,
+                      })
+                    }
+                  />
+                </span>
+              ) : null}
               {stopTarget !== null ? (
                 <RowActionButton
                   label={
@@ -894,12 +982,16 @@ function EnabledThreadSubagentsPanel({
       state.tabsByHostKey[scopedThreadKey(resolveChatTabHost(state.tabsByHostKey, threadRef))],
   );
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn);
+  const startTurn = useAtomCommand(threadEnvironment.startTurn);
+  const setModelSelection = useAtomCommand(threadEnvironment.setModelSelection);
   const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateWorkflow = useAtomValue(
     orchestrationEnvironment.stopWorkflow.permissionAtom(environmentId),
   );
+  const settings = useEnvironmentSettings(environmentId);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
+  const [switchingModelThreadId, setSwitchingModelThreadId] = useState<ThreadId | null>(null);
 
   const currentThread = projection?.thread ?? currentShell?.source ?? null;
   const overview = deriveThreadSubagentsOverview({
@@ -921,12 +1013,88 @@ function EnabledThreadSubagentsPanel({
   for (const provider of providers ?? []) {
     providersByInstanceId.set(provider.instanceId, provider);
   }
+  const providerEntries = providerInstanceEntriesFor(
+    providers ?? [],
+    settings,
+    currentThread?.projectId ?? null,
+  );
+  const modelOptionsByInstance = getCustomModelOptionsByInstance(settings, providers ?? []);
   const openInMain = (targetThreadId: ThreadId) => {
     if (targetThreadId === threadId) return;
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(scopeThreadRef(environmentId, targetThreadId)),
     });
+  };
+  const switchModel = async (input: {
+    readonly childShell: OrchestrationV2ThreadShell;
+    readonly active: boolean;
+    readonly status: ThreadSubagentOverviewRow["status"];
+    readonly instanceId: ProviderInstanceId;
+    readonly model: string;
+  }) => {
+    if (switchingModelThreadId !== null) return;
+    const { childShell, active, status, instanceId, model } = input;
+    const targetProvider = providersByInstanceId.get(instanceId);
+    const nextModelSelection = normalizeSelectionOptions(
+      createModelSelection(instanceId, model),
+      targetProvider?.driver,
+      targetProvider?.models.find((candidate) => candidate.slug === model)?.capabilities,
+    );
+    setSwitchingModelThreadId(childShell.id);
+    const resumable =
+      childShell.latestRunId !== null &&
+      (status === "interrupted" ||
+        (status === "failed" && childShell.lastErrorClass === "usage_limit"));
+    const result = active
+      ? await startTurn({
+          environmentId,
+          input: {
+            threadId: childShell.id,
+            modelSelection: nextModelSelection,
+            message: {
+              messageId: newMessageId(),
+              role: "user",
+              text: gt`Continue your task on this model.`,
+              attachments: [],
+            },
+            runtimeMode: childShell.runtimeMode,
+            interactionMode: childShell.interactionMode,
+            dispatchMode: "steer",
+          },
+        })
+      : resumable && childShell.latestRunId !== null
+        ? await startTurn({
+            environmentId,
+            input: {
+              threadId: childShell.id,
+              manualContinuationOfRunId: childShell.latestRunId,
+              modelSelection: nextModelSelection,
+              message: {
+                messageId: newMessageId(),
+                role: "user",
+                text: "",
+                attachments: [],
+              },
+              runtimeMode: childShell.runtimeMode,
+              interactionMode: childShell.interactionMode,
+              dispatchMode: "start",
+            },
+          })
+        : await setModelSelection({
+            environmentId,
+            input: {
+              threadId: childShell.id,
+              modelSelection: nextModelSelection,
+            },
+          });
+    setSwitchingModelThreadId(null);
+    if (result._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not change subagent model`,
+      });
+    }
   };
   const stopTarget = async (stopKey: string, target: PanelSubagentStopTarget) => {
     if (stoppingId !== null) return;
@@ -1023,9 +1191,12 @@ function EnabledThreadSubagentsPanel({
           providers,
           providersByInstanceId,
           providersByEnvironment,
+          providerEntries,
+          modelOptionsByInstance,
           openSurfaceIds: new Set((openTabIds ?? []).map((id) => `thread:${id}`)),
           workflowMemberDescendants: overview.workflowMemberDescendants,
           stoppingId,
+          switchingModelThreadId,
           canOperate,
           canOperateWorkflow,
           openSideThread: (targetThreadId, intent) =>
@@ -1041,6 +1212,7 @@ function EnabledThreadSubagentsPanel({
             }),
           openInMain,
           stopTarget: (stopKey, target) => void stopTarget(stopKey, target),
+          switchModel: (input) => void switchModel(input),
         }}
       >
         {variant === "strip" ? (

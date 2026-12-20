@@ -1,6 +1,8 @@
+import type { ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  resolveSubagentUsageLimit,
   subagentCardDetail,
   subagentCardPreview,
   subagentDetailPreview,
@@ -60,5 +62,62 @@ describe("subagent card text", () => {
     const result = "Child task ended with status completed";
     expect(subagentCardDetail(result)).toBeNull();
     expect(subagentCardPreview({ status: "completed", result })).toBeNull();
+  });
+});
+
+describe("resolveSubagentUsageLimit", () => {
+  const exhaustedCodex = {
+    driver: "codex",
+    models: [],
+    usageLimits: {
+      checkedAt: "2026-12-19T17:00:00.000Z",
+      windows: [
+        {
+          id: "secondary",
+          kind: "weekly",
+          label: "Weekly",
+          usedPercent: 100,
+          resetsAt: "2026-12-20T00:00:00.000Z",
+        },
+      ],
+    },
+  } as unknown as ServerProvider;
+
+  it("flags a failed subagent whose child shell hit a usage limit", () => {
+    expect(
+      resolveSubagentUsageLimit({
+        status: "failed",
+        active: false,
+        childShell: {
+          lastErrorClass: "usage_limit",
+          usageLimitResetAt: "2026-12-20T00:00:00.000Z",
+        },
+        nowMs: Date.parse("2026-12-19T18:00:00.000Z"),
+      }),
+    ).toEqual({ kind: "failed", resetsAt: "2026-12-20T00:00:00.000Z" });
+  });
+
+  it("flags an active subagent whose provider usage window is exhausted", () => {
+    expect(
+      resolveSubagentUsageLimit({
+        status: "running",
+        active: true,
+        provider: exhaustedCodex,
+        modelSlug: "gpt-6.3-astra",
+        nowMs: Date.parse("2026-12-19T18:00:00.000Z"),
+      }),
+    ).toEqual({ kind: "exhausted", resetsAt: "2026-12-20T00:00:00.000Z" });
+  });
+
+  it("does not flag a completed subagent when the provider later exhausts its window", () => {
+    expect(
+      resolveSubagentUsageLimit({
+        status: "completed",
+        active: false,
+        provider: exhaustedCodex,
+        modelSlug: "gpt-6.3-astra",
+        nowMs: Date.parse("2026-12-19T18:00:00.000Z"),
+      }),
+    ).toBeNull();
   });
 });

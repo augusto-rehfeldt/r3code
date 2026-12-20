@@ -1,6 +1,8 @@
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as Stream from "effect/Stream";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
 import * as DueHint from "../scheduling/DueHint.ts";
@@ -28,6 +30,10 @@ const makeSweep = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const settings = yield* ServerSettings.ServerSettingsService;
   const due = DueHint.make();
+  const registry = Option.getOrUndefined(yield* Effect.serviceOption(ProviderRegistry));
+  if (registry) {
+    yield* forkParked(Stream.runForEach(registry.streamChanges, () => due.invalidate));
+  }
   yield* forkParked(
     Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
       affectsLimitRecovery(event) ? due.invalidate : Effect.void,
@@ -40,8 +46,10 @@ const makeSweep = Effect.gen(function* () {
     if (yield* due.isIdle(nowMs)) return;
     const readVersion = yield* due.version;
     const preferences = yield* settings.getSettings;
+    const providers = registry ? yield* registry.getProviders : [];
     const candidates = yield* projections.getLimitRecoveryCandidates({
       now,
+      includePendingResumes: providers.length > 0,
       autoResume: preferences.autoResumeLimitedThreads,
       snooze: preferences.snoozeLimitedThreads,
     });
@@ -52,6 +60,7 @@ const makeSweep = Effect.gen(function* () {
         preferences.autoResumeLimitedThreads,
         nowMs,
         preferences.snoozeLimitedThreads,
+        providers.find((p) => p.instanceId === thread.providerInstanceId),
       );
       if (command === null) continue;
       acted = true;

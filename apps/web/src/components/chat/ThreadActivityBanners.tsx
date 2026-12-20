@@ -254,6 +254,7 @@ interface BackgroundWorkNowInput {
   readonly threadId: ThreadId;
   readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly turnItems: ThreadStructure["turnItems"];
+  readonly usageLimitedSubagentCount?: number | undefined;
   readonly stopDisabled: boolean;
   readonly stopping: boolean;
   readonly onStop: () => Promise<void>;
@@ -305,10 +306,13 @@ function backgroundWorkNowItem(
     .toSorted((left, right) => right.updatedAtMs - left.updatedAtMs)[0];
   const isCommand = (row: (typeof rows)[number]) => row.task.kind !== "subagent";
   const startedAtMs = only?.startedAtMs ?? null;
+  const hasUsageLimitedSubagent = !forUser && (input.usageLimitedSubagentCount ?? 0) > 0;
   return {
     id: `${forUser ? "user-action" : "background-work"}:${input.threadId}`,
     icon: forUser ? (
       <UserExclamationIcon className="text-info-foreground" />
+    ) : hasUsageLimitedSubagent ? (
+      <TriangleAlertIcon className="text-warning" />
     ) : rows.every(isCommand) ? (
       <TerminalIcon />
     ) : (
@@ -327,6 +331,22 @@ function backgroundWorkNowItem(
             Running · <Var>{only.label}</Var>
           </T>
         )}
+        {hasUsageLimitedSubagent ? (
+          <>
+            {" · "}
+            <span className="text-warning">
+              <T>Usage limit</T>
+            </span>
+          </>
+        ) : null}
+      </>
+    ) : hasUsageLimitedSubagent ? (
+      <>
+        {presentation.title}
+        {" · "}
+        <span className="text-warning">
+          <T>Usage limit</T>
+        </span>
       </>
     ) : (
       presentation.title

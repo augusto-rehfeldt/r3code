@@ -8,6 +8,7 @@ import type {
 import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
+import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { resolveModelShortName } from "../providerClients.ts";
 import { isTerminalSubagentStatus } from "./subagentRuntime.ts";
 import { mSource, msg, plural, part } from "gt-i18n";
@@ -241,4 +242,41 @@ export function subagentCardPreview(input: {
     progress: input.progress && markdownText(input.progress),
   });
   return preview === null || CHILD_TASK_ENDED.test(preview) ? null : preview;
+}
+
+export interface SubagentUsageLimit {
+  readonly kind: "failed" | "exhausted";
+  readonly resetsAt: string | null;
+}
+
+/**
+ * Flags a subagent that either failed with a provider usage limit or is still active
+ * on a provider/model whose usage window is exhausted.
+ */
+export function resolveSubagentUsageLimit(input: {
+  readonly status: OrchestrationV2TurnItemStatus;
+  readonly active: boolean;
+  readonly childShell?:
+    | Pick<OrchestrationV2ThreadShell, "lastErrorClass" | "usageLimitResetAt">
+    | null
+    | undefined;
+  readonly provider?: ServerProvider | undefined;
+  readonly modelSlug?: string | null | undefined;
+  readonly nowMs: number;
+}): SubagentUsageLimit | null {
+  if (input.status === "failed" && input.childShell?.lastErrorClass === "usage_limit") {
+    return {
+      kind: "failed",
+      resetsAt: input.childShell.usageLimitResetAt ?? null,
+    };
+  }
+  if (!input.active || input.provider === undefined) {
+    return null;
+  }
+  const window = exhaustedUsageWindow(input.provider, input.nowMs, input.modelSlug ?? undefined);
+  if (!window) return null;
+  return {
+    kind: "exhausted",
+    resetsAt: window.resetsAt ?? null,
+  };
 }

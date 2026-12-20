@@ -1,6 +1,8 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
+import { deadlineStore } from "@t3tools/client-runtime/clock";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { resolveSubagentUsageLimit } from "@t3tools/client-runtime/state/subagent-display";
 import {
   deriveThreadSubagentsOverview,
   hasAnyThreadSubagents,
@@ -28,7 +30,7 @@ import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
-import { use, useState } from "react";
+import { use, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -611,6 +613,31 @@ function AgentRowBody(props: {
           result: null,
         }
       : null);
+  const childProviderInstanceId =
+    row.childShell?.modelSelection.instanceId ?? displaySubagent?.providerInstanceId;
+  const provider =
+    childProviderInstanceId !== undefined
+      ? tree.providerLookup.byInstanceId.get(childProviderInstanceId)?.provider
+      : undefined;
+  const limitWindows = row.active ? provider?.usageLimits?.windows : undefined;
+  const subscribeLimit = (notify: () => void) => {
+    const subs = (limitWindows ?? []).flatMap((window) =>
+      window.usedPercent >= 100 && window.resetsAt
+        ? [deadlineStore(Date.parse(window.resetsAt)).subscribe(notify)]
+        : [],
+    );
+    return () => subs.forEach((unsubscribe) => unsubscribe());
+  };
+  const readLimit = () =>
+    resolveSubagentUsageLimit({
+      status: row.status,
+      active: row.active,
+      childShell: row.childShell,
+      provider,
+      modelSlug: row.childShell?.modelSelection.model ?? displaySubagent?.model,
+      nowMs: Date.now(),
+    }) !== null;
+  const isUsageLimited = useSyncExternalStore(subscribeLimit, readLimit, readLimit);
   if (displaySubagent === null) return null;
 
   const target: SubagentThreadTarget | null =
@@ -638,9 +665,12 @@ function AgentRowBody(props: {
         <>
           <Text
             textRole="label"
-            className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+            className={cn(
+              "shrink-0 font-t3-medium",
+              isUsageLimited ? "text-status-warning" : SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
+            )}
           >
-            {presentation.statusLabel}
+            {isUsageLimited ? gt`Usage limit` : presentation.statusLabel}
           </Text>
           <AgentElapsed row={row} tickSeconds={tree.tickSeconds} />
           {presentation.runsOn !== null ? (

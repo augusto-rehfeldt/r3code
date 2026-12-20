@@ -48,6 +48,8 @@ import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
+import { GaugeIcon } from "lucide-react";
+import { useModelLimit } from "./chat/ModelLimitWarning";
 import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
 import {
   isThreadEnvironmentLocked,
@@ -1718,7 +1720,7 @@ export default function ChatView(props: ChatViewProps) {
       activeThreadModelInstanceId,
       activeProjectDefaultModelSelection?.instanceId,
     ],
-    lockedProvider,
+    lockedProvider: modelPickerLockedProvider,
     lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
   });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
@@ -3169,6 +3171,30 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
+  const runningModelProvider =
+    limitRecoveryBanner === null && threadRuntimeIsActive(activeRuntime)
+      ? providerStatuses.find(
+          (provider) =>
+            provider.instanceId ===
+            (activeRuntime?.providerInstanceId ?? activeThread?.modelSelection.instanceId),
+        )
+      : undefined;
+  const runningModelSlug =
+    activeThread?.modelSelection.instanceId === runningModelProvider?.instanceId
+      ? activeThread?.modelSelection.model
+      : "";
+  const runningUsageLimitLabel = useModelLimit(runningModelProvider, runningModelSlug ?? "");
+  const runningUsageLimitBanner: ComposerBannerStackItem | null =
+    runningUsageLimitLabel === null
+      ? null
+      : {
+          id: "running-usage-limit",
+          variant: "warning",
+          group: "environment",
+          icon: <GaugeIcon />,
+          title: gt`Usage limit reached`,
+          description: runningUsageLimitLabel,
+        };
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
@@ -3220,7 +3246,12 @@ export default function ChatView(props: ChatViewProps) {
             ),
           ]
         : [];
-    const limitRecoveryItems = limitRecoveryBanner === null ? [] : [limitRecoveryBanner];
+    const limitRecoveryItems =
+      limitRecoveryBanner !== null
+        ? [limitRecoveryBanner]
+        : runningUsageLimitBanner !== null
+          ? [runningUsageLimitBanner]
+          : [];
     const extensionStatusBanner = extensionStatusBannerItem(
       deriveProviderExtensionStatuses(serverProjection),
     );

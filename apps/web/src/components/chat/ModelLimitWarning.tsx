@@ -1,5 +1,13 @@
-import type { ServerProvider } from "@t3tools/contracts";
+import type {
+  OrchestrationV2ThreadShell,
+  OrchestrationV2TurnItemStatus,
+  ServerProvider,
+} from "@t3tools/contracts";
 import { deadlineStore } from "@t3tools/client-runtime/clock";
+import {
+  resolveSubagentUsageLimit,
+  type SubagentUsageLimit,
+} from "@t3tools/client-runtime/state/subagent-display";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
@@ -27,6 +35,38 @@ export function useModelLimit(provider: ServerProvider | undefined, model: strin
     timeStyle: "short",
   });
   return gt`Usage limit reached. Retry after ${{ resetTime }}.`;
+}
+
+export function useSubagentUsageLimit(input: {
+  readonly status: OrchestrationV2TurnItemStatus;
+  readonly active: boolean;
+  readonly childShell?:
+    | Pick<OrchestrationV2ThreadShell, "lastErrorClass" | "usageLimitResetAt">
+    | null
+    | undefined;
+  readonly provider?: ServerProvider | undefined;
+  readonly modelSlug?: string | null | undefined;
+}): SubagentUsageLimit | null {
+  const windows = input.active ? input.provider?.usageLimits?.windows : undefined;
+  const subscribe = (notify: () => void) => {
+    const subscriptions = (windows ?? []).flatMap((window) =>
+      window.usedPercent >= 100 && window.resetsAt
+        ? [deadlineStore(Date.parse(window.resetsAt)).subscribe(notify)]
+        : [],
+    );
+    return () => subscriptions.forEach((unsubscribe) => unsubscribe());
+  };
+  const read = () => {
+    const limit = resolveSubagentUsageLimit({ ...input, nowMs: Date.now() });
+    return limit ? `${limit.kind}\u0000${limit.resetsAt ?? ""}` : null;
+  };
+  const encoded = useSyncExternalStore(subscribe, read, read);
+  if (encoded === null) return null;
+  const [kind, resetsAt] = encoded.split("\u0000");
+  return {
+    kind: kind === "failed" ? "failed" : "exhausted",
+    resetsAt: resetsAt || null,
+  };
 }
 
 export function ModelLimitWarning({ label }: { label: string }) {

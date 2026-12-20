@@ -195,6 +195,100 @@ const failedThread = (failedAgoMs: number, resetAgoMs: number) => {
 };
 
 describe("limitRecoveryCommand arming", () => {
+  it("resumes an armed run when Codex starts a new weekly window before the saved reset", () => {
+    const thread = failedThread(6 * HOUR_MS, -4 * 24 * HOUR_MS);
+    const armed = {
+      ...thread,
+      limitRecovery: {
+        runId: thread.latestRunId!,
+        resetAt: thread.usageLimitResetAt!,
+        autoResume: true,
+      },
+    };
+    const provider = {
+      driver: ProviderDriverKind.make("codex"),
+      usageLimits: {
+        checkedAt: new Date(nowMs).toISOString(),
+        windows: [
+          {
+            id: "primary",
+            label: "Weekly",
+            kind: "weekly",
+            windowDurationMins: 10080,
+            usedPercent: 0,
+            resetsAt: new Date(nowMs + 167 * HOUR_MS).toISOString(),
+          },
+        ],
+      },
+    } as const;
+    const resume = limitRecoveryCommand(armed, true, nowMs, false, provider);
+    assert.equal(resume?.type, "message.dispatch");
+    assert.isNull(limitRecoveryCommand(armed, true, nowMs));
+    assert.isNull(
+      limitRecoveryCommand(
+        { ...armed, snoozedUntil: DateTime.makeUnsafe(nowMs + 1000) },
+        true,
+        nowMs,
+        false,
+        provider,
+      ),
+    );
+    assert.isNull(
+      limitRecoveryCommand(
+        { ...armed, limitRecovery: { ...armed.limitRecovery, autoResume: false } },
+        true,
+        nowMs,
+        false,
+        provider,
+      ),
+    );
+    const snoozed = {
+      ...armed,
+      snoozedUntil: DateTime.makeUnsafe(armed.limitRecovery.resetAt),
+      limitRecovery: { ...armed.limitRecovery, snooze: true },
+    };
+    assert.equal(
+      limitRecoveryCommand(snoozed, true, nowMs, false, provider)?.type,
+      "message.dispatch",
+    );
+    const window = provider.usageLimits.windows[0];
+    const near = { ...armed, usageLimitResetAt: new Date(nowMs + 2 * HOUR_MS).toISOString() };
+    assert.isNull(
+      limitRecoveryCommand(
+        { ...near, limitRecovery: { ...armed.limitRecovery, resetAt: near.usageLimitResetAt } },
+        true,
+        nowMs,
+        false,
+        {
+          ...provider,
+          usageLimits: {
+            ...provider.usageLimits,
+            windows: [
+              {
+                ...window,
+                kind: "session",
+                windowDurationMins: 300,
+                resetsAt: new Date(nowMs + 4 * HOUR_MS).toISOString(),
+              },
+            ],
+          },
+        },
+      ),
+    );
+    for (const change of [
+      { usedPercent: 100 },
+      { resetsAt: armed.limitRecovery.resetAt },
+      { windowDurationMins: 300 },
+    ]) {
+      assert.isNull(
+        limitRecoveryCommand(armed, true, nowMs, false, {
+          ...provider,
+          usageLimits: { ...provider.usageLimits, windows: [{ ...window, ...change }] },
+        }),
+      );
+    }
+  });
+
   it("does not freshly arm a failure whose reset passed days ago", () => {
     const thread = failedThread(5 * 24 * HOUR_MS, 4 * 24 * HOUR_MS);
     assert.isNull(limitRecoveryCommand(thread, true, nowMs));

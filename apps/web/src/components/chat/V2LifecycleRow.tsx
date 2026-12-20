@@ -3,9 +3,11 @@ import { textDirection } from "~/textDirection";
 import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
+import { useSubagentUsageLimit } from "./ModelLimitWarning";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
 import { use, type ReactNode } from "react";
-import { useThreadShell, useProject } from "../../state/entities";
+import { useThreadShell, useQuietThreadShell, useProject } from "../../state/entities";
+import { useEnvironmentProviders } from "../../state/environments";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useLinkedThreadOpener } from "../../state/linkedThreadView";
@@ -38,6 +40,7 @@ import {
   subagentCardDetail,
 } from "@t3tools/client-runtime/state/subagent-display";
 import {
+  isOrchestrationV2WorkActive,
   ProviderDriverKind,
   type ModelSelection,
   type OrchestrationV2ModelSwitch,
@@ -547,9 +550,32 @@ function SubagentTimelineLink(props: {
   const panel = threadId !== null || remoteOpener?.mode === "linked";
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
+  const childShell =
+    useQuietThreadShell(
+      !props.event && threadId !== null
+        ? scopeThreadRef(props.parentRef.environmentId, threadId)
+        : null,
+    )?.source ?? null;
+  const providers = useEnvironmentProviders().get(props.parentRef.environmentId);
+  const childInstanceId = childShell?.modelSelection.instanceId ?? props.providerInstanceId;
+  const provider = providers?.find((candidate) => candidate.instanceId === childInstanceId);
+  const usageLimit = useSubagentUsageLimit({
+    status: props.event ? "idle" : liveStatus,
+    active: !props.event && isOrchestrationV2WorkActive(liveStatus),
+    childShell: props.event ? null : childShell,
+    provider: props.event ? undefined : provider,
+    modelSlug: childShell?.modelSelection.model ?? agent?.executedModel ?? agent?.model,
+  });
   const requests = use(TimelineRowCtx)?.subagentRequests;
   const request = !props.event && threadId ? requests?.get(threadId) : undefined;
-  const attention = request === "approval" ? gt`Needs approval` : request ? gt`Needs input` : null;
+  const attention =
+    request === "approval"
+      ? gt`Needs approval`
+      : request
+        ? gt`Needs input`
+        : usageLimit !== null
+          ? gt`Usage limit`
+          : null;
   const statusLabel = props.event?.label ?? attention ?? m(subagentStatusVisual(liveStatus).label);
   const result = (agent?.result ?? props.result)?.trim();
   const progress = (agent?.progress ?? props.progress)?.trim();
@@ -617,8 +643,10 @@ function SubagentTimelineLink(props: {
           </span>
           <span
             className={cn(
-              "shrink-0 text-xs font-normal text-muted-foreground/70",
-              failed && "text-destructive-foreground",
+              "shrink-0 text-xs font-normal text-muted-foreground",
+              usageLimit !== null
+                ? "font-medium text-warning"
+                : failed && "text-destructive-foreground",
             )}
           >
             {open && action ? action : statusLabel}

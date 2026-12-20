@@ -3,6 +3,7 @@ import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+import { resolveSubagentUsageLimit } from "@t3tools/client-runtime/state/subagent-display";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import type { Dispatch } from "react";
 import type { ComposerThreadTarget } from "../../composerDraftStore";
@@ -16,7 +17,7 @@ import {
   makeThreadErrorSetter,
 } from "../ChatView.logic";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { useDeadlinePassed, useNowAfter } from "../../hooks/useDeadline";
+import { useDeadlinePassed, useNowAfter, useNowAfterDeadlines } from "../../hooks/useDeadline";
 import type { usePendingThreadRequests } from "./usePendingThreadRequests";
 import {
   AuthOrchestrationOperateScope,
@@ -64,6 +65,7 @@ import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session"
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { useChildThreadInputs, readThreadShell, waitForThreadShell } from "../../state/entities";
+import { useEnvironmentProviders } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import {
@@ -655,6 +657,44 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
         })
       : null;
+  const providersByEnvironment = useEnvironmentProviders();
+  const environmentProviders = providersByEnvironment.get(environmentId);
+  const nowMinuteMs = useNowAfterDeadlines(
+    environmentProviders?.flatMap((provider) =>
+      (provider.usageLimits?.windows ?? []).flatMap((window) =>
+        window.usedPercent >= 100 && window.resetsAt ? [Date.parse(window.resetsAt)] : [],
+      ),
+    ) ?? [],
+  );
+  const usageLimitedSubagentCount = activeBackgroundTasks.reduce((count, task) => {
+    if (task.kind !== "subagent" || task.needsUserAction === true) return count;
+    const matchedItem = turnItems.findLast(
+      (candidate) => candidate.type === "subagent" && candidate.subagentId === task.taskId,
+    );
+    const childThreadId =
+      task.childThreadId ??
+      (matchedItem?.type === "subagent" ? matchedItem.childThreadId : null) ??
+      null;
+    const childShell =
+      childThreadId !== null
+        ? (readThreadShell(scopeThreadRef(environmentId, childThreadId))?.source ?? null)
+        : null;
+    const provider =
+      childShell !== null
+        ? environmentProviders?.find(
+            (candidate) => candidate.instanceId === childShell.modelSelection.instanceId,
+          )
+        : undefined;
+    const limit = resolveSubagentUsageLimit({
+      status: "running",
+      active: true,
+      childShell,
+      provider,
+      modelSlug: childShell?.modelSelection.model,
+      nowMs: nowMinuteMs,
+    });
+    return limit !== null ? count + 1 : count;
+  }, 0);
   const backgroundWorkNow = activeThread
     ? backgroundWorkNowItems(
         {
@@ -662,6 +702,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           threadId: activeThread.id,
           tasks: activeBackgroundTasks,
           turnItems,
+          usageLimitedSubagentCount,
           // Interrupt stops the active run first, not this work; the composer owns that Stop.
           stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
           stopping: isStoppingBackgroundWork,

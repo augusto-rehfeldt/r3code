@@ -1,6 +1,8 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { deadlineStore } from "@t3tools/client-runtime/clock";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { resolveSubagentUsageLimit } from "@t3tools/client-runtime/state/subagent-display";
 import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
@@ -28,7 +30,7 @@ import type {
 import * as DateTime from "effect/DateTime";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
@@ -335,6 +337,31 @@ function AgentRowBody(props: {
           result: null,
         }
       : null);
+  const childProviderInstanceId =
+    row.childShell?.modelSelection.instanceId ?? displaySubagent?.providerInstanceId;
+  const provider =
+    childProviderInstanceId !== undefined
+      ? tree.providerLookup.byInstanceId.get(childProviderInstanceId)?.provider
+      : undefined;
+  const limitWindows = row.active ? provider?.usageLimits?.windows : undefined;
+  const subscribeLimit = (notify: () => void) => {
+    const subs = (limitWindows ?? []).flatMap((window) =>
+      window.usedPercent >= 100 && window.resetsAt
+        ? [deadlineStore(Date.parse(window.resetsAt)).subscribe(notify)]
+        : [],
+    );
+    return () => subs.forEach((unsubscribe) => unsubscribe());
+  };
+  const readLimit = () =>
+    resolveSubagentUsageLimit({
+      status: row.status,
+      active: row.active,
+      childShell: row.childShell,
+      provider,
+      modelSlug: row.childShell?.modelSelection.model ?? displaySubagent?.model,
+      nowMs: Date.now(),
+    }) !== null;
+  const isUsageLimited = useSyncExternalStore(subscribeLimit, readLimit, readLimit);
   if (displaySubagent === null) return null;
 
   const target: SubagentThreadTarget | null =
@@ -354,8 +381,11 @@ function AgentRowBody(props: {
       title={presentation.title}
       meta={
         <>
-          <MetaText medium color={toneColor(theme, presentation.tone)}>
-            {presentation.statusLabel}
+          <MetaText
+            medium
+            color={isUsageLimited ? theme.warning : toneColor(theme, presentation.tone)}
+          >
+            {isUsageLimited ? m(msg("Usage limit")) : presentation.statusLabel}
           </MetaText>
           <MetaElapsed
             timing={{

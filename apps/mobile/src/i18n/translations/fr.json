@@ -1,4 +1,5 @@
 {
+  "8a2bea1df682031d": "Usage limit",
   "eee57f650eb1adb9": ["Attend que la RAM passe sous ", ["percent"], "%"],
   "33d4f99803a32556": ["La RAM est passée sous ", ["percent"], "% à ", ["time"]],
   "325bce58566f4181": "reprise en file d’attente",
