@@ -1,28 +1,8 @@
 name: R3 release
 
-# Builds R3 Code for Windows from upstream T3 Code plus the feature branches in
-# .github/r3-branches.txt, and publishes GitHub releases that the installed app's
-# updater reads (T3CODE_DESKTOP_UPDATE_REPOSITORY points the feed at this repo).
-#   nightly channel: newest pingdotgg/t3code nightly tag + branches -> prerelease
-#   stable channel:  pingdotgg/t3code main + branches              -> latest release
-# A channel is rebuilt only when its base or a branch head changed. A branch that
-# no longer merges fails that channel's run and publishes nothing, so installed
-# apps stay on their last good build until the branch is rebased.
-
+# This release branch already contains the merged R3 sources.
 on:
-  schedule:
-    - cron: "17 */4 * * *"
   workflow_dispatch:
-    inputs:
-      channel:
-        description: Channel to build
-        type: choice
-        default: both
-        options: [both, nightly, stable]
-      force:
-        description: Rebuild even if nothing changed
-        type: boolean
-        default: false
 
 concurrency:
   group: r3-release
@@ -32,44 +12,17 @@ permissions:
   contents: write
 
 jobs:
-  plan:
-    if: github.repository == 'augusto-rehfeldt/r3code'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: .github
-      - id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel || 'both' }}
-          FORCE: ${{ inputs.force || false }}
-        run: |
-          set -euo pipefail
-          channels=(nightly stable)
-          [[ "$CHANNEL" == both ]] || channels=("$CHANNEL")
-          items=()
-          for channel in "${channels[@]}"; do
-            out="$(bash .github/scripts/r3-release.sh plan "$channel" "$GITHUB_RUN_NUMBER" "$FORCE")"
-            echo "[$channel]"; echo "$out"
-            get() { sed -n "s/^$1=//p" <<<"$out"; }
-            [[ "$(get build)" == true ]] || { echo "$channel: unchanged, skipping"; continue; }
-            items+=("$(jq -nc --arg channel "$channel" --arg base "$(get base)" --arg base_label "$(get base_label)" \
-              --arg branches "$(get branches)" --arg fingerprint "$(get fingerprint)" \
-              --arg version "$(get version)" --arg tag "$(get tag)" \
-              '{channel:$channel,base:$base,base_label:$base_label,branches:$branches,fingerprint:$fingerprint,version:$version,tag:$tag}')")
-          done
-          echo "matrix=$(printf '%s\n' "${items[@]}" | jq -sc '{include: .}')" >> "$GITHUB_OUTPUT"
-
   build:
-    needs: plan
-    if: fromJSON(needs.plan.outputs.matrix).include[0] != null
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix:
+        include:
+          - channel: stable
+            version: "0.1.160065"
+            tag: v0.1.160065
+          - channel: nightly
+            version: "0.1.17-nightly.20261220.65"
+            tag: v0.1.17-nightly.20261220.65
     name: Build ${{ matrix.channel }} ${{ matrix.version }}
     # Cross-built on Linux like upstream's Windows release. A native Windows build also
     # generates the server bytecode cache, whose files exceed the packaged payload limit.
@@ -83,12 +36,6 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-
-      - name: Assemble upstream base and feature branches
-        run: |
-          cp .github/scripts/r3-release.sh "$RUNNER_TEMP/r3-release.sh"
-          cp .github/r3-branches.txt "$RUNNER_TEMP/r3-branches.txt"
-          bash "$RUNNER_TEMP/r3-release.sh" assemble "${{ matrix.base }}" "${{ matrix.branches }}"
 
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
@@ -167,18 +114,13 @@ jobs:
             echo
             echo "R3 Code is an unofficial fork based on the T3 Code source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc."
             echo
-            echo "- Upstream base: \`${{ matrix.base_label }}\` (${{ matrix.base }})"
-            for entry in ${{ matrix.branches }}; do echo "- Merged: \`${entry%%=*}\` @ ${entry#*=}"; done
+            echo "Includes worker usage-limit indicators, model switching, Codex quota recovery and Antigravity background command tracking."
             echo
-            echo "r3-fingerprint: ${{ matrix.fingerprint }}"
+            echo "Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
           } > "$notes"
           # A stable release becomes "latest" by default; nightly ones are prereleases.
           flags=()
           if [[ "${{ matrix.channel }}" == nightly ]]; then flags=(--prerelease --latest=false); fi
-          # Tag the default branch's current tip. GITHUB_TOKEN may not create a ref whose
-          # workflow files differ from the default branch (HTTP 403), which a tag at this
-          # run's own commit does once main has moved on. The notes record the real sources.
-          target="$(gh api "repos/$GITHUB_REPOSITORY/commits/${{ github.event.repository.default_branch }}" --jq .sha)"
-          gh release create "${{ matrix.tag }}" "${files[@]}" \
-            --repo "$GITHUB_REPOSITORY" --target "$target" \
+          gh release create --draft "${{ matrix.tag }}" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "R3 Code ${{ matrix.version }}" --notes-file "$notes" "${flags[@]}"
