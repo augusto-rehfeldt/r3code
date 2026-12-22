@@ -3,7 +3,7 @@ import type {
   OrchestrationV2TurnItemStatus,
   ServerProvider,
 } from "@t3tools/contracts";
-import { deadlineStore } from "@t3tools/client-runtime/clock";
+import { subscribeUsageResets } from "@t3tools/client-runtime/clock";
 import {
   resolveSubagentUsageLimit,
   type SubagentUsageLimit,
@@ -17,14 +17,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 export function useModelLimit(provider: ServerProvider | undefined, model: string) {
   const gt = useGT();
   const windows = provider?.usageLimits?.windows;
-  const subscribe = (notify: () => void) => {
-    const subscriptions = (windows ?? []).flatMap((window) =>
-      window.usedPercent >= 100 && window.resetsAt
-        ? [deadlineStore(Date.parse(window.resetsAt)).subscribe(notify)]
-        : [],
-    );
-    return () => subscriptions.forEach((unsubscribe) => unsubscribe());
-  };
+  const subscribe = (notify: () => void) => subscribeUsageResets(windows, notify);
   const read = () => exhaustedUsageWindow(provider, Date.now(), model);
   const limit = useSyncExternalStore(subscribe, read, read);
   if (!limit) return null;
@@ -48,14 +41,7 @@ export function useSubagentUsageLimit(input: {
   readonly modelSlug?: string | null | undefined;
 }): SubagentUsageLimit | null {
   const windows = input.active ? input.provider?.usageLimits?.windows : undefined;
-  const subscribe = (notify: () => void) => {
-    const subscriptions = (windows ?? []).flatMap((window) =>
-      window.usedPercent >= 100 && window.resetsAt
-        ? [deadlineStore(Date.parse(window.resetsAt)).subscribe(notify)]
-        : [],
-    );
-    return () => subscriptions.forEach((unsubscribe) => unsubscribe());
-  };
+  const subscribe = (notify: () => void) => subscribeUsageResets(windows, notify);
   const read = () => {
     const limit = resolveSubagentUsageLimit({ ...input, nowMs: Date.now() });
     return limit ? `${limit.kind}\u0000${limit.resetsAt ?? ""}` : null;

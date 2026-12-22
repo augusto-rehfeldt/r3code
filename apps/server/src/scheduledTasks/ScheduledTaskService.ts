@@ -2232,6 +2232,12 @@ export const layer = Layer.effect(
       if (condition != null && schedule.type === "webhook") {
         return yield* taskError("A webhook task cannot wait for a condition.", { taskId: id });
       }
+      // An unmet condition skips the slot, and a one-time task has no other.
+      if (condition != null && schedule.type === "once") {
+        return yield* taskError("Use an interval schedule to wait for a condition.", {
+          taskId: id,
+        });
+      }
       const task: ScheduledTask = {
         id,
         title: input.title,

@@ -225,6 +225,16 @@ export function referencedComposerContext(text: string, context?: OrchestrationM
   return records.length === context.records.length ? context : { version: 1 as const, records };
 }
 
+/** The message's context with the worker routing mode the server reads; "off" is sent as none. */
+export function withDelegationMode(
+  context: OrchestrationMessageContext | undefined,
+  delegationMode: OrchestrationMessageContext["delegationMode"],
+): OrchestrationMessageContext | undefined {
+  return delegationMode === undefined || delegationMode === "off"
+    ? context
+    : { ...(context ?? { version: 1, records: [] }), delegationMode };
+}
+
 /** Uploads change attachment ids; keep context bindings attached to the same ordered file. */
 export function uploadedComposerContext(
   context: OrchestrationMessageContext | undefined,
@@ -234,7 +244,7 @@ export function uploadedComposerContext(
   if (!context) return undefined;
   const ids = new Map(drafts.map((draft, index) => [draft.id, uploaded[index]?.id]));
   return {
-    version: 1,
+    ...context,
     records: context.records.map((record) =>
       "attachmentId" in record
         ? { ...record, attachmentId: ids.get(record.attachmentId) ?? record.attachmentId }

@@ -18,6 +18,7 @@ import {
   type HostPressureDismissals,
 } from "@t3tools/client-runtime/host-pressure-dismissals";
 import {
+  DelegationMode,
   EnvironmentId,
   IssueInvolvement,
   IssueListSort,
@@ -131,6 +132,7 @@ const ThreadProject = Schema.Struct({
   projectId: Schema.NonEmptyString,
 });
 const isThreadProject = Schema.is(ThreadProject);
+const isDelegationMode = Schema.is(DelegationMode);
 
 export interface Preferences {
   readonly readAloud?: ReadAloudSettings;
@@ -206,6 +208,8 @@ export interface Preferences {
     readonly provider: ProviderInstanceId;
     readonly model: string;
   }>;
+  /** Worker routing chosen for one thread or new-task draft, by its key; absent follows the server. */
+  readonly threadDelegationModes?: Readonly<Record<string, DelegationMode>>;
   readonly threadListSettledShelfExpanded?: boolean;
   readonly threadListSnoozedShelfExpanded?: boolean;
   readonly threadListWorkingShelfExpanded?: boolean;
@@ -321,6 +325,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
     modelFavorites?: Preferences["modelFavorites"];
+    threadDelegationModes?: Preferences["threadDelegationModes"];
     threadListSettledShelfExpanded?: boolean;
     threadListSnoozedShelfExpanded?: boolean;
     threadListWorkingShelfExpanded?: boolean;
@@ -551,6 +556,11 @@ function sanitizePreferences(parsed: Preferences): Preferences {
         favorite.provider.length > 0 &&
         typeof favorite.model === "string" &&
         favorite.model.trim().length > 0,
+    );
+  }
+  if (typeof parsed.threadDelegationModes === "object" && parsed.threadDelegationModes !== null) {
+    preferences.threadDelegationModes = Object.fromEntries(
+      Object.entries(parsed.threadDelegationModes).filter(([, mode]) => isDelegationMode(mode)),
     );
   }
   if (typeof parsed.threadListSettledShelfExpanded === "boolean") {

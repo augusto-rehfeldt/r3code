@@ -62,6 +62,31 @@ function rewrite(path: string, change: (text: string) => string): boolean {
   return true;
 }
 
+/**
+ * Gives the mobile app its own package and link scheme, so it installs beside T3 Code, and cuts it
+ * off from upstream's Expo project, whose over-the-air updates would replace R3's code. `t3code`
+ * stays a second scheme: servers print `t3code://pair` links.
+ */
+function isolateMobileApp(): boolean {
+  const path = "apps/mobile/app.config.ts";
+  const changed = rewrite(path, (text) =>
+    text
+      .replaceAll(`"com.t3tools.t3code`, `"com.r3code.mobile`)
+      .replace(/scheme: "t3code(-dev|-preview)?"/g, `scheme: "r3code$1"`)
+      .replace("  scheme: variant.scheme,", `  scheme: [variant.scheme, "t3code"],`)
+      .replace(/  updates: \{\n[\s\S]*?\n  \},\n/, "  updates: { enabled: false },\n")
+      .replace(/    intentFilters: \[\n[\s\S]*?\n    \],\n/, "")
+      .replace(/      projectId: "[^"]*",\n/, "")
+      .replace(`  owner: "pingdotgg",\n`, ""),
+  );
+  const config = NodeFS.readFileSync(at(path), "utf8");
+  const left = ["com.t3tools", "u.expo.dev", "projectId", "pingdotgg", "intentFilters"].filter(
+    (value) => config.includes(value),
+  );
+  if (left.length > 0) throw new Error(`${path} still names upstream's app: ${left.join(", ")}`);
+  return changed;
+}
+
 function rebrandText(text: string): string {
   return text.replace(PRODUCT, "R3 Code").replaceAll("T3-Code", "R3-Code");
 }
@@ -186,6 +211,7 @@ function copyBranding(): number {
 
 try {
   console.log(`r3-rebrand: renamed the product in ${renameProduct()} files`);
+  if (isolateMobileApp()) console.log("r3-rebrand: gave the mobile app its own identity");
   if (teachCopyLint()) console.log("r3-rebrand: added R3 Code to the copy lint's proper nouns");
   console.log(`r3-rebrand: swapped the wordmark in ${swapWordmark()} files`);
   for (const app of CATALOG_APPS) {

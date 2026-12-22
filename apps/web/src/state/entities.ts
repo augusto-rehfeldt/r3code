@@ -49,6 +49,7 @@ import { environmentThreadDetails, environmentThreadShells, threadFamilies } fro
 import { waitForAtomValue } from "./waitForAtomValue";
 import { translatableError } from "@t3tools/client-runtime/errors";
 import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
+import { createThreadUsageSourceAtoms } from "@t3tools/client-runtime/state/thread-usage-sources";
 import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
 
 const EMPTY_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
@@ -258,63 +259,18 @@ export function useQuietThreadProjection(
   );
 }
 
-const delegatedThreadProjectionsAtom = Atom.family((key: string) => {
-  const root = parseThreadKey(key);
-  return Atom.make((get) => {
-    const owner = get(environmentThreadDetails.quietThreadAtom(root));
-    const queue = owner ? [owner] : [];
-    const seen = new Set([root.threadId]);
-    const children: Array<{
-      ref: ScopedThreadRef;
-      title: string;
-      structure: EnvironmentThreadStructure;
-    }> = [];
-    // Workflow and provider-native usage is already reported on the owning thread.
-    for (const parent of queue) {
-      for (const task of parent.projection.subagents) {
-        const threadId = task.childThreadId;
-        if (
-          task.origin !== "app_owned" ||
-          task.workflow ||
-          threadId === null ||
-          seen.has(threadId)
-        ) {
-          continue;
-        }
-        seen.add(threadId);
-        const child = { environmentId: root.environmentId, threadId };
-        const structure = get(environmentThreadDetails.quietThreadAtom(child));
-        if (!structure) continue;
-        queue.push(structure);
-        children.push({ ref: child, title: task.title ?? task.prompt.slice(0, 80), structure });
-      }
-    }
-    return children;
-  });
-});
+const threadUsageSources = createThreadUsageSourceAtoms(environmentThreadDetails);
 
 export function useDelegatedThreadProjections(root: ScopedThreadRef) {
-  return useAtomValue(delegatedThreadProjectionsAtom(threadKey(root)));
+  return useAtomValue(threadUsageSources.delegatedThreadProjectionsAtom(root));
 }
-
-const NO_LIVE_OUTPUT_TOKENS: LiveOutputTokens = {};
-const liveOutputTokensAtom = Atom.family((key: string) => {
-  const refs = JSON.parse(key) as ScopedThreadRef[];
-  let previous = NO_LIVE_OUTPUT_TOKENS;
-  return Atom.make((get) => {
-    const parts = refs.map((ref) => get(environmentThreadDetails.liveOutputTokensAtom(ref)));
-    const next: LiveOutputTokens = Object.assign({}, ...parts);
-    if (Object.keys(next).length > 0 || Object.keys(previous).length > 0) previous = next;
-    return previous;
-  });
-});
 
 /**
  * Estimated output tokens the threads' running turns streamed since their last usage report, by
  * provider turn id. Changes a few times a second while a reply streams.
  */
 export function useLiveOutputTokens(refs: ReadonlyArray<ScopedThreadRef>): LiveOutputTokens {
-  return useAtomValue(liveOutputTokensAtom(JSON.stringify(refs)));
+  return useAtomValue(threadUsageSources.liveOutputTokensAtom(refs));
 }
 
 /** The detail's live visit mark, which the thread structure leaves out. */

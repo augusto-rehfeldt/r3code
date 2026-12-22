@@ -41,6 +41,7 @@ const state = vi.hoisted(() => ({
   serverConfig: null as ServerConfig | null,
   projection: null as OrchestrationV2ThreadProjection | null,
   pendingRequests: { approvals: [], userInputs: [] } as PendingThreadRequests,
+  delegationMode: "off",
   enqueue: vi.fn(async () => undefined),
   queuedEdit: null as QueuedRunEdit | null,
   editQueuedRun: vi.fn(),
@@ -146,6 +147,7 @@ vi.mock("./queued-run-edit", async () => ({
   startQueuedRunEditSave: () => () => true,
   resolveQueuedEditPayload: () => ({ attachments: [] }),
 }));
+vi.mock("./thread-delegation-mode", () => ({ readDelegationMode: () => state.delegationMode }));
 vi.mock("./preferences", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   return { mobilePreferencesAtom: Atom.make(AsyncResult.success({})) };

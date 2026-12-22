@@ -22,6 +22,7 @@ import {
   composerMentionPath,
   referencedComposerContext,
   uploadedComposerContext,
+  withDelegationMode,
   serializeComposerMessageForServer,
 } from "./composerContext";
 import { pullRequestComposerContext } from "@t3tools/client-runtime/pull-request-agent-tasks";
@@ -198,6 +199,12 @@ describe("mobile composer context", () => {
       referencedComposerContext(formatComposerContextReference(annotation), context)?.records,
     ).toEqual([annotation, image]);
     expect(referencedComposerContext("plain text", context)).toBeUndefined();
+  });
+
+  it("keeps the worker routing mode when uploads change attachment ids", () => {
+    const context = withDelegationMode(undefined, "economy");
+    expect(uploadedComposerContext(context, [], [])?.delegationMode).toBe("economy");
+    expect(withDelegationMode(undefined, "off")).toBeUndefined();
   });
 
   it("binds uploaded files to their wire ids and preserves terminal payloads for every provider", () => {

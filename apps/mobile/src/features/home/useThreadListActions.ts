@@ -3,6 +3,7 @@ import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
+import { threadNeedsSettleConfirmation } from "@t3tools/client-runtime/state/thread-inbox";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -271,6 +272,37 @@ function confirmThreadDeletion(
   });
 }
 
+/** Settling hides a thread whose agent keeps going, so busy or waiting ones ask first. */
+function confirmSettle(m: M, threads: ReadonlyArray<EnvironmentThreadShell>): Promise<boolean> {
+  const busy = threads.filter(threadNeedsSettleConfirmation);
+  const count = busy.length;
+  if (count === 0) return Promise.resolve(true);
+  return new Promise((resolve) =>
+    Dialog.confirm({
+      title:
+        count === 1
+          ? m(msg`Settle "${{ title: busy[0]!.title }}" while it is still working or waiting?`)
+          : m(
+              msg`${plural(
+                { count },
+                {
+                  one: part`Settle ${{ count }} thread that is still working or waiting?`,
+                  other: part`Settle ${{ count }} threads that are still working or waiting?`,
+                },
+              )}`,
+            ),
+      message: m(
+        msg(
+          "Agents that are still working keep running; settling only moves threads out of your list.",
+        ),
+      ),
+      confirmText: m(msg({ context: "verb, thread action" })`Settle`),
+      onConfirm: () => resolve(true),
+      onCancel: () => resolve(false),
+    }),
+  );
+}
+
 export function useThreadListActions(): {
   readonly archiveThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly confirmDeleteThread: (thread: EnvironmentThreadShell) => void;
@@ -480,6 +512,7 @@ export function useThreadListActions(): {
     });
   };
   const settleThread = async (thread: EnvironmentThreadShell) => {
+    if (!(await confirmSettle(m, [liveThread(thread)]))) return false;
     const key = scopedThreadKey(thread.environmentId, thread.id);
     const plan = ThreadUndo.planThreadUndo("settle", thread);
     const sequence = ThreadUndo.nextSequence();
@@ -1011,6 +1044,7 @@ export function useThreadListActions(): {
       }
       eligible.push(thread);
     }
+    if (!(await confirmSettle(m, eligible))) return 0;
     if (eligible.length > 0) selectionHaptic();
     const sequence = ThreadUndo.nextSequence();
     const succeeded: {

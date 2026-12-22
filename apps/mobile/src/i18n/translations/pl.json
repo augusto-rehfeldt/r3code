@@ -1,5 +1,5 @@
 {
-  "8a2bea1df682031d": "Usage limit",
+  "8a2bea1df682031d": "Limit użycia",
   "eee57f650eb1adb9": ["Czeka, aż RAM spadnie poniżej ", ["percent"], "%"],
   "33d4f99803a32556": ["RAM spadł poniżej ", ["percent"], "% o ", ["time"]],
   "325bce58566f4181": "wznowienie w kolejce",
@@ -4944,6 +4944,21 @@
   "20f581223726cde5": "Nie udało się połączyć: drugie środowisko odmówiło",
   "d68415f421614d0b": ["Nie udało się połączyć: ", ["failure"]],
   "008aed57fa05dfe6": "Żądanie zakończone",
+  "0668127573310264": "Oczekujące",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " oczekujące wątki"],
+        "many": [["count"], " oczekujących wątków"],
+        "one": [["count"], " oczekujący wątek"],
+        "other": [["count"], " oczekujących wątków"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Zwija oczekujące wątki.",
+  "d5b7c7300bde3c23": "Rozwija oczekujące wątki.",
   "27fa584b3d179633": "Nie udało się odpowiedzieć na żądanie. Spróbuj ponownie.",
   "19f516bedbfd712b": ["Nie udało się odczytać tego wątku przez ", ["via"]],
   "7f700cec3baf64a3": [
@@ -5420,21 +5435,6 @@
       }
     ]
   ],
-  "0668127573310264": "Oczekujące",
-  "f060f97f8a45de7d": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " oczekujące wątki"],
-        "many": [["count"], " oczekujących wątków"],
-        "one": [["count"], " oczekujący wątek"],
-        "other": [["count"], " oczekujących wątków"]
-      }
-    ]
-  ],
-  "4d08aaf8bd897ff4": "Zwija oczekujące wątki.",
-  "d5b7c7300bde3c23": "Rozwija oczekujące wątki.",
   "6e50bccd02e38b4f": [
     [
       "count",
@@ -12536,6 +12536,20 @@
   "002002033d8524aa": ["“", ["title"], "” zostanie usunięty."],
   "1abf6226cbbaa6cb": "Odrzuć",
   "12a912f709be37d3": "Nie udało się usunąć oczekującego zadania.",
+  "1b5f720f65e3c99e": ["Dokończyć „", ["title"], "”, choć nadal pracuje lub czeka?"],
+  "219ba6ed55d81adc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Dokończyć ", ["count"], " wątek, który jeszcze pracuje lub czeka?"],
+        "few": ["Dokończyć ", ["count"], " wątki, które jeszcze pracują lub czekają?"],
+        "many": ["Dokończyć ", ["count"], " wątków, które jeszcze pracują lub czekają?"],
+        "other": ["Dokończyć ", ["count"], " wątku, które jeszcze pracują lub czekają?"]
+      }
+    ]
+  ],
+  "e5d303216fcd4a8d": "Agenci, którzy jeszcze pracują, działają dalej; dokończenie tylko usuwa wątki z listy.",
   "6a66deb361123960": "Wysyłanie komentarza",
   "75a44bdd14d5f8f2": "Komentarz",
   "77a81425efc4d055": "Odbiorcy komentarza",
@@ -13459,6 +13473,34 @@
     },
     "% błędu)"
   ],
+  "243922508cd718a0": "Nazwa nowego profilu",
+  "53c8399aefddae78": "Nazwa profilu",
+  "50438f6f8c6a1bfd": "Utwórz",
+  "08c9d9151bfc273d": "Usuń profil",
+  "902fe469f4106996": "Banalne",
+  "d5b14dce4da94d53": "Łatwe",
+  "1385dbf1d12edecf": "Średnie",
+  "d64e5b49472ca8b1": "Trudne",
+  "f2c362c9daa3c098": "Eksperckie",
+  "80eea8bf570080ab": "Przegląd",
+  "fb66bf93b04e9b5e": "Wyszukiwanie lub mechaniczna zmiana.",
+  "8ab7a331336ba47b": "Mała, jasno określona zmiana.",
+  "4a30da5f64ed950a": "Zmiany w wielu plikach i testy.",
+  "f876b164a7e53543": "Złożone debugowanie lub zmiana wielu komponentów.",
+  "9d5b022c5e1af016": "Wysokie ryzyko lub nieznana architektura.",
+  "1f87a2caf8600d5a": "Najpierw obowiązuje model przypisany do recenzji, potem do trudności. W innym przypadku recenzje eksperckie korzystają z poziomu eksperta, a pozostałe z tej listy.",
+  "272f3465e68cc5a3": ["Automatycznie · ", ["model"]],
+  "15166c1be00d83be": "Niedostępne",
+  "1cb299a4af14d5e7": ["Poziom rozumowania · ", ["tier"]],
+  "ebe3256c0f89f1a3": "Domyślny poziom",
+  "1cce9eedbacabd07": "Kierowanie zadań do agentów",
+  "bb3a27e39f7eabbc": "Zmiany dotyczą wszystkich czatów z tym profilem. Podgląd nie zmienia profilu domyślnego.",
+  "dbae0341abf8c874": "Domyślne kierowanie",
+  "90ecc2cc8355f194": "Edytuj profil",
+  "eb85d32a57cfc392": "Automatyczny profil zapasowy",
+  "dded7cbab0ac0eeb": "Zmień nazwę profilu",
+  "159782ff666da395": "Przywróć tryb automatyczny",
+  "07d18ae5c31aa1d3": "Nowy profil",
   "ac6e291d0364e865": ["Nie udało się sprawdzić wydań (", ["status"], "). Spróbuj ponownie."],
   "fd5639b545281ae6": "Nie udało się sprawdzić aktualizacji.",
   "caa740edef55246a": "Sprawdzanie aktualizacji przekroczyło czas. Spróbuj ponownie.",
@@ -13495,6 +13537,7 @@
   "c574c9ec59fa6145": "limity użycia",
   "0fd8b9a4441ca901": "automatyczne wznawianie",
   "4fa5f8de74277060": "zachowanie wątków",
+  "c01d961e809c835f": "kierowanie zadań do agentów",
   "71f9ecae9e2b676f": "współautorzy",
   "b97458947ebf9019": "klonuj do folderów hosta",
   "a9030c9eba6d00fd": "połącz maszynę",
@@ -13863,6 +13906,9 @@
   "008cfd4cecc13fd4": ["Zatrzymaj workflow ", ["label"]],
   "c601a451642efad7": ["Zatrzymywanie agenta ", ["label"]],
   "30fce0881e60f363": ["Zatrzymaj agenta ", ["label"]],
+  "713e62905a105d79": "Szybki",
+  "d22b8c76a948336a": "Oszczędność",
+  "68988f2797beec94": "Jakość",
   "721cb639ea5ceb9c": "Agent zarządzany przez dostawcę. Jego praca pojawia się w transkrypcji.",
   "80c7d5ba3fa1bc47": "Otwiera wątek tego agenta",
   "1d6d80b2f96bbc4e": ["Otwiera widok tylko do odczytu wątku tego agenta na ", ["label"]],
@@ -14035,6 +14081,7 @@
   "6dc6e15aee107fc5": ["Z ", ["origin"]],
   "41205c2f80ac7c09": "Nie udało się wznowić wątku",
   "d775066d1e25943a": "Nie udało się przywrócić szkicu",
+  "84a4496679775a4b": "Tokeny wątku",
   "d034ec1ac1e1d7ae": "Ukryty",
   "d4c37d2d4ca7393d": "Niedostępny",
   "228a4d50a9bcd113": ["Usuń z ulubionych: ", ["provider"], ", ", ["model"]],
@@ -14053,6 +14100,7 @@
       }
     ]
   ],
+  "078a838cc1bfe7d2": ["Domyślnie (", ["mode"], ")"],
   "de533f3b7a625f7b": "Model niedostępny",
   "a7a253c5faa4cd0d": "Skonfiguruj tego dostawcę na webie lub desktopie albo wybierz inny model.",
   "645c4ef157beeaf7": "Nie udało się odświeżyć modeli",
@@ -14064,6 +14112,13 @@
   "fb66d39aaa1fec32": ["Otwórz czat boczny ", ["title"], ", wymaga zatwierdzenia"],
   "3ed6c4abd72e6b31": ["Otwórz czat boczny ", ["title"], ", wymaga danych"],
   "0393de22f4c75ab3": "Czaty boczne",
+  "4f73bb754f116319": "Główny agent",
+  "883eba66c12d534f": "Kompaktowanie",
+  "e18620789a030b52": ["Kompaktowanie ", ["model"]],
+  "64d16d390626aca6": ["Podagenci ", ["model"]],
+  "202f66aef4145f48": "Koszty to szacunki według cen katalogowych.",
+  "9d6e9685dc42273c": "Nie zużyto jeszcze tokenów.",
+  "0331cde4374b27cf": "Tokeny spoza pamięci podręcznej / wszystkie tokeny",
   "7f2677966de2725a": ["Workflow ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Zwija workflow",
   "b176915355b94aa1": "Otwiera bieżącą fazę",

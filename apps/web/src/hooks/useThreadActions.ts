@@ -11,11 +11,8 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { canSnooze, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
-import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
-import {
-  threadRuntimeCanArchive,
-  type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/models";
+import { threadNeedsSettleConfirmation } from "@t3tools/client-runtime/state/thread-inbox";
+import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
@@ -345,19 +342,6 @@ function threadOperationFailure(target: ScopedThreadRef, m: M) {
           }),
         ),
       );
-}
-
-function threadNeedsSettleConfirmation(
-  thread: Parameters<typeof isThreadWorking>[0] &
-    Pick<EnvironmentThreadShell, "pendingBackgroundTasks">,
-): boolean {
-  return (
-    isThreadWorking(thread) ||
-    thread.hasPendingApprovals ||
-    thread.hasPendingUserInput ||
-    thread.pendingSubagentRequest != null ||
-    (thread.pendingBackgroundTasks?.length ?? 0) > 0
-  );
 }
 
 export function useThreadActions() {

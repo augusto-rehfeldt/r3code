@@ -1,6 +1,6 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
-import { deadlineStore } from "@t3tools/client-runtime/clock";
+import { subscribeUsageResets } from "@t3tools/client-runtime/clock";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { resolveSubagentUsageLimit } from "@t3tools/client-runtime/state/subagent-display";
 import {
@@ -620,14 +620,7 @@ function AgentRowBody(props: {
       ? tree.providerLookup.byInstanceId.get(childProviderInstanceId)?.provider
       : undefined;
   const limitWindows = row.active ? provider?.usageLimits?.windows : undefined;
-  const subscribeLimit = (notify: () => void) => {
-    const subs = (limitWindows ?? []).flatMap((window) =>
-      window.usedPercent >= 100 && window.resetsAt
-        ? [deadlineStore(Date.parse(window.resetsAt)).subscribe(notify)]
-        : [],
-    );
-    return () => subs.forEach((unsubscribe) => unsubscribe());
-  };
+  const subscribeLimit = (notify: () => void) => subscribeUsageResets(limitWindows, notify);
   const readLimit = () =>
     resolveSubagentUsageLimit({
       status: row.status,

@@ -526,8 +526,9 @@ describe("DesktopUpdates", () => {
         yield* flushCallbacks;
         assert.isTrue(result.completed);
         assert.equal((yield* updates.getState).downloadedVersion, "1.2.5");
-        const checks = harness.checkCount();
+        // The startup check runs in here; the install itself must not check again.
         yield* TestClock.adjust("5 seconds");
+        const checks = harness.checkCount();
         assert.isTrue((yield* updates.install).accepted);
         assert.equal(harness.checkCount(), checks);
       }),

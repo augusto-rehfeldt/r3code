@@ -5,9 +5,7 @@ import type {
   ProviderDriverKind,
   ScopedThreadRef,
   ThreadId,
-  UsageModelRate,
 } from "@t3tools/contracts";
-import { formatModelSlugName } from "@t3tools/shared/model";
 import { formatPercent, formatUsd } from "@t3tools/shared/usageFormat";
 import { T, useGT } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -50,20 +48,25 @@ import { ProviderInstanceIcon, providerLogoColor } from "./ProviderInstanceIcon"
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   cacheHitShare,
-  estimateCostUsd,
+  delegatedTokenRows,
+  mergeSubagentsByModel,
   nonCachedTokens,
   orderTokenRows,
-  rateModel,
+  rateQueryModels,
   rowNonCached,
+  sumCosts,
+  sumTokens,
   summarizeThreadTokenUsage,
   threadNonCachedTokens,
-  threadTokenModels,
+  tokenRows,
   tokenRowValue,
   tokenTotal,
   type ThreadTokenUsage,
+  type TokenRowData,
+  type TokenRowKind,
   type TokenRowMetric,
   type TokenTotals,
-} from "./threadTokenUsage.logic";
+} from "@t3tools/client-runtime/state/thread-token-usage";
 
 const TokenOptions = Schema.Struct({
   /** Orders the rows and sizes the bars. */
@@ -190,14 +193,6 @@ function useModelRates(environmentId: EnvironmentId, models: readonly string[]) 
   return rates === null ? null : new Map(rates.rates.map((rate) => [rate.model, rate]));
 }
 
-/** "claude-opus-5-5" as "Opus 5.5": the row's icon already names the provider. */
-/** The model's own name: routed ids such as OpenCode's "anthropic/claude-opus-5-5" drop their prefix. */
-function shortModelName(model: string | null): string | null {
-  if (model === null) return null;
-  const name = model.slice(model.lastIndexOf("/") + 1);
-  return formatModelSlugName(name.length > 0 ? name : model).replace(/^Claude /, "");
-}
-
 function formatCost(value: number, locale: string | undefined) {
   return value > 0 && value < 0.01 ? `<${formatUsd(0.01, locale)}` : formatUsd(value, locale);
 }
@@ -215,23 +210,6 @@ function RowIcon({ driver, kind }: { driver: ProviderDriverKind | null; kind: To
   }
   const Icon = kind === "workflow" ? WorkflowIcon : kind === "compaction" ? ShrinkIcon : BotIcon;
   return <Icon aria-hidden className="size-3 shrink-0 text-muted-foreground" />;
-}
-
-type TokenRowKind = "main" | "subagent" | "compaction" | "workflow" | "child";
-
-interface TokenRowData {
-  readonly key: string;
-  readonly kind: TokenRowKind;
-  readonly label: string;
-  readonly driver: ProviderDriverKind | null;
-  readonly model: string | null;
-  /** Null for workflows, which report a total only. */
-  readonly tokens: TokenTotals | null;
-  readonly total: number;
-  readonly turns: number;
-  readonly costUsd: number | null;
-  /** Whose color a row without a provider of its own takes. */
-  readonly colorDriver?: ProviderDriverKind | null;
 }
 
 // Below and starting at the trigger, never flipped above: the main bar stays in view.
@@ -384,86 +362,6 @@ function TokenKinds({ tokens }: { readonly tokens: TokenTotals }) {
   );
 }
 
-/** Rows for a thread's own agents, priced where a rate is known. */
-function tokenRows(
-  usage: ThreadTokenUsage,
-  rates: ReadonlyMap<string, UsageModelRate> | null,
-  labels: {
-    readonly mainAgent: string;
-    readonly compaction: string;
-    readonly compactionOf: (model: string) => string;
-    readonly subagentsOf: (model: string) => string;
-  },
-): TokenRowData[] {
-  const price = (driver: ProviderDriverKind | null, model: string | null, tokens: TokenTotals) =>
-    rates === null || model === null
-      ? null
-      : estimateCostUsd(tokens, rates.get(rateModel(driver, model)));
-  return [
-    ...usage.main.map((row) => ({
-      key: row.key,
-      kind: "main" as const,
-      label: shortModelName(row.model) ?? driverLabel(row.driver) ?? labels.mainAgent,
-      driver: row.driver,
-      model: row.model,
-      tokens: row.tokens,
-      total: tokenTotal(row.tokens),
-      turns: row.turns,
-      costUsd: price(row.driver, row.model, row.tokens),
-    })),
-    ...usage.nativeSubagents.map((row) => ({
-      key: row.key,
-      kind: "subagent" as const,
-      label: row.title,
-      driver: row.driver,
-      model: row.model,
-      tokens: row.tokens,
-      total: tokenTotal(row.tokens),
-      turns: row.turns,
-      costUsd: price(row.driver, row.model, row.tokens),
-    })),
-    // Subagents the provider reported only by model: one row per model, in the main agent's color.
-    ...usage.subagentModels.map((row) => ({
-      key: `subagents:${row.model}`,
-      kind: "subagent" as const,
-      label: labels.subagentsOf(shortModelName(row.model) ?? row.model),
-      driver: null,
-      model: row.model,
-      tokens: row.tokens,
-      total: tokenTotal(row.tokens),
-      turns: 0,
-      costUsd: price(null, row.model, row.tokens),
-      colorDriver: usage.main[0]?.driver ?? null,
-    })),
-    // Compaction runs on the agent it shrinks, so it takes that agent's icon and rate.
-    ...usage.compaction.map((row) => {
-      const model = shortModelName(row.model);
-      return {
-        key: `compaction:${row.key}`,
-        kind: "compaction" as const,
-        label: model ? labels.compactionOf(model) : labels.compaction,
-        driver: row.driver,
-        model: row.model,
-        tokens: row.tokens,
-        total: tokenTotal(row.tokens),
-        turns: 0,
-        costUsd: price(row.driver, row.model, row.tokens),
-      };
-    }),
-    ...usage.workflows.map((workflow) => ({
-      key: workflow.key,
-      kind: "workflow" as const,
-      label: workflow.title,
-      driver: null,
-      model: null,
-      tokens: null,
-      total: workflow.totalTokens,
-      turns: 0,
-      costUsd: null,
-    })),
-  ];
-}
-
 /** Non-cached tokens, then the full count dimmed when the cache made it larger. */
 function TokenCount({
   nonCached,
@@ -488,72 +386,6 @@ function TokenCount({
         </span>
       ) : null}
     </>
-  );
-}
-
-/**
- * One row per subagent model: provider-native subagents, delegated threads and lump shares on
- * the same model add up. A merged row takes the place of its first member.
- */
-function mergeSubagentsByModel(
-  rows: readonly TokenRowData[],
-  labelFor: (model: string) => string,
-  unknownModelLabel: string,
-): TokenRowData[] {
-  const groups = new Map<string, TokenRowData[]>();
-  for (const row of rows) {
-    if (row.kind !== "subagent" && row.kind !== "child") continue;
-    const key = row.model ?? "";
-    const group = groups.get(key);
-    if (group) group.push(row);
-    else groups.set(key, [row]);
-  }
-  const merged: TokenRowData[] = [];
-  const placed = new Set<string>();
-  for (const row of rows) {
-    if (row.kind !== "subagent" && row.kind !== "child") {
-      merged.push(row);
-      continue;
-    }
-    const key = row.model ?? "";
-    if (placed.has(key)) continue;
-    placed.add(key);
-    const members = groups.get(key)!;
-    const colored = members.find((member) => (member.colorDriver ?? member.driver) !== null);
-    merged.push({
-      key: `subagents:${key}`,
-      kind: "subagent",
-      label:
-        row.model === null ? unknownModelLabel : labelFor(shortModelName(row.model) ?? row.model),
-      // The bot icon tells it apart from the main agent's row; the color still follows the provider.
-      driver: null,
-      model: row.model,
-      tokens: sumTokens(members),
-      total: members.reduce((sum, member) => sum + member.total, 0),
-      turns: members.reduce((sum, member) => sum + member.turns, 0),
-      costUsd: sumCosts(members),
-      colorDriver: colored ? (colored.colorDriver ?? colored.driver) : null,
-    });
-  }
-  return merged;
-}
-
-function sumCosts(rows: readonly TokenRowData[]): number | null {
-  const priced = rows.filter((row) => row.costUsd !== null);
-  return priced.length === 0 ? null : priced.reduce((sum, row) => sum + row.costUsd!, 0);
-}
-
-function sumTokens(rows: readonly TokenRowData[]): TokenTotals {
-  return rows.reduce(
-    (sum, row) =>
-      row.tokens === null
-        ? sum
-        : {
-            input: sum.input + row.tokens.input,
-            cachedInput: sum.cachedInput + row.tokens.cachedInput,
-            output: sum.output + row.tokens.output,
-          },
-    { input: 0, cachedInput: 0, output: 0 },
   );
 }
 
@@ -585,14 +417,13 @@ function useThreadTokenSummary(
   const childUsages = children.map(({ structure }) =>
     summarizeThreadTokenUsage(structure.projection, childLiveOutput),
   );
-  const models = [
-    ...new Set([usage, ...childUsages].flatMap((entry) => (entry ? threadTokenModels(entry) : []))),
-  ].toSorted();
+  const models = rateQueryModels([usage, ...childUsages]);
   const rates = useModelRates(environmentId, models);
   if (usage === null) return null;
   // Short, so each row keeps its numbers in view.
   const labels = {
     mainAgent: gt`Main agent`,
+    driver: (driver: ProviderDriverKind) => driverLabel(driver) ?? driver,
     compaction: gt({ context: "token row: tokens spent compacting the conversation" })`Compaction`,
     compactionOf: (model: string) =>
       gt({
@@ -603,17 +434,13 @@ function useThreadTokenSummary(
   };
   const agentRows: TokenRowData[] = [
     ...tokenRows(usage, rates, labels),
-    ...children.flatMap((child, index): TokenRowData[] => {
-      const childUsage = childUsages[index];
-      if (!childUsage || childUsage.total === 0) return [];
-      const childRows = tokenRows(childUsage, rates, labels);
-      return childRows.map((row) => ({
-        ...row,
-        key: JSON.stringify([child.ref.threadId, row.kind, row.key]),
-        kind: row.kind === "workflow" ? "workflow" : "child",
-        label: childRows.length === 1 ? child.title : child.title + " · " + row.label,
-      }));
-    }),
+    ...children.flatMap((child, index) =>
+      delegatedTokenRows(
+        { threadId: child.ref.threadId, title: child.title, usage: childUsages[index]! },
+        rates,
+        labels,
+      ),
+    ),
   ];
   const grouped = options.groupSubagents
     ? mergeSubagentsByModel(agentRows, labels.subagentsOf, gt`Subagents`)

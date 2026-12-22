@@ -72,7 +72,8 @@ export function spawnApplyLocalUpdate(options: {
       `    }`,
       `  }`,
       `}`,
-      `Remove-Item -LiteralPath $pending -Recurse -Force -ErrorAction SilentlyContinue`,
+      // A file that stayed locked keeps its staged copy, so the next install finishes the swap.
+      `if (-not (Get-ChildItem -LiteralPath $pending -Filter '*.asar')) { Remove-Item -LiteralPath $pending -Recurse -Force }`,
       ...(options.relaunchExe ? [`Start-Process -FilePath ${psQuote(options.relaunchExe)}`] : []),
     ];
     const encoded = Buffer.from(lines.join("\n"), "utf16le").toString("base64");

@@ -7,7 +7,7 @@ import {
   summarizeThreadTokenUsage,
   threadNonCachedTokens,
   threadTokenModels,
-} from "./threadTokenUsage.logic";
+} from "./threadTokenUsage.ts";
 
 type Projection = Parameters<typeof summarizeThreadTokenUsage>[0];
 

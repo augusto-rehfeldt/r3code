@@ -184,6 +184,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`sign in`,
     msg({ context: "settings search keyword" })`login`,
     msg({ context: "settings search keyword" })`auth`,
+    msg({ context: "settings search keyword" })`worker routing`,
   ],
   SettingsEnvironmentSourceControl: [
     "git",

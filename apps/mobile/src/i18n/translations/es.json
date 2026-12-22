@@ -1,5 +1,5 @@
 {
-  "8a2bea1df682031d": "Usage limit",
+  "8a2bea1df682031d": "Límite de uso",
   "eee57f650eb1adb9": ["Espera a que la RAM baje del ", ["percent"], "%"],
   "33d4f99803a32556": ["La RAM bajó del ", ["percent"], "% a las ", ["time"]],
   "325bce58566f4181": "reanudación en cola",
@@ -4783,16 +4783,6 @@
     ["source"],
     "."
   ],
-  "0668127573310264": "En espera",
-  "f060f97f8a45de7d": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " hilo en espera"], "other": [["count"], " hilos en espera"] }
-    ]
-  ],
-  "4d08aaf8bd897ff4": "Contrae los hilos en espera.",
-  "d5b7c7300bde3c23": "Expande los hilos en espera.",
   "4cc505ac3795d0e4": "Inaccesible",
   "9734646e5b74dc5a": "Código de emparejamiento rechazado",
   "b85b2b5b53c9a874": "Respondió otro entorno",
@@ -4807,6 +4797,19 @@
   "20f581223726cde5": "No se pudo vincular: el otro entorno lo rechazó",
   "d68415f421614d0b": ["No se pudo vincular: ", ["failure"]],
   "008aed57fa05dfe6": "Solicitud finalizada",
+  "0668127573310264": "En espera",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo en espera"],
+        "other": [["count"], " hilos en espera"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Contrae los hilos en espera.",
+  "d5b7c7300bde3c23": "Expande los hilos en espera.",
   "27fa584b3d179633": "No se pudo responder a la solicitud. Inténtalo de nuevo.",
   "19f516bedbfd712b": ["No se pudo leer este hilo a través de ", ["via"]],
   "7f700cec3baf64a3": [
@@ -11550,6 +11553,18 @@
   "002002033d8524aa": ["Se quitará «", ["title"], "»."],
   "1abf6226cbbaa6cb": "Descartar",
   "12a912f709be37d3": "No se pudo quitar la tarea pendiente.",
+  "1b5f720f65e3c99e": ["¿Resolver «", ["title"], "» mientras sigue trabajando o esperando?"],
+  "219ba6ed55d81adc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["¿Resolver ", ["count"], " hilo que sigue trabajando o esperando?"],
+        "other": ["¿Resolver ", ["count"], " hilos que siguen trabajando o esperando?"]
+      }
+    ]
+  ],
+  "e5d303216fcd4a8d": "Los agentes que siguen trabajando no se detienen; resolver solo quita los hilos de tu lista.",
   "6a66deb361123960": "Publicando comentario",
   "75a44bdd14d5f8f2": "Comentar",
   "77a81425efc4d055": "Visibilidad del comentario",
@@ -12437,6 +12452,34 @@
     },
     "% de error)"
   ],
+  "243922508cd718a0": "Nombre del nuevo perfil",
+  "53c8399aefddae78": "Nombre del perfil",
+  "50438f6f8c6a1bfd": "Crear",
+  "08c9d9151bfc273d": "Eliminar perfil",
+  "902fe469f4106996": "Trivial",
+  "d5b14dce4da94d53": "Fácil",
+  "1385dbf1d12edecf": "Media",
+  "d64e5b49472ca8b1": "Difícil",
+  "f2c362c9daa3c098": "Experta",
+  "80eea8bf570080ab": "Revisión",
+  "fb66bf93b04e9b5e": "Una consulta o edición mecánica.",
+  "8ab7a331336ba47b": "Un cambio pequeño y bien definido.",
+  "4a30da5f64ed950a": "Cambios en varios archivos con pruebas.",
+  "f876b164a7e53543": "Depuración compleja o cambios entre componentes.",
+  "9d5b022c5e1af016": "Tareas de alto riesgo o arquitectura desconocida.",
+  "1f87a2caf8600d5a": "Se prioriza el modelo fijado para revisiones y luego el de la dificultad. Sin modelos fijos, las revisiones expertas usan Experto y las demás siguen esta lista.",
+  "272f3465e68cc5a3": ["Automático · ", ["model"]],
+  "15166c1be00d83be": "No disponible",
+  "1cb299a4af14d5e7": ["Esfuerzo de ", ["tier"]],
+  "ebe3256c0f89f1a3": "Esfuerzo predeterminado",
+  "1cce9eedbacabd07": "Enrutamiento de agentes",
+  "bb3a27e39f7eabbc": "Los cambios afectan a todos los chats que usan este perfil. La vista previa no cambia el perfil predeterminado.",
+  "dbae0341abf8c874": "Enrutamiento predeterminado",
+  "90ecc2cc8355f194": "Editar perfil",
+  "eb85d32a57cfc392": "Alternativa automática",
+  "dded7cbab0ac0eeb": "Cambiar nombre del perfil",
+  "159782ff666da395": "Restablecer perfil al modo automático",
+  "07d18ae5c31aa1d3": "Nuevo perfil",
   "ac6e291d0364e865": [
     "No se pudieron comprobar las versiones (",
     ["status"],
@@ -12477,6 +12520,7 @@
   "c574c9ec59fa6145": "límites de uso",
   "0fd8b9a4441ca901": "reanudación automática",
   "4fa5f8de74277060": "comportamiento de los hilos",
+  "c01d961e809c835f": "enrutamiento de agentes",
   "71f9ecae9e2b676f": "coautores",
   "b97458947ebf9019": "clonar en carpetas por host",
   "a9030c9eba6d00fd": "vincular máquina",
@@ -12842,6 +12886,9 @@
   "008cfd4cecc13fd4": ["Detener el flujo de trabajo ", ["label"]],
   "c601a451642efad7": ["Deteniendo el agente ", ["label"]],
   "30fce0881e60f363": ["Detener el agente ", ["label"]],
+  "713e62905a105d79": "Rápida",
+  "d22b8c76a948336a": "Ahorro",
+  "68988f2797beec94": "Calidad",
   "721cb639ea5ceb9c": "Agente gestionado por el proveedor. Su trabajo aparece en la transcripción.",
   "80c7d5ba3fa1bc47": "Abre el hilo de este agente",
   "1d6d80b2f96bbc4e": ["Abre una vista de solo lectura del hilo de este agente en ", ["label"]],
@@ -12992,6 +13039,7 @@
   "6dc6e15aee107fc5": ["De ", ["origin"]],
   "41205c2f80ac7c09": "No se pudo reanudar el hilo",
   "d775066d1e25943a": "No se pudo restaurar el borrador",
+  "84a4496679775a4b": "Tokens del hilo",
   "d034ec1ac1e1d7ae": "Oculto",
   "d4c37d2d4ca7393d": "No disponible",
   "228a4d50a9bcd113": ["Quitar de favoritos: ", ["provider"], ", ", ["model"]],
@@ -13008,6 +13056,7 @@
       }
     ]
   ],
+  "078a838cc1bfe7d2": ["Predeterminado (", ["mode"], ")"],
   "de533f3b7a625f7b": "Modelo no disponible",
   "a7a253c5faa4cd0d": "Configura este proveedor en la web o el escritorio, o selecciona otro modelo.",
   "645c4ef157beeaf7": "No se pudieron actualizar los modelos",
@@ -13019,6 +13068,13 @@
   "fb66d39aaa1fec32": ["Abrir el chat lateral ", ["title"], ", necesita aprobación"],
   "3ed6c4abd72e6b31": ["Abrir el chat lateral ", ["title"], ", necesita una respuesta"],
   "0393de22f4c75ab3": "Chats laterales",
+  "4f73bb754f116319": "Agente principal",
+  "883eba66c12d534f": "Compactación",
+  "e18620789a030b52": ["Compactación ", ["model"]],
+  "64d16d390626aca6": ["Subagentes ", ["model"]],
+  "202f66aef4145f48": "Los costes son estimaciones a precio de lista.",
+  "9d6e9685dc42273c": "Todavía no se han usado tokens.",
+  "0331cde4374b27cf": "Tokens no almacenados en caché / todos los tokens",
   "7f2677966de2725a": ["Flujo de trabajo ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Contrae el flujo de trabajo",
   "b176915355b94aa1": "Abre la fase actual",

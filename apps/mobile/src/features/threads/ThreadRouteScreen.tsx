@@ -1574,6 +1574,14 @@ function ThreadRouteContent(
       onPress: () => toggleActivity("background"),
     });
   }
+  if (selectedThreadDetailRef && !props.inspectorPresentation) {
+    activityItems.push({
+      id: "thread-tokens",
+      title: gt`Thread tokens`,
+      icon: "chart.bar.xaxis",
+      onPress: () => navigation.navigate("ThreadTokens", selectedThreadDetailRef),
+    });
+  }
   const activityMenu: AppBarMenu | null = activityItems.length
     ? { title: gt`More actions`, icon: "ellipsis", items: activityItems }
     : null;

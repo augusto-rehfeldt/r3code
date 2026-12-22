@@ -59,6 +59,7 @@ import {
   reidentifyComposerContext,
   serializeComposerMessageForServer,
   uploadedComposerContext,
+  withDelegationMode,
 } from "../lib/composerContext";
 import { uuidv4 } from "../lib/uuid";
 import { useNowMinuteMs } from "../lib/clock";
@@ -138,6 +139,7 @@ import {
   useSelectedQuietVisibleTurnItems,
 } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
+import { readDelegationMode } from "./thread-delegation-mode";
 import { enqueueThreadOutboxMessage } from "./thread-outbox";
 import { hasComposerDraftOperations } from "./composerDraftOperations";
 import { dispatchingQueuedMessageIdsAtom, useThreadOutboxMessages } from "./use-thread-outbox";
@@ -764,7 +766,14 @@ export function useThreadComposerState(input: {
                   sideChatCommand.prompt,
                   prepared.attachments.length > 0,
                 ),
-                uploadedComposerContext(draft.context, attachments, prepared.attachments),
+                uploadedComposerContext(
+                  withDelegationMode(
+                    draft.context,
+                    readDelegationMode(thread.environmentId, threadKey),
+                  ),
+                  attachments,
+                  prepared.attachments,
+                ),
               ),
               attachments: prepared.attachments,
               titleSeed: deriveThreadTitleSeed(
@@ -934,7 +943,10 @@ export function useThreadComposerState(input: {
       commandId: CommandId.make(metadata.commandId),
       text,
       attachments,
-      context: draft.context,
+      context: withDelegationMode(
+        draft.context,
+        readDelegationMode(selectedThreadShell.environmentId, threadKey),
+      ),
       modelSelection,
       runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,

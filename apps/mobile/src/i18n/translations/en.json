@@ -4716,7 +4716,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " waiting thread"], "other": [["count"], " waiting threads"] }
+      {
+        "one": [["count"], " waiting thread"],
+        "other": [["count"], " waiting threads"]
+      }
     ]
   ],
   "4d08aaf8bd897ff4": "Collapses the waiting threads.",
@@ -11343,6 +11346,18 @@
   "002002033d8524aa": ["“", ["title"], "” will be removed."],
   "1abf6226cbbaa6cb": "Discard",
   "12a912f709be37d3": "The pending task could not be removed.",
+  "1b5f720f65e3c99e": ["Settle \"", ["title"], "\" while it is still working or waiting?"],
+  "219ba6ed55d81adc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Settle ", ["count"], " thread that is still working or waiting?"],
+        "other": ["Settle ", ["count"], " threads that are still working or waiting?"]
+      }
+    ]
+  ],
+  "e5d303216fcd4a8d": "Agents that are still working keep running; settling only moves threads out of your list.",
   "6a66deb361123960": "Posting comment",
   "75a44bdd14d5f8f2": "Comment",
   "77a81425efc4d055": "Comment audience",
@@ -12232,6 +12247,34 @@
     },
     "% error)"
   ],
+  "243922508cd718a0": "New preset name",
+  "53c8399aefddae78": "Preset name",
+  "50438f6f8c6a1bfd": "Create",
+  "08c9d9151bfc273d": "Delete preset",
+  "902fe469f4106996": "Trivial",
+  "d5b14dce4da94d53": "Easy",
+  "1385dbf1d12edecf": "Medium",
+  "d64e5b49472ca8b1": "Hard",
+  "f2c362c9daa3c098": "Expert",
+  "80eea8bf570080ab": "Review",
+  "fb66bf93b04e9b5e": "A lookup or a mechanical edit.",
+  "8ab7a331336ba47b": "A small, well-defined change.",
+  "4a30da5f64ed950a": "A change across several files with tests.",
+  "f876b164a7e53543": "Complex debugging or a cross-component change.",
+  "9d5b022c5e1af016": "High-risk work or unfamiliar architecture.",
+  "1f87a2caf8600d5a": "A review pin overrides difficulty. Otherwise a difficulty pin wins, then expert reviews use Expert and other reviews use this list.",
+  "272f3465e68cc5a3": ["Automatic · ", ["model"]],
+  "15166c1be00d83be": "Unavailable",
+  "1cb299a4af14d5e7": [["tier"], " effort"],
+  "ebe3256c0f89f1a3": "Default effort",
+  "1cce9eedbacabd07": "Worker routing",
+  "bb3a27e39f7eabbc": "Edits apply to all chats using this preset. Changing the preview leaves the default unchanged.",
+  "dbae0341abf8c874": "Default routing",
+  "90ecc2cc8355f194": "Edit preset",
+  "eb85d32a57cfc392": "Automatic fallback",
+  "dded7cbab0ac0eeb": "Rename preset",
+  "159782ff666da395": "Reset preset to automatic",
+  "07d18ae5c31aa1d3": "New preset",
   "ac6e291d0364e865": ["Could not check releases (", ["status"], "). Try again."],
   "fd5639b545281ae6": "Could not check for updates.",
   "caa740edef55246a": "Checking for updates timed out. Try again.",
@@ -12268,6 +12311,7 @@
   "c574c9ec59fa6145": "usage limits",
   "0fd8b9a4441ca901": "auto-resume",
   "4fa5f8de74277060": "thread behavior",
+  "c01d961e809c835f": "worker routing",
   "71f9ecae9e2b676f": "co-authors",
   "b97458947ebf9019": "clone into host folders",
   "a9030c9eba6d00fd": "link machine",
@@ -12630,6 +12674,9 @@
   "008cfd4cecc13fd4": ["Stop workflow ", ["label"]],
   "c601a451642efad7": ["Stopping agent ", ["label"]],
   "30fce0881e60f363": ["Stop agent ", ["label"]],
+  "713e62905a105d79": "Fast",
+  "d22b8c76a948336a": "Economy",
+  "68988f2797beec94": "Quality",
   "721cb639ea5ceb9c": "Provider-managed agent. Its work appears in the transcript.",
   "80c7d5ba3fa1bc47": "Opens this agent's thread",
   "1d6d80b2f96bbc4e": ["Opens a read-only view of this agent's thread on ", ["label"]],
@@ -12780,6 +12827,7 @@
   "6dc6e15aee107fc5": ["From ", ["origin"]],
   "41205c2f80ac7c09": "Could not resume thread",
   "d775066d1e25943a": "Could not restore draft",
+  "84a4496679775a4b": "Thread tokens",
   "d034ec1ac1e1d7ae": "Hidden",
   "d4c37d2d4ca7393d": "Unavailable",
   "228a4d50a9bcd113": ["Remove from favorites: ", ["provider"], ", ", ["model"]],
@@ -12796,6 +12844,7 @@
       }
     ]
   ],
+  "078a838cc1bfe7d2": ["Default (", ["mode"], ")"],
   "de533f3b7a625f7b": "Model unavailable",
   "a7a253c5faa4cd0d": "Set up this provider on web or desktop, or select another model.",
   "645c4ef157beeaf7": "Could not refresh models",
@@ -12807,6 +12856,13 @@
   "fb66d39aaa1fec32": ["Open side chat ", ["title"], ", needs approval"],
   "3ed6c4abd72e6b31": ["Open side chat ", ["title"], ", needs input"],
   "0393de22f4c75ab3": "Side chats",
+  "4f73bb754f116319": "Main agent",
+  "883eba66c12d534f": "Compaction",
+  "e18620789a030b52": [["model"], " compaction"],
+  "64d16d390626aca6": [["model"], " subagents"],
+  "202f66aef4145f48": "Costs are estimates at list prices.",
+  "9d6e9685dc42273c": "No tokens used yet.",
+  "0331cde4374b27cf": "Non-cached tokens / all tokens",
   "7f2677966de2725a": [["label"], " workflow, ", ["status"]],
   "f59949f88261d67a": "Collapses the workflow",
   "b176915355b94aa1": "Opens the current phase",

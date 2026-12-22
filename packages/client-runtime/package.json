@@ -524,6 +524,14 @@
       "types": "./src/state/threadSort.ts",
       "default": "./src/state/threadSort.ts"
     },
+    "./state/thread-token-usage": {
+      "types": "./src/state/threadTokenUsage.ts",
+      "default": "./src/state/threadTokenUsage.ts"
+    },
+    "./state/thread-usage-sources": {
+      "types": "./src/state/threadUsageSources.ts",
+      "default": "./src/state/threadUsageSources.ts"
+    },
     "./state/thread-inbox": {
       "types": "./src/state/threadInbox.ts",
       "default": "./src/state/threadInbox.ts"

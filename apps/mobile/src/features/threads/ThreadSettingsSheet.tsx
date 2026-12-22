@@ -14,6 +14,7 @@ import {
   resolveModelFavoriteSlug,
   resolveModelPreferences,
 } from "@t3tools/shared/serverSettings";
+import { resolveDelegationMode } from "@t3tools/shared/delegationRouter";
 import type {
   EnvironmentId,
   ModelSelection,
@@ -99,6 +100,10 @@ import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace
 import { threadAllowsProviderSwitch } from "../../state/thread-provider-switching";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { mobilePreferencesAtom } from "../../state/preferences";
+import {
+  useDelegationOverride,
+  useDelegationOverrideActions,
+} from "../../state/thread-delegation-mode";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -109,6 +114,8 @@ import {
 import { useBarOverlap, useSearchToolbarInset } from "../../components/ui/useBarInset";
 import type { AppBarSearch } from "../../components/ui/AppBar";
 import { ModelRow } from "./ThreadSettingsRows";
+import { useModelLimit } from "./useModelLimit";
+import { useWorkerPresetLabels } from "./workerPresets";
 import {
   compatibleRuntimeModeForChoices,
   runtimeModeChoicesForSupportedModes,
@@ -272,6 +279,43 @@ function OptionMenu(props: {
   );
 }
 
+function WorkerRoutingOption(props: {
+  readonly environmentId: EnvironmentId;
+  readonly delegationKey: string;
+}) {
+  const gt = useGT();
+  const settings = useAtomValue(environmentServerConfigsAtom).get(props.environmentId)?.settings;
+  const override = useDelegationOverride(props.delegationKey);
+  const { setOverride } = useDelegationOverrideActions();
+  const presets = useWorkerPresetLabels(settings?.delegationModels);
+  if (!settings) return null;
+  const labels = new Map(presets.map((preset) => [preset.id, preset.label]));
+  const defaultMode = resolveDelegationMode(settings);
+  const inherited = gt`Default (${{ mode: labels.get(defaultMode) ?? defaultMode }})`;
+  // A deleted preset's override no longer applies, so the row shows the default.
+  const selected = override !== undefined && labels.has(override) ? override : undefined;
+  return (
+    <OptionMenu
+      label={gt`Worker routing`}
+      value={selected === undefined ? inherited : labels.get(selected)}
+      choices={[
+        {
+          id: "inherit",
+          label: inherited,
+          selected: selected === undefined,
+          onPress: () => setOverride(props.delegationKey, undefined),
+        },
+        ...presets.map((preset) => ({
+          id: preset.id,
+          label: preset.label,
+          selected: preset.id === selected,
+          onPress: () => setOverride(props.delegationKey, preset.id),
+        })),
+      ]}
+    />
+  );
+}
+
 function SwitchRow(props: {
   readonly label: string;
   readonly value: boolean;
@@ -307,6 +351,8 @@ type ThreadSettingsSessionProps = {
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
   readonly runtimeMode: RuntimeMode;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  /** The thread or new-task draft whose worker routing the sheet changes. */
+  readonly delegationKey: string | null;
 };
 
 /** The composer draft the sheet edits: the thread's own, or a queued message being edited. */
@@ -317,6 +363,7 @@ export type ExistingThreadSettingsRouteParams = {
 };
 
 type ThreadSettingsSessionValue = {
+  readonly delegationKey: string | null;
   readonly environmentId: EnvironmentId | null;
   readonly providerInstanceId?: ProviderInstanceId;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
@@ -584,6 +631,7 @@ function ThreadSettingsSessionProvider(
 
   const value = {
     environmentId,
+    delegationKey: props.delegationKey,
     ...(providerInstanceId ? { providerInstanceId } : {}),
     providerGroups,
     runtimeMode: compatibleRuntimeMode,
@@ -680,6 +728,10 @@ function ThreadSettingsModelListRow(props: {
 }) {
   const session = useThreadSettingsSession();
   const onPress = () => session.pressModel(props.option);
+  const provider = useAtomValue(environmentServerConfigsAtom)
+    .get(session.environmentId ?? ("" as EnvironmentId))
+    ?.providers.find((entry) => entry.instanceId === props.option.selection.instanceId);
+  const limit = useModelLimit(provider, props.option.slug);
 
   return (
     <ModelRow
@@ -688,6 +740,7 @@ function ThreadSettingsModelListRow(props: {
       favoritesLoaded={session.favoritesLoaded}
       onToggleFavorite={() => session.toggleFavorite(props.option)}
       option={props.option}
+      limit={limit}
       showProvider={props.showProvider === true}
       selected={session.isApplied(props.option)}
     />
@@ -914,6 +967,14 @@ function ThreadSettingsOptionsItem(props: {
             </Animated.View>
           );
         })}
+        {session.environmentId && session.delegationKey ? (
+          <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
+            <WorkerRoutingOption
+              environmentId={session.environmentId}
+              delegationKey={session.delegationKey}
+            />
+          </Animated.View>
+        ) : null}
         <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
           <OptionMenu
             isLast
@@ -1349,6 +1410,7 @@ export function ExistingThreadSettingsRouteScreen({
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
+      delegationKey={threadKey}
       onClose={() => navigation.goBack()}
     />
   );
@@ -1372,6 +1434,7 @@ export function NewTaskThreadSettingsRouteScreen() {
       onUpdateOptionSelections={flow.setSelectedModelOptions}
       runtimeMode={flow.runtimeMode}
       onUpdateRuntimeMode={flow.setRuntimeMode}
+      delegationKey={flow.draftKey}
       onClose={() => navigation.goBack()}
     />
   );

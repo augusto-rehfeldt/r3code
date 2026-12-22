@@ -26,7 +26,11 @@ import {
   type QueuedRunsAtom,
 } from "@t3tools/client-runtime/queued-run-edit";
 
-import { referencedComposerContext, uploadedComposerContext } from "../lib/composerContext";
+import {
+  referencedComposerContext,
+  uploadedComposerContext,
+  withDelegationMode,
+} from "../lib/composerContext";
 import { appAtomRegistry } from "./atom-registry";
 import { abortComposerDraftOperations } from "./composerDraftOperations";
 import { queuedEditDraftKey } from "./queued-edit-draft-key";
@@ -265,7 +269,11 @@ export function resolveQueuedEditPayload(input: {
     input.draftAttachments,
     input.uploaded,
   );
-  if (rebound === undefined) return { attachments, context: undefined };
+  // The run keeps the worker routing it was sent with.
+  const delegationMode = input.edit.context?.delegationMode;
+  if (rebound === undefined) {
+    return { attachments, context: withDelegationMode(undefined, delegationMode) };
+  }
   const liveIds = new Set(
     attachments.flatMap((attachment) =>
       "id" in attachment && attachment.id ? [attachment.id] : [],
@@ -276,6 +284,9 @@ export function resolveQueuedEditPayload(input: {
   );
   return {
     attachments,
-    context: records.length > 0 ? { version: 1, records } : undefined,
+    context: withDelegationMode(
+      records.length > 0 ? { version: 1, records } : undefined,
+      delegationMode,
+    ),
   };
 }

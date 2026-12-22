@@ -1,5 +1,5 @@
 {
-  "8a2bea1df682031d": "Usage limit",
+  "8a2bea1df682031d": "Användningsgräns",
   "eee57f650eb1adb9": ["Väntar på att RAM sjunker under ", ["percent"], "%"],
   "33d4f99803a32556": ["RAM sjönk under ", ["percent"], "% kl. ", ["time"]],
   "325bce58566f4181": "återupptagning i kö",
@@ -4753,20 +4753,23 @@
   "c2214771bde36125": "Länkade en dator",
   "2cf067643b7be5e5": ["Länkade ", ["target"]],
   "19b00cde38765136": ["Länkade en dator · ", ["access"]],
+  "e6555a3c44282e13": ["Länkade ", ["target"], " · ", ["access"]],
+  "20f581223726cde5": "Kunde inte länka: den andra miljön nekade",
+  "d68415f421614d0b": ["Kunde inte länka: ", ["failure"]],
+  "008aed57fa05dfe6": "Begäran avslutades",
   "0668127573310264": "Väntar",
   "f060f97f8a45de7d": [
     [
       "count",
       "plural",
-      { "one": [["count"], " väntande tråd"], "other": [["count"], " väntande trådar"] }
+      {
+        "one": [["count"], " väntande tråd"],
+        "other": [["count"], " väntande trådar"]
+      }
     ]
   ],
   "4d08aaf8bd897ff4": "Fäller ihop de väntande trådarna.",
   "d5b7c7300bde3c23": "Fäller ut de väntande trådarna.",
-  "e6555a3c44282e13": ["Länkade ", ["target"], " · ", ["access"]],
-  "20f581223726cde5": "Kunde inte länka: den andra miljön nekade",
-  "d68415f421614d0b": ["Kunde inte länka: ", ["failure"]],
-  "008aed57fa05dfe6": "Begäran avslutades",
   "27fa584b3d179633": "Kunde inte svara på begäran. Försök igen.",
   "19f516bedbfd712b": ["Det gick inte att läsa den här tråden via ", ["via"]],
   "7f700cec3baf64a3": [["via"], " kan behöva uppdateras innan den kan läsa länkade trådar."],
@@ -11455,6 +11458,22 @@
   "002002033d8524aa": ["”", ["title"], "” tas bort."],
   "1abf6226cbbaa6cb": "Kasta",
   "12a912f709be37d3": "Den väntande uppgiften kunde inte tas bort.",
+  "1b5f720f65e3c99e": [
+    "Markera ”",
+    ["title"],
+    "” som klar medan den fortfarande arbetar eller väntar?"
+  ],
+  "219ba6ed55d81adc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Markera ", ["count"], " tråd som fortfarande arbetar eller väntar som klar?"],
+        "other": ["Markera ", ["count"], " trådar som fortfarande arbetar eller väntar som klara?"]
+      }
+    ]
+  ],
+  "e5d303216fcd4a8d": "Agenter som fortfarande arbetar fortsätter; att markera som klar tar bara bort trådar från din lista.",
   "6a66deb361123960": "Publicerar kommentar",
   "75a44bdd14d5f8f2": "Kommentera",
   "77a81425efc4d055": "Kommentarens synlighet",
@@ -12327,6 +12346,34 @@
     },
     " % fel)"
   ],
+  "243922508cd718a0": "Namn på ny profil",
+  "53c8399aefddae78": "Profilnamn",
+  "50438f6f8c6a1bfd": "Skapa",
+  "08c9d9151bfc273d": "Ta bort profil",
+  "902fe469f4106996": "Mycket enkel",
+  "d5b14dce4da94d53": "Enkel",
+  "1385dbf1d12edecf": "Medel",
+  "d64e5b49472ca8b1": "Svår",
+  "f2c362c9daa3c098": "Expert",
+  "80eea8bf570080ab": "Granskning",
+  "fb66bf93b04e9b5e": "En sökning eller mekanisk ändring.",
+  "8ab7a331336ba47b": "En liten tydlig ändring.",
+  "4a30da5f64ed950a": "Ändringar i flera filer med tester.",
+  "f876b164a7e53543": "Komplex felsökning eller flera komponenter.",
+  "9d5b022c5e1af016": "Hög risk eller okänd arkitektur.",
+  "1f87a2caf8600d5a": "Fast granskningsmodell har företräde, sedan fast modell för svårighetsgraden. Annars använder expertgranskningar Expert och övriga denna lista.",
+  "272f3465e68cc5a3": ["Automatiskt · ", ["model"]],
+  "15166c1be00d83be": "Inte tillgänglig",
+  "1cb299a4af14d5e7": ["Resonemang för ", ["tier"]],
+  "ebe3256c0f89f1a3": "Standardnivå",
+  "1cce9eedbacabd07": "Dirigering av agenter",
+  "bb3a27e39f7eabbc": "Ändringar gäller alla chattar med profilen. Förhandsvisning ändrar inte standardvalet.",
+  "dbae0341abf8c874": "Standardval",
+  "90ecc2cc8355f194": "Redigera profil",
+  "eb85d32a57cfc392": "Automatisk reserv",
+  "dded7cbab0ac0eeb": "Byt namn på profil",
+  "159782ff666da395": "Återställ till automatiskt",
+  "07d18ae5c31aa1d3": "Ny profil",
   "ac6e291d0364e865": ["Kunde inte kontrollera versioner (", ["status"], "). Försök igen."],
   "fd5639b545281ae6": "Kunde inte söka efter uppdateringar.",
   "caa740edef55246a": "Tidsgränsen överskreds vid sökning efter uppdateringar. Försök igen.",
@@ -12363,6 +12410,7 @@
   "c574c9ec59fa6145": "användningsgränser",
   "0fd8b9a4441ca901": "återuppta automatiskt",
   "4fa5f8de74277060": "trådbeteende",
+  "c01d961e809c835f": "dirigering av agenter",
   "71f9ecae9e2b676f": "medförfattare",
   "b97458947ebf9019": "klona till värdmappar",
   "a9030c9eba6d00fd": "länka dator",
@@ -12729,6 +12777,9 @@
   "008cfd4cecc13fd4": ["Stoppa arbetsflödet ", ["label"]],
   "c601a451642efad7": ["Stoppar agenten ", ["label"]],
   "30fce0881e60f363": ["Stoppa agenten ", ["label"]],
+  "713e62905a105d79": "Snabb",
+  "d22b8c76a948336a": "Ekonomi",
+  "68988f2797beec94": "Kvalitet",
   "721cb639ea5ceb9c": "Leverantörshanterad agent. Dess arbete visas i transkriptet.",
   "80c7d5ba3fa1bc47": "Öppnar agentens tråd",
   "1d6d80b2f96bbc4e": ["Öppnar en skrivskyddad vy av den här agentens tråd på ", ["label"]],
@@ -12879,6 +12930,7 @@
   "6dc6e15aee107fc5": ["Från ", ["origin"]],
   "41205c2f80ac7c09": "Kunde inte återuppta tråden",
   "d775066d1e25943a": "Kunde inte återställa utkastet",
+  "84a4496679775a4b": "Trådens tokens",
   "d034ec1ac1e1d7ae": "Dold",
   "d4c37d2d4ca7393d": "Inte tillgänglig",
   "228a4d50a9bcd113": ["Ta bort från favoriter: ", ["provider"], ", ", ["model"]],
@@ -12895,6 +12947,7 @@
       }
     ]
   ],
+  "078a838cc1bfe7d2": ["Standard (", ["mode"], ")"],
   "de533f3b7a625f7b": "Modellen är inte tillgänglig",
   "a7a253c5faa4cd0d": "Konfigurera leverantören på webben eller skrivbordet, eller välj en annan modell.",
   "645c4ef157beeaf7": "Kunde inte uppdatera modeller",
@@ -12906,6 +12959,13 @@
   "fb66d39aaa1fec32": ["Öppna sidochatten ", ["title"], ", behöver godkännande"],
   "3ed6c4abd72e6b31": ["Öppna sidochatten ", ["title"], ", behöver indata"],
   "0393de22f4c75ab3": "Sidochattar",
+  "4f73bb754f116319": "Huvudagent",
+  "883eba66c12d534f": "Komprimering",
+  "e18620789a030b52": [["model"], "-komprimering"],
+  "64d16d390626aca6": [["model"], " underagenter"],
+  "202f66aef4145f48": "Kostnaderna är uppskattningar till listpris.",
+  "9d6e9685dc42273c": "Inga token har använts än.",
+  "0331cde4374b27cf": "Ej cachade token / alla token",
   "7f2677966de2725a": ["Arbetsflödet ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Fäller ihop arbetsflödet",
   "b176915355b94aa1": "Öppnar den aktuella fasen",

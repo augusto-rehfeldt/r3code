@@ -161,6 +161,7 @@ import {
   workerFallbackMode,
   workerPins,
 } from "@t3tools/shared/delegationRouter";
+import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import {
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
@@ -3427,21 +3428,27 @@ const make = Effect.gen(function* () {
         const pins = workerPins(settings.delegationModels, input.router.mode);
         const pin =
           (input.role === "review" ? pins.review : undefined) ?? pins[input.router.difficulty];
+        const route = {
+          mode: workerFallbackMode(settings.delegationModels, input.router.mode),
+          difficulty: input.router.difficulty,
+        };
+        const routeAmong = (candidates: typeof eligible) =>
+          routeDelegation(route, input.role, candidates, parent.thread.modelSelection.instanceId);
+        const nowMs = yield* Clock.currentTimeMillis;
+        // A used-up plan would fail the worker at once, so it is only a last resort.
+        const withQuota = eligible.map((provider) => ({
+          ...provider,
+          models: provider.models.filter(
+            (model) => !exhaustedUsageWindow(provider, nowMs, model.slug),
+          ),
+        }));
         requested = pin
           ? {
               providerInstanceId: pin.instanceId,
               model: pin.model,
               options: pin.options ?? [],
             }
-          : routeDelegation(
-              {
-                mode: workerFallbackMode(settings.delegationModels, input.router.mode),
-                difficulty: input.router.difficulty,
-              },
-              input.role,
-              eligible,
-              parent.thread.modelSelection.instanceId,
-            );
+          : (routeAmong(withQuota) ?? routeAmong(eligible));
         if (!requested) {
           return yield* failure(
             "model_unavailable",

@@ -38,6 +38,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
+import { WorkerRoutingSection } from "./WorkerRoutingSection";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 
 export function SettingsProviderAccountsRouteScreen() {
@@ -81,6 +82,14 @@ export function SettingsProviderAccountsRouteScreen() {
             </SettingsSection>
           ))
         )}
+        {selectedTargets.map((environment) => (
+          <WorkerRoutingSection
+            key={environment.environmentId}
+            environment={environment}
+            providers={managedProviders(environment, providersByEnvironment)}
+            showEnvironment={selectedTargets.length > 1}
+          />
+        ))}
       </ScreenScrollView>
     </SettingsScreen>
   );

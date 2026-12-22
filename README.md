@@ -26,7 +26,7 @@
 
 R3 Code runs the coding agents on your machine and gives them one interface: Claude Code, Codex,
 OpenCode, and any [ACP](./docs/user/providers-acp.md) agent. It follows upstream closely. Every
-build is current upstream plus the branches below.
+build is upstream plus the branches below.
 
 ## What R3 Code adds
 
@@ -85,6 +85,20 @@ The app updates itself from this repository.
 R3 Code installs next to T3 Code without replacing it. Both read the same `~/.t3` data folder,
 so threads and settings carry over.
 
+### Android app
+
+The Android app connects to a computer that runs R3 Code. It has worker routing, thread token
+counts, usage limits and the settle guard, and installs next to T3 Code. Build it on Linux with
+JDK 17 and the Android SDK, in a checkout you can throw away:
+
+```sh
+vp i
+scripts/r3-android-apk.sh R3-Code.apk
+```
+
+Open the APK on the phone to install it, then add your computer in **Settings → Environments** by scanning its pairing code.
+[Remote access](./docs/user/remote-access.md) covers reaching the computer from another network.
+
 ### Command line
 
 Each release also has the `t3` command line for Windows (`t3-<version>-win32-x64.zip`) and Linux
@@ -99,14 +113,13 @@ R3 Code needs one agent that is installed and signed in. For example, install
 
 ## How builds are made
 
-[`r3-release.yml`](./.github/workflows/r3-release.yml) runs every four hours. For each channel it
-takes the upstream base (nightly: the newest upstream nightly tag; stable: upstream `main`),
-merges the branches in `r3-branches.txt` in order, applies the R3 branding, and publishes a
-Windows installer and the CLI archives. A channel publishes nothing when upstream has not moved
-and no branch changed, or when a branch no longer merges cleanly.
+[`r3-release.yml`](./.github/workflows/r3-release.yml) is started by hand on a release branch
+that already has upstream and the branches in `r3-branches.txt` merged. It applies the R3 branding,
+builds the Windows installer and the CLI archives for the versions written in the workflow, and
+creates a draft release for each.
 
-To add a feature to every build, keep its branch rebased on upstream `main` and add it to
-`r3-branches.txt`.
+To add a feature to every build, add its branch to `r3-branches.txt` and merge it into the release
+branch.
 
 ## Documentation
 

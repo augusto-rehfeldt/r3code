@@ -13,7 +13,7 @@ export const MAX_OVERDUE_ARM_MS = 24 * 60 * 60 * 1000;
 // alone can be stale or belong to a shorter window that was never blocking the run.
 export function hasNewQuotaWindow(
   provider: Pick<ServerProvider, "driver" | "usageLimits"> | undefined,
-  failedAt: DateTime.Utc | null,
+  failedAt: DateTime.Utc | null | undefined,
   resetAt: string,
   nowMs: number,
 ): boolean {

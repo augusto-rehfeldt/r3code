@@ -1,5 +1,6 @@
 import { ModelLimit } from "./ModelLimitWarning";
 import {
+  availableWorkerProviders,
   BUILTIN_WORKER_PRESETS,
   customWorkerPresets,
   isKnownWorkerPreset,
@@ -81,28 +82,10 @@ export function availableWorkers(
   entries: readonly ProviderInstanceEntry[],
   settings: Pick<ServerSettings, "providerModelPreferences">,
 ) {
-  return entries
-    .filter((entry) => entry.enabled && entry.isAvailable)
-    .map((entry) => entry.snapshot)
-    .filter(
-      (provider) =>
-        provider.enabled &&
-        provider.installed &&
-        provider.status !== "error" &&
-        provider.status !== "disabled" &&
-        provider.auth.status !== "unauthenticated",
-    )
-    .map((provider) => {
-      const hidden = settings.providerModelPreferences?.[provider.instanceId]?.hiddenModels;
-      return hidden?.length
-        ? {
-            ...provider,
-            models: provider.models.filter(
-              (model) => model.isCustom || !hidden.includes(model.slug),
-            ),
-          }
-        : provider;
-    });
+  return availableWorkerProviders(
+    entries.filter((entry) => entry.enabled && entry.isAvailable).map((entry) => entry.snapshot),
+    settings,
+  );
 }
 
 function PresetOptions({

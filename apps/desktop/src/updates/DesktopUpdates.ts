@@ -1360,13 +1360,7 @@ export const make = Effect.gen(function* () {
 
   const startUpdatePollers: Effect.Effect<void, never, Scope.Scope> = Effect.gen(function* () {
     yield* forkPoller("startup", (poll) =>
-      Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(
-        Effect.andThen(
-          Ref.get(updateStateRef).pipe(
-            Effect.flatMap((state) => (state.checkedAt === null ? poll : Effect.void)),
-          ),
-        ),
-      ),
+      Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(Effect.andThen(poll)),
     );
     yield* forkPoller("poll", (poll) =>
       Effect.sleep(AUTO_UPDATE_POLL_INTERVAL).pipe(Effect.andThen(poll), Effect.forever),

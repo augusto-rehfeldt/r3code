@@ -251,3 +251,18 @@ export function deadlineStore(deadlineMs: number | null): DeadlineStore {
   };
   return store;
 }
+
+/** Subscribes to the resets of a provider's used-up windows, so a shown limit clears on time. */
+export function subscribeUsageResets(
+  windows:
+    | ReadonlyArray<{ readonly usedPercent: number; readonly resetsAt?: string | undefined }>
+    | undefined,
+  notify: () => void,
+): () => void {
+  const subscriptions = (windows ?? []).flatMap((window) =>
+    window.usedPercent >= 100 && window.resetsAt
+      ? [deadlineStore(Date.parse(window.resetsAt)).subscribe(notify)]
+      : [],
+  );
+  return () => subscriptions.forEach((unsubscribe) => unsubscribe());
+}

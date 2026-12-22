@@ -1,5 +1,5 @@
 {
-  "8a2bea1df682031d": "Usage limit",
+  "8a2bea1df682031d": "Nutzungslimit",
   "eee57f650eb1adb9": ["Wartet, bis der RAM unter ", ["percent"], "% fällt"],
   "33d4f99803a32556": ["Der RAM fiel um ", ["time"], " unter ", ["percent"], "%"],
   "325bce58566f4181": "Fortsetzung in der Warteschlange",
@@ -4746,16 +4746,6 @@
   "926484cbb3c88023": "Dieses Issue liegt außerhalb des Bereichs aller Projekte und ist hier daher schreibgeschützt.",
   "9cc3c721b0c8d818": "Noch nicht bekannt, ob er verknüpft ist",
   "e4a5c813644623b8": "Bereits verknüpft",
-  "0668127573310264": "Wartend",
-  "f060f97f8a45de7d": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " wartender Thread"], "other": [["count"], " wartende Threads"] }
-    ]
-  ],
-  "4d08aaf8bd897ff4": "Klappt die wartenden Threads ein.",
-  "d5b7c7300bde3c23": "Klappt die wartenden Threads aus.",
   "925784e5630d12ab": "Diese App ist nicht damit verbunden",
   "e4e3a0e32860a38a": "Deine Sitzung dort kann keine Kopplungscodes erstellen",
   "82410ee7e0b0a43f": "Keine Adresse, die ein anderer Rechner erreichen kann",
@@ -4793,6 +4783,19 @@
   "20f581223726cde5": "Verknüpfen fehlgeschlagen: Die andere Umgebung hat abgelehnt",
   "d68415f421614d0b": ["Verknüpfen fehlgeschlagen: ", ["failure"]],
   "008aed57fa05dfe6": "Anfrage beendet",
+  "0668127573310264": "Wartend",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartender Thread"],
+        "other": [["count"], " wartende Threads"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Klappt die wartenden Threads ein.",
+  "d5b7c7300bde3c23": "Klappt die wartenden Threads aus.",
   "27fa584b3d179633": "Die Anfrage konnte nicht beantwortet werden. Versuche es erneut.",
   "19f516bedbfd712b": ["Dieser Thread konnte nicht über ", ["via"], " gelesen werden"],
   "7f700cec3baf64a3": [
@@ -11579,6 +11582,18 @@
   "002002033d8524aa": ["„", ["title"], "“ wird entfernt."],
   "1abf6226cbbaa6cb": "Verwerfen",
   "12a912f709be37d3": "Die ausstehende Aufgabe konnte nicht entfernt werden.",
+  "1b5f720f65e3c99e": ["„", ["title"], "“ erledigen, obwohl er noch arbeitet oder wartet?"],
+  "219ba6ed55d81adc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread erledigen, der noch arbeitet oder wartet?"],
+        "other": [["count"], " Threads erledigen, die noch arbeiten oder warten?"]
+      }
+    ]
+  ],
+  "e5d303216fcd4a8d": "Noch arbeitende Agenten laufen weiter; „Erledigen“ nimmt Threads nur aus deiner Liste.",
   "6a66deb361123960": "Kommentar wird gepostet",
   "75a44bdd14d5f8f2": "Kommentieren",
   "77a81425efc4d055": "Sichtbarkeit des Kommentars",
@@ -12461,6 +12476,34 @@
     },
     " % Fehler)"
   ],
+  "243922508cd718a0": "Name des neuen Profils",
+  "53c8399aefddae78": "Profilname",
+  "50438f6f8c6a1bfd": "Erstellen",
+  "08c9d9151bfc273d": "Profil löschen",
+  "902fe469f4106996": "Sehr einfach",
+  "d5b14dce4da94d53": "Einfach",
+  "1385dbf1d12edecf": "Mittel",
+  "d64e5b49472ca8b1": "Schwer",
+  "f2c362c9daa3c098": "Experte",
+  "80eea8bf570080ab": "Prüfung",
+  "fb66bf93b04e9b5e": "Nachschlagen oder mechanische Änderung.",
+  "8ab7a331336ba47b": "Kleine, klar definierte Änderung.",
+  "4a30da5f64ed950a": "Änderungen an mehreren Dateien mit Tests.",
+  "f876b164a7e53543": "Komplexe Fehlersuche oder mehrere Komponenten.",
+  "9d5b022c5e1af016": "Hohes Risiko oder unbekannte Architektur.",
+  "1f87a2caf8600d5a": "Zuerst gilt das feste Prüfmodell, dann das der Schwierigkeit. Sonst nutzen Expertenprüfungen die Expertenstufe und alle anderen diese Liste.",
+  "272f3465e68cc5a3": ["Automatisch · ", ["model"]],
+  "15166c1be00d83be": "Nicht verfügbar",
+  "1cb299a4af14d5e7": ["Denkaufwand für ", ["tier"]],
+  "ebe3256c0f89f1a3": "Standardaufwand",
+  "1cce9eedbacabd07": "Aufgabenverteilung",
+  "bb3a27e39f7eabbc": "Änderungen gelten für alle Chats mit diesem Profil. Die Vorschau ändert den Standard nicht.",
+  "dbae0341abf8c874": "Standardrouting",
+  "90ecc2cc8355f194": "Profil bearbeiten",
+  "eb85d32a57cfc392": "Automatisches Ausweichprofil",
+  "dded7cbab0ac0eeb": "Profil umbenennen",
+  "159782ff666da395": "Profil auf Automatik zurücksetzen",
+  "07d18ae5c31aa1d3": "Neues Profil",
   "ac6e291d0364e865": [
     "Versionen konnten nicht geprüft werden (",
     ["status"],
@@ -12501,6 +12544,7 @@
   "c574c9ec59fa6145": "nutzungslimits",
   "0fd8b9a4441ca901": "automatisch fortsetzen",
   "4fa5f8de74277060": "thread-verhalten",
+  "c01d961e809c835f": "Aufgabenverteilung",
   "71f9ecae9e2b676f": "co-autoren",
   "b97458947ebf9019": "in host-ordner klonen",
   "a9030c9eba6d00fd": "rechner verknüpfen",
@@ -12867,6 +12911,9 @@
   "008cfd4cecc13fd4": ["Workflow ", ["label"], " stoppen"],
   "c601a451642efad7": ["Agent ", ["label"], " wird gestoppt"],
   "30fce0881e60f363": ["Agent ", ["label"], " stoppen"],
+  "713e62905a105d79": "Schnell",
+  "d22b8c76a948336a": "Sparsam",
+  "68988f2797beec94": "Qualität",
   "721cb639ea5ceb9c": "Vom Anbieter verwalteter Agent. Seine Arbeit erscheint im Transkript.",
   "80c7d5ba3fa1bc47": "Öffnet den Thread dieses Agenten",
   "1d6d80b2f96bbc4e": [
@@ -13036,6 +13083,7 @@
   "6dc6e15aee107fc5": ["Von ", ["origin"]],
   "41205c2f80ac7c09": "Thread konnte nicht fortgesetzt werden",
   "d775066d1e25943a": "Entwurf konnte nicht wiederhergestellt werden",
+  "84a4496679775a4b": "Thread-Tokens",
   "d034ec1ac1e1d7ae": "Ausgeblendet",
   "d4c37d2d4ca7393d": "Nicht verfügbar",
   "228a4d50a9bcd113": ["Aus Favoriten entfernen: ", ["provider"], ", ", ["model"]],
@@ -13052,6 +13100,7 @@
       }
     ]
   ],
+  "078a838cc1bfe7d2": ["Standard (", ["mode"], ")"],
   "de533f3b7a625f7b": "Modell nicht verfügbar",
   "a7a253c5faa4cd0d": "Richte diesen Anbieter im Web oder auf dem Desktop ein oder wähle ein anderes Modell.",
   "645c4ef157beeaf7": "Modelle konnten nicht aktualisiert werden",
@@ -13063,6 +13112,13 @@
   "fb66d39aaa1fec32": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
   "3ed6c4abd72e6b31": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],
   "0393de22f4c75ab3": "Nebenchats",
+  "4f73bb754f116319": "Hauptagent",
+  "883eba66c12d534f": "Komprimierung",
+  "e18620789a030b52": [["model"], "-Komprimierung"],
+  "64d16d390626aca6": [["model"], " Subagenten"],
+  "202f66aef4145f48": "Kosten sind Schätzungen zu Listenpreisen.",
+  "9d6e9685dc42273c": "Noch keine Tokens verbraucht.",
+  "0331cde4374b27cf": "Nicht gecachte Tokens / alle Tokens",
   "7f2677966de2725a": ["Workflow ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Klappt den Workflow ein",
   "b176915355b94aa1": "Öffnet die aktuelle Phase",

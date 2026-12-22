@@ -157,6 +157,7 @@ const appLinking = {
   prefixes: [
     Linking.createURL("/"),
     "t3code://",
+    "r3code://",
     "t3code-dev://",
     "t3code-preview://",
     DEFAULT_HOSTED_APP_URL,

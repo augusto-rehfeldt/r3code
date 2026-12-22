@@ -4159,6 +4159,22 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             },
           },
           {
+            name: "skip a provider whose usage limit is reached",
+            limited: antigravityId,
+            settings: {
+              providerInstances: { [antigravityId]: { driver: "antigravity", enabled: true } },
+            },
+            router: { mode: "economy", difficulty: "trivial" },
+            expected: {
+              instanceId: codexInstanceId,
+              model: "gpt-6-luna",
+              options: [
+                { id: "reasoningEffort", value: "low" },
+                { id: "serviceTier", value: "default" },
+              ],
+            },
+          },
+          {
             name: "unavailable Ember falls back to Luna without priority billing",
             router: { mode: "economy", difficulty: "easy" },
             settings: {
@@ -4503,7 +4519,19 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             Effect.provide(
               layerOrchestratorMcp({
                 settings: "settings" in testCase ? testCase.settings : {},
-                providers,
+                providers: providers.map((provider) =>
+                  "limited" in testCase && provider.instanceId === testCase.limited
+                    ? {
+                        ...provider,
+                        usageLimits: {
+                          checkedAt: "2026-01-01T00:00:00.000Z",
+                          windows: [
+                            { id: "weekly", label: "Weekly", kind: "weekly", usedPercent: 100 },
+                          ],
+                        },
+                      }
+                    : provider,
+                ),
                 adapterInstanceIds: [codexInstanceId, peerId, antigravityId],
                 wrapThreads: (real) =>
                   ThreadManagementService.ThreadManagementService.of({

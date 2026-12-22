@@ -1,5 +1,5 @@
 {
-  "8a2bea1df682031d": "Usage limit",
+  "8a2bea1df682031d": "Limite d’utilisation",
   "eee57f650eb1adb9": ["Attend que la RAM passe sous ", ["percent"], "%"],
   "33d4f99803a32556": ["La RAM est passée sous ", ["percent"], "% à ", ["time"]],
   "325bce58566f4181": "reprise en file d’attente",
@@ -4790,16 +4790,6 @@
   "925784e5630d12ab": "Cette app n’y est pas connectée",
   "e4e3a0e32860a38a": "Votre session là-bas ne peut pas créer de codes d’appairage",
   "82410ee7e0b0a43f": "Aucune adresse joignable par une autre machine",
-  "0668127573310264": "En attente",
-  "f060f97f8a45de7d": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " fil en attente"], "other": [["count"], " fils en attente"] }
-    ]
-  ],
-  "4d08aaf8bd897ff4": "Réduit les fils en attente.",
-  "d5b7c7300bde3c23": "Développe les fils en attente.",
   "16dce40186d05bc8": [
     ["target"],
     " ne peut pas s’associer en retour : Environnements associés y est désactivé."
@@ -4834,6 +4824,19 @@
   "20f581223726cde5": "Association impossible : l’autre environnement a refusé",
   "d68415f421614d0b": ["Association impossible : ", ["failure"]],
   "008aed57fa05dfe6": "Demande terminée",
+  "0668127573310264": "En attente",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil en attente"],
+        "other": [["count"], " fils en attente"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Réduit les fils en attente.",
+  "d5b7c7300bde3c23": "Développe les fils en attente.",
   "27fa584b3d179633": "Impossible de répondre à la demande. Réessayez.",
   "19f516bedbfd712b": ["Impossible de lire ce fil via ", ["via"]],
   "7f700cec3baf64a3": [
@@ -11600,6 +11603,18 @@
   "002002033d8524aa": ["« ", ["title"], " » sera supprimé."],
   "1abf6226cbbaa6cb": "Abandonner",
   "12a912f709be37d3": "La tâche en attente n’a pas pu être supprimée.",
+  "1b5f720f65e3c99e": ["Clore « ", ["title"], " » alors qu’il travaille ou attend encore ?"],
+  "219ba6ed55d81adc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Clore ", ["count"], " fil encore actif ou en attente ?"],
+        "other": ["Clore ", ["count"], " fils encore actifs ou en attente ?"]
+      }
+    ]
+  ],
+  "e5d303216fcd4a8d": "Les agents encore actifs continuent ; clore ne fait que retirer les fils de votre liste.",
   "6a66deb361123960": "Publication du commentaire",
   "75a44bdd14d5f8f2": "Commenter",
   "77a81425efc4d055": "Visibilité du commentaire",
@@ -12487,6 +12502,34 @@
     },
     " % d’erreur)"
   ],
+  "243922508cd718a0": "Nom du nouveau profil",
+  "53c8399aefddae78": "Nom du profil",
+  "50438f6f8c6a1bfd": "Créer",
+  "08c9d9151bfc273d": "Supprimer le profil",
+  "902fe469f4106996": "Très simple",
+  "d5b14dce4da94d53": "Facile",
+  "1385dbf1d12edecf": "Moyen",
+  "d64e5b49472ca8b1": "Difficile",
+  "f2c362c9daa3c098": "Expert",
+  "80eea8bf570080ab": "Révision",
+  "fb66bf93b04e9b5e": "Recherche ou modification mécanique.",
+  "8ab7a331336ba47b": "Petit changement bien défini.",
+  "4a30da5f64ed950a": "Plusieurs fichiers à modifier avec des tests.",
+  "f876b164a7e53543": "Débogage complexe ou plusieurs composants.",
+  "9d5b022c5e1af016": "Risque élevé ou architecture inconnue.",
+  "1f87a2caf8600d5a": "Le modèle de revue fixé prime, puis celui de la difficulté. Sinon, les revues expertes utilisent Expert et les autres suivent cette liste.",
+  "272f3465e68cc5a3": ["Automatique · ", ["model"]],
+  "15166c1be00d83be": "Indisponible",
+  "1cb299a4af14d5e7": ["Effort pour ", ["tier"]],
+  "ebe3256c0f89f1a3": "Effort par défaut",
+  "1cce9eedbacabd07": "Routage des agents",
+  "bb3a27e39f7eabbc": "Les modifications concernent tous les chats utilisant ce profil. L’aperçu ne change pas le profil par défaut.",
+  "dbae0341abf8c874": "Routage par défaut",
+  "90ecc2cc8355f194": "Modifier le profil",
+  "eb85d32a57cfc392": "Repli automatique",
+  "dded7cbab0ac0eeb": "Renommer le profil",
+  "159782ff666da395": "Rétablir le mode automatique",
+  "07d18ae5c31aa1d3": "Nouveau profil",
   "ac6e291d0364e865": ["Impossible de vérifier les versions (", ["status"], "). Réessayez."],
   "fd5639b545281ae6": "Impossible de rechercher des mises à jour.",
   "caa740edef55246a": "La recherche de mises à jour a expiré. Réessayez.",
@@ -12523,6 +12566,7 @@
   "c574c9ec59fa6145": "limites d’utilisation",
   "0fd8b9a4441ca901": "reprise automatique",
   "4fa5f8de74277060": "comportement des fils",
+  "c01d961e809c835f": "routage des agents",
   "71f9ecae9e2b676f": "co-auteurs",
   "b97458947ebf9019": "cloner dans des dossiers par hôte",
   "a9030c9eba6d00fd": "associer une machine",
@@ -12889,6 +12933,9 @@
   "008cfd4cecc13fd4": ["Arrêter le workflow ", ["label"]],
   "c601a451642efad7": ["Arrêt de l’agent ", ["label"]],
   "30fce0881e60f363": ["Arrêter l’agent ", ["label"]],
+  "713e62905a105d79": "Rapide",
+  "d22b8c76a948336a": "Économie",
+  "68988f2797beec94": "Qualité",
   "721cb639ea5ceb9c": "Agent géré par le fournisseur. Son travail apparaît dans la transcription.",
   "80c7d5ba3fa1bc47": "Ouvre le fil de cet agent",
   "1d6d80b2f96bbc4e": ["Ouvre une vue en lecture seule du fil de cet agent sur ", ["label"]],
@@ -13039,6 +13086,7 @@
   "6dc6e15aee107fc5": ["Depuis ", ["origin"]],
   "41205c2f80ac7c09": "Impossible de reprendre le fil",
   "d775066d1e25943a": "Impossible de restaurer le brouillon",
+  "84a4496679775a4b": "Jetons du fil",
   "d034ec1ac1e1d7ae": "Masqué",
   "d4c37d2d4ca7393d": "Indisponible",
   "228a4d50a9bcd113": ["Retirer des favoris : ", ["provider"], ", ", ["model"]],
@@ -13055,6 +13103,7 @@
       }
     ]
   ],
+  "078a838cc1bfe7d2": ["Par défaut (", ["mode"], ")"],
   "de533f3b7a625f7b": "Modèle indisponible",
   "a7a253c5faa4cd0d": "Configurez ce fournisseur sur le web ou le bureau, ou sélectionnez un autre modèle.",
   "645c4ef157beeaf7": "Impossible d’actualiser les modèles",
@@ -13066,6 +13115,13 @@
   "fb66d39aaa1fec32": ["Ouvrir la discussion annexe ", ["title"], ", approbation requise"],
   "3ed6c4abd72e6b31": ["Ouvrir la discussion annexe ", ["title"], ", réponse requise"],
   "0393de22f4c75ab3": "Discussions annexes",
+  "4f73bb754f116319": "Agent principal",
+  "883eba66c12d534f": "Compactage",
+  "e18620789a030b52": ["Compactage ", ["model"]],
+  "64d16d390626aca6": ["Sous-agents ", ["model"]],
+  "202f66aef4145f48": "Les coûts sont des estimations au prix catalogue.",
+  "9d6e9685dc42273c": "Aucun jeton utilisé pour l’instant.",
+  "0331cde4374b27cf": "Jetons hors cache / tous les jetons",
   "7f2677966de2725a": ["Workflow ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Réduit le workflow",
   "b176915355b94aa1": "Ouvre la phase actuelle",

@@ -151,6 +151,33 @@ export function workerFallbackMode(
   return findCustomWorkerPreset(settings, mode)?.fallback ?? "economy";
 }
 
+/** The providers a worker can run on now, without the models the user hid. */
+export function availableWorkerProviders(
+  providers: readonly ServerProvider[],
+  settings: Pick<ServerSettings, "providerModelPreferences">,
+): ServerProvider[] {
+  return providers
+    .filter(
+      (provider) =>
+        provider.enabled &&
+        provider.installed &&
+        provider.status !== "error" &&
+        provider.status !== "disabled" &&
+        provider.auth.status !== "unauthenticated",
+    )
+    .map((provider) => {
+      const hidden = settings.providerModelPreferences?.[provider.instanceId]?.hiddenModels;
+      return hidden?.length
+        ? {
+            ...provider,
+            models: provider.models.filter(
+              (model) => model.isCustom || !hidden.includes(model.slug),
+            ),
+          }
+        : provider;
+    });
+}
+
 export function economyCandidates(tier: WorkerTier) {
   return routes.economy[tier].map((key) => frontier.find((point) => point.key === key));
 }

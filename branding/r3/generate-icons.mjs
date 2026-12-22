@@ -63,6 +63,22 @@ const ICOS = {
   "assets/dev/blueprint-web-favicon.ico": "assets/dev/blueprint-universal-1024.png",
   "apps/web/public/favicon.ico": "assets/dev/blueprint-universal-1024.png",
 };
+const MARKS = [
+  "apps/mobile/assets/android-icon-foreground.png",
+  "apps/mobile/assets/android-icon-mark.png",
+  "apps/mobile/assets/android-notification-icon.png",
+];
+// The welcome animation's extruded mark, dark and light: face gradient stops, then side color.
+const WELCOME_MARKS = {
+  "apps/mobile/assets/welcome-motion/mark.png": [
+    ["#ffffff", "#ffffff", "#a9cdf2", "#f4f9ff"],
+    "#2f8fe6",
+  ],
+  "apps/mobile/assets/welcome-motion/light/mark.png": [
+    ["#26262b", "#0a0a0c", "#000000", "#1b1b1f"],
+    "#8f919c",
+  ],
+};
 const OUT = "branding/r3";
 // The dev channel's blueprint art, which apps/web/public also uses.
 const isBlueprint = (path) => path.startsWith("assets/dev/") || path.startsWith("apps/web/public/");
@@ -375,6 +391,46 @@ function ico(pngs) {
   return Buffer.concat([header, ...pngs.map(({ png }) => png)]);
 }
 
+/** The Android launcher and status bar marks: the glyphs alone, where the originals have them. */
+async function renderMark(source) {
+  const { width, height } = await sharp(source).metadata();
+  const { info } = await sharp(source).trim().toBuffer({ resolveWithObject: true });
+  const scale = info.width / GLYPHS.w;
+  const x = -info.trimOffsetLeft - GLYPHS.x * scale;
+  const y = -info.trimOffsetTop - GLYPHS.y * scale;
+  return sharp(
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<g transform="translate(${x} ${y}) scale(${scale})" fill="white"><path d="${R_PATH}"/><path d="${THREE_PATH}"/></g></svg>`),
+  )
+    .png()
+    .toBuffer();
+}
+
+async function renderWelcomeMark(source, [stops, side]) {
+  const { width, height } = await sharp(source).metadata();
+  const { info } = await sharp(source).trim().toBuffer({ resolveWithObject: true });
+  const depth = 12;
+  const scale = Math.min(info.width / GLYPHS.w, (info.height - depth) / GLYPHS.h);
+  const x = -info.trimOffsetLeft - GLYPHS.x * scale;
+  const y = -info.trimOffsetTop - GLYPHS.y * scale;
+  const glyphs = `<path d="${R_PATH}"/><path d="${THREE_PATH}"/>`;
+  const sides = Array.from(
+    { length: depth },
+    (_, step) =>
+      `<g transform="translate(${x + (depth - step) * 0.25} ${y + depth - step}) scale(${scale})" fill="${side}">${glyphs}</g>`,
+  );
+  const gradient = stops.map(
+    (color, index) => `<stop offset="${index / (stops.length - 1)}" stop-color="${color}"/>`,
+  );
+  return sharp(
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<linearGradient id="face" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${GLYPHS.y}" y2="${GLYPHS.y + GLYPHS.h}">${gradient.join("")}</linearGradient>
+${sides.join("")}<g transform="translate(${x} ${y}) scale(${scale})" fill="url(#face)">${glyphs}</g></svg>`),
+  )
+    .png()
+    .toBuffer();
+}
+
 function write(path, buffer) {
   const target = NodePath.join(OUT, path);
   NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
@@ -393,4 +449,9 @@ for (const [path, source] of Object.entries(ICOS)) {
   );
   write(path, ico(pngs));
 }
-console.log(`wrote ${PNGS.length + Object.keys(ICOS).length} files to ${OUT}`);
+for (const [path, style] of Object.entries(WELCOME_MARKS))
+  write(path, await renderWelcomeMark(NodeFS.readFileSync(path), style));
+for (const path of MARKS) write(path, await renderMark(NodeFS.readFileSync(path)));
+console.log(
+  `wrote ${PNGS.length + Object.keys(ICOS).length + MARKS.length + Object.keys(WELCOME_MARKS).length} files to ${OUT}`,
+);
