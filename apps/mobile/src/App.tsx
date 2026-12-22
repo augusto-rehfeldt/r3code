@@ -74,6 +74,7 @@ import { useControlTheme } from "./components/ui/useControlTheme";
 import { preloadWelcomeArt } from "./components/ui/WelcomeIntro";
 import {
   consumeInitialAppURL,
+  pairingLinkFormPath,
   restoreDraftLinkState,
   shouldHandleAppLink,
   takeCachedAndroidNotificationPath,
@@ -156,7 +157,8 @@ const linkingConfig = {
   screens: createPathConfigForStaticNavigation(RootStack, { initialRouteName: "Home" }) ?? {},
 } as const;
 
-function getAppStateFromPath(path: string, options: Parameters<typeof getStateFromPath>[1]) {
+function getAppStateFromPath(link: string, options: Parameters<typeof getStateFromPath>[1]) {
+  const path = pairingLinkFormPath(link);
   return pipe(
     getStateFromPath(path, options),
     (state) => restoreDraftLinkState(state, path),

@@ -12,7 +12,7 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
   return (
     !route.includes("://expo-development-client") &&
     !route.includes("://expo-sharing") &&
-    !/^t3code(-dev|-preview)?:\/*$/.test(url) &&
+    !/^[tr]3code(-dev|-preview)?:\/*$/.test(url) &&
     (cloudConfigured || !CLOUD_ONLY_LINK_PATH.test(route))
   );
 }
@@ -54,6 +54,14 @@ export async function consumeInitialAppURL(input: {
 const CLOUD_ONLY_LINK_PATH =
   /^[a-z][\w+.-]*:\/*(?:[^/]*\/--\/)?(?:connect-onboarding|settings\/(?:auth|waitlist))\/*$/i;
 
+/**
+ * `t3code://pair?pairingUrl=…` is for the desktop app and the QR scanner. Opened as a link it shows
+ * the pairing form without the link's address, so a link cannot choose the host to pair with.
+ */
+export function pairingLinkFormPath(path: string): string {
+  return /^\/*pair\/*(?:[?#]|$)/.test(path) ? "connections/new" : path;
+}
+
 /** Converts the cached Android notification URL to an app-relative thread path. */
 export function takeCachedAndroidNotificationPath(
   linking: { getLinkingURL(): string | null; clearInitialURL(): void },
@@ -61,7 +69,7 @@ export function takeCachedAndroidNotificationPath(
 ): string | undefined {
   const url = linking.getLinkingURL();
   if (!url || (receivedURL !== undefined && receivedURL !== url)) return undefined;
-  const path = /^t3code(?:-dev|-preview)?:\/\/(threads\/[^/?#]+\/[^/?#]+)$/.exec(url)?.[1];
+  const path = /^[tr]3code(?:-dev|-preview)?:\/\/(threads\/[^/?#]+\/[^/?#]+)$/.exec(url)?.[1];
   if (!path) return undefined;
   linking.clearInitialURL();
   try {

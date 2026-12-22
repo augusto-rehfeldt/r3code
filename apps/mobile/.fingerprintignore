@@ -22,3 +22,7 @@ web-build/
 
 # TypeScript
 *.tsbuildinfo
+
+# Kotlin keeps a randomly named lock file here while Gradle builds the APK. Hashing it gives every APK
+# its own runtime version, so no over-the-air update would match.
+**/.kotlin/**

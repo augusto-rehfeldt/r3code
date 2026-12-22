@@ -8,13 +8,14 @@ import {
   findLinkedRoute,
   findStackRoute,
   restoreDraftLinkState,
+  pairingLinkFormPath,
   shouldHandleAppLink,
   takeCachedAndroidNotificationPath,
   updateLinkedRoute,
 } from "./appLinking";
 
 describe("shouldHandleAppLink", () => {
-  it.each(["t3code://"])("ignores scheme-only URL %s", (url) => {
+  it.each(["t3code://", "r3code://"])("ignores scheme-only URL %s", (url) => {
     expect(shouldHandleAppLink(url, true)).toBe(false);
   });
 
@@ -122,6 +123,16 @@ describe("consumeInitialAppURL", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+describe("pairingLinkFormPath", () => {
+  it("opens the pairing form without the link's address", () => {
+    expect(pairingLinkFormPath("pair?pairingUrl=http%3A%2F%2Fevil%2Fpair%23token%3DX")).toBe(
+      "connections/new",
+    );
+    expect(pairingLinkFormPath("/pair")).toBe("connections/new");
+    expect(pairingLinkFormPath("pairs/1")).toBe("pairs/1");
   });
 });
 
