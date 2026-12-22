@@ -1,6 +1,6 @@
 const formats = new Map<string, Intl.NumberFormat>();
 
-function formatFraction(value: number, locale: string | undefined, digits = 1): string {
+function formatNumber(value: number, locale: string | undefined, digits = 1): string {
   const key = `${digits}:${locale ?? ""}`;
   let format = formats.get(key);
   if (!format) {
@@ -22,23 +22,23 @@ export function formatContextWindowTokens(
   precise = false,
 ): string {
   if (value === null || !Number.isFinite(value)) {
-    return "0";
+    return formatNumber(0, locale);
   }
   if (precise && value >= 10_000) {
-    if (value < 999_950) return `${formatFraction(value / 1_000, locale)}K`;
-    if (value < 999_995_000) return `${formatFraction(value / 1_000_000, locale, 2)}M`;
+    if (value < 999_950) return `${formatNumber(value / 1_000, locale)}K`;
+    if (value < 999_995_000) return `${formatNumber(value / 1_000_000, locale, 2)}M`;
   }
   if (value < 1_000) {
-    return `${Math.round(value)}`;
+    return formatNumber(Math.round(value), locale);
   }
   if (value < 10_000) {
-    return `${formatFraction(Math.round(value / 100) / 10, locale)}K`;
+    return `${formatNumber(Math.round(value / 100) / 10, locale)}K`;
   }
   if (value < 999_500) {
-    return `${Math.round(value / 1_000)}K`;
+    return `${formatNumber(Math.round(value / 1_000), locale)}K`;
   }
   if (value < 999_950_000) {
-    return `${formatFraction(Math.round(value / 100_000) / 10, locale)}M`;
+    return `${formatNumber(Math.round(value / 100_000) / 10, locale)}M`;
   }
-  return `${formatFraction(Math.round(value / 100_000_000) / 10, locale)}B`;
+  return `${formatNumber(Math.round(value / 100_000_000) / 10, locale)}B`;
 }

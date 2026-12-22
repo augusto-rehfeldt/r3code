@@ -67,55 +67,52 @@ export function MemorySnapshotSection({
     }
     setIsSaving(true);
     const next: Array<SnapshotRow> = [];
-    try {
-      if (
-        environmentId !== null &&
-        canSnapshotServer &&
-        readEnvironmentScope(environmentId, AuthEnvironmentMaintainScope) &&
-        readEnvironmentScope(environmentId, AuthDiagnosticsReadScope)
-      ) {
-        const result = await writeServerSnapshot({ environmentId, input: {} });
-        if (result._tag === "Success") {
-          next.push({ label: gt`Server`, outcome: { status: "written", path: result.value.path } });
-        } else if (!isAtomCommandInterrupted(result)) {
-          const error = squashAtomCommandFailure(result);
-          // The server's message already says when a partial file may remain.
-          next.push({
-            label: gt`Server`,
-            outcome: {
-              status: "failed",
-              path: "",
-              message:
-                error instanceof Error
-                  ? (thrownErrorMessage(error, m) ?? error.message)
-                  : gt`Could not save the server snapshot.`,
-              partialFileRemoved: true,
-            },
-          });
-        }
+    if (
+      environmentId !== null &&
+      canSnapshotServer &&
+      readEnvironmentScope(environmentId, AuthEnvironmentMaintainScope) &&
+      readEnvironmentScope(environmentId, AuthDiagnosticsReadScope)
+    ) {
+      const result = await writeServerSnapshot({ environmentId, input: {} });
+      if (result._tag === "Success") {
+        next.push({ label: gt`Server`, outcome: { status: "written", path: result.value.path } });
+      } else if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        // The server's message already says when a partial file may remain.
+        next.push({
+          label: gt`Server`,
+          outcome: {
+            status: "failed",
+            path: "",
+            message:
+              error instanceof Error
+                ? (thrownErrorMessage(error, m) ?? error.message)
+                : gt`Could not save the server snapshot.`,
+            partialFileRemoved: true,
+          },
+        });
       }
-      if (desktop !== null) {
-        try {
-          const { main, renderer } = await desktop.write();
-          next.push({ label: gt`Desktop app`, outcome: main });
-          next.push({ label: gt`This window`, outcome: renderer });
-        } catch (error) {
-          next.push({
-            label: gt`Desktop app`,
-            outcome: {
-              status: "failed",
-              path: "",
-              message:
-                error instanceof Error ? error.message : gt`Could not save the desktop snapshots.`,
-              partialFileRemoved: true,
-            },
-          });
-        }
-      }
-    } finally {
-      setRows(next);
-      setIsSaving(false);
     }
+    if (desktop !== null) {
+      try {
+        const { main, renderer } = await desktop.write();
+        next.push({ label: gt`Desktop app`, outcome: main });
+        next.push({ label: gt`This window`, outcome: renderer });
+      } catch (error) {
+        next.push({
+          label: gt`Desktop app`,
+          outcome: {
+            status: "failed",
+            path: "",
+            message:
+              error instanceof Error ? error.message : gt`Could not save the desktop snapshots.`,
+            partialFileRemoved: true,
+          },
+        });
+      }
+    }
+    setRows(next);
+    setIsSaving(false);
   };
 
   const written = rows.flatMap((row) =>

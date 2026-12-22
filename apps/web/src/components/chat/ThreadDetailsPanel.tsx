@@ -381,7 +381,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             <div className="group/details-items">
               <ThreadDetailsBlocks order={order} blocks={shownBlocks} density={density} />
               {foldable ? (
-                <div className="border-border/65 px-1.5 py-1 group-has-[[data-thread-details-block]:not(:empty)]/details-items:border-t">
+                <div className="border-border/65 px-1.5 py-1 group-has-[[data-thread-details-block]>*]/details-items:border-t">
                   <ThreadDetailsControl
                     size="xs"
                     variant="ghost"
@@ -406,9 +406,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               ) : null}
 
               {/* Shown only when no section above has content, so an emptied card can be refilled.
-                  A folded card offers "More thread details" instead. */}
+                  A folded card offers "More thread details" instead.
+                  `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon. */}
               {foldable && !moreOpen ? null : (
-                <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
+                <div className="p-2 group-has-[[data-thread-details-block]>*]/details-items:hidden">
                   <ThreadDetailsControl
                     size="xs"
                     variant="ghost"

@@ -62,25 +62,40 @@ function rewrite(path: string, change: (text: string) => string): boolean {
   return true;
 }
 
-/**
- * Gives the mobile app its own package and link scheme, so it installs beside T3 Code, and cuts it
- * off from upstream's Expo project, whose over-the-air updates would replace R3's code. `t3code`
- * stays a second scheme: servers print `t3code://pair` links.
- */
+// Gives the mobile app its own package, link scheme and Expo identity, so it installs beside T3 Code
+// and upstream's updates never replace R3's code. `t3code` stays a second scheme for pairing links.
+// R3_MOBILE_UPDATE_URL and _CERTIFICATE enable R3's own updates (scripts/r3-android-update.mjs).
 function isolateMobileApp(): boolean {
+  const updateUrl = process.env.R3_MOBILE_UPDATE_URL;
+  const updates = updateUrl
+    ? `  updates: {
+    url: ${JSON.stringify(updateUrl)},
+    checkAutomatically: "ON_LOAD",
+    fallbackToCacheTimeout: 0,
+    codeSigningCertificate: ${JSON.stringify(process.env.R3_MOBILE_UPDATE_CERTIFICATE)},
+    codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },
+  },
+`
+    : "  updates: { enabled: false },\n";
   const path = "apps/mobile/app.config.ts";
   const changed = rewrite(path, (text) =>
     text
       .replaceAll(`"com.t3tools.t3code`, `"com.r3code.mobile`)
       .replace(/scheme: "t3code(-dev|-preview)?"/g, `scheme: "r3code$1"`)
       .replace("  scheme: variant.scheme,", `  scheme: [variant.scheme, "t3code"],`)
-      .replace(/  updates: \{\n[\s\S]*?\n  \},\n/, "  updates: { enabled: false },\n")
+      .replace(/  updates: \{\n[\s\S]*?\n  \},\n/, () => updates)
       .replace(/    intentFilters: \[\n[\s\S]*?\n    \],\n/, "")
-      .replace(/      projectId: "[^"]*",\n/, "")
+      // expo-observe throws while the app loads without a project ID, and nothing may reach
+      // upstream's crash reports, so it gets one that names no project and an unresolvable host.
+      .replace(/projectId: "[^"]*"/, 'projectId: "00000000-0000-4000-8000-000000000000"')
+      .replace(
+        "observe: { endpointUrl: observeEndpointUrl }",
+        'observe: { endpointUrl: "https://observe.invalid" }',
+      )
       .replace(`  owner: "pingdotgg",\n`, ""),
   );
   const config = NodeFS.readFileSync(at(path), "utf8");
-  const left = ["com.t3tools", "u.expo.dev", "projectId", "pingdotgg", "intentFilters"].filter(
+  const left = ["com.t3tools", "u.expo.dev", "d763fcb8", "pingdotgg", "intentFilters"].filter(
     (value) => config.includes(value),
   );
   if (left.length > 0) throw new Error(`${path} still names upstream's app: ${left.join(", ")}`);

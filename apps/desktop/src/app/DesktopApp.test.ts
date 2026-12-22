@@ -28,6 +28,7 @@ vi.mock("../backend/DesktopBackendRecoveryProcess.ts", () => ({
 }));
 vi.mock("./DesktopStartupRecovery.ts", () => ({ listen: Effect.void }));
 
+import * as TestClock from "effect/testing/TestClock";
 import * as DesktopApp from "./DesktopApp.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
@@ -140,7 +141,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           }),
         } as unknown as DesktopAppSettings.DesktopAppSettings["Service"]),
         Effect.provideService(DesktopLifecycle.DesktopLifecycle, {
-          register: Effect.void,
+          register: () => Effect.void,
           relaunch: () => Effect.void,
         }),
         Effect.provideService(DesktopClerk.DesktopClerk, {
@@ -401,4 +402,31 @@ it.effect(
         "startup left the t3 <dir> control socket closed",
       );
     }).pipe(Effect.provide(Layer.mergeAll(DesktopShutdown.layer, NodeServices.layer))),
+);
+
+it.effect("a network-accessible restart waits for its usual port to be released", () =>
+  Effect.gen(function* () {
+    let released = false;
+    const select = (networkAccessible: boolean) =>
+      DesktopApp.resolveDesktopBackendPort(Option.none(), networkAccessible).pipe(
+        Effect.provide(
+          Layer.mock(NetService.NetService, {
+            canListenOnHost: (port) => Effect.succeed(port !== 3773 || released),
+          }),
+        ),
+      );
+    assert.equal((yield* select(false)).port, 3774);
+
+    const waiting = yield* Effect.forkChild(select(true));
+    yield* TestClock.adjust("2 seconds");
+    released = true;
+    yield* TestClock.adjust("1 second");
+    assert.equal((yield* Fiber.join(waiting)).port, 3773);
+
+    // Another app holding the port must not stop R3 Code from starting.
+    released = false;
+    const blocked = yield* Effect.forkChild(select(true));
+    yield* TestClock.adjust("10 seconds");
+    assert.equal((yield* Fiber.join(blocked)).port, 3774);
+  }),
 );

@@ -815,7 +815,7 @@ export const make = Effect.gen(function* () {
               {
                 model,
                 inputUsdPerToken: rate.inputCostPerToken,
-                cachedInputUsdPerToken: rate.cacheReadCostPerToken,
+                cachedInputUsdPerToken: rate.cacheReadCostPerToken ?? rate.inputCostPerToken,
                 outputUsdPerToken: rate.outputCostPerToken,
               },
             ];

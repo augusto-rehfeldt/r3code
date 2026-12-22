@@ -3,6 +3,8 @@ import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import { resolveStorage } from "./lib/storage";
+
 /**
  * Subagent threads opened as tabs beside the thread that started them, by that thread's key.
  * The chat shows them as browser-style tabs; the right panel no longer hosts subagents.
@@ -43,7 +45,9 @@ export const useChatTabsStore = create<ChatTabsState>()(
     {
       name: "t3code:chat-tabs",
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() =>
+        resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
+      ),
       partialize: (state) => ({
         tabsByHostKey: state.tabsByHostKey,
         subagentStripExpanded: state.subagentStripExpanded,

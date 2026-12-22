@@ -197,9 +197,15 @@ describe("formatContextWindowTokens", () => {
     ).toEqual(["999.9M", "1B", "2.3B"]);
   });
 
-  it("uses the formatting locale's decimal separator for fractional values", () => {
+  it("uses the formatting locale's decimal separator and digits", () => {
     expect(
       [1_500, 12_000, 1_500_000].map((value) => formatContextWindowTokens(value, "de")),
     ).toEqual(["1,5K", "12K", "1,5M"]);
+    const fa = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1, useGrouping: false });
+    expect([null, 500, 200_000].map((value) => formatContextWindowTokens(value, "fa-IR"))).toEqual([
+      fa.format(0),
+      fa.format(500),
+      `${fa.format(200)}K`,
+    ]);
   });
 });

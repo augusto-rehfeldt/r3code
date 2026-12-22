@@ -3,12 +3,12 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
+import * as NodeURL from "node:url";
+import * as NodeModule from "node:module";
 
-const __dirname = NodePath.dirname(fileURLToPath(import.meta.url));
+const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const repoRoot = NodePath.resolve(__dirname, "..");
-const requireFromScripts = createRequire(NodePath.join(__dirname, "package.json"));
+const requireFromScripts = NodeModule.createRequire(NodePath.join(__dirname, "package.json"));
 const asar = requireFromScripts("@electron/asar");
 
 const applyOnExit = process.argv.includes("--apply-on-exit");
@@ -35,16 +35,22 @@ for (const required of [
 
 // A build whose newest migration is older than the database's cannot start (IncompatibleDatabaseError).
 // Refuse to stage one: rebase the worktree onto the upstream base of the installed build first.
-const stateDb = NodePath.join(process.env.T3CODE_HOME ?? NodePath.join(NodeOS.homedir(), ".t3"), "userdata", "statev2.sqlite");
+const stateDb = NodePath.join(
+  process.env.T3CODE_HOME ?? NodePath.join(NodeOS.homedir(), ".t3"),
+  "userdata",
+  "statev2.sqlite",
+);
 if (NodeFS.existsSync(stateDb)) {
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(stateDb, { readOnly: true });
-  const dbHead = db.prepare("select max(migration_id) as id from effect_sql_migrations").get().id ?? 0;
+  const dbHead =
+    db.prepare("select max(migration_id) as id from effect_sql_migrations").get().id ?? 0;
   db.close();
   const sourceHead = Math.max(
     0,
-    ...NodeFS.readdirSync(NodePath.join(repoRoot, "apps", "server", "src", "persistence", "Migrations"))
-      .map((name) => Number(/^(\d+)_/.exec(name)?.[1] ?? 0)),
+    ...NodeFS.readdirSync(
+      NodePath.join(repoRoot, "apps", "server", "src", "persistence", "Migrations"),
+    ).map((name) => Number(/^(\d+)_/.exec(name)?.[1] ?? 0)),
   );
   if (sourceHead < dbHead) {
     console.error(
@@ -108,6 +114,7 @@ try {
   );
   console.log(`Staged local update ${version} in ${pendingDir}`);
 
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone Node tooling has no Effect runtime.
   if (applyOnExit && process.platform === "win32") {
     const psQuote = (v) => `'${v.replaceAll("'", "''")}'`;
     const exePath = NodePath.join(installDir, "R3 Code (Nightly).exe");
@@ -128,7 +135,8 @@ try {
       `    }`,
       `  }`,
       `}`,
-      `Remove-Item -LiteralPath $pending -Recurse -Force -ErrorAction SilentlyContinue`,
+      // A file that stayed locked keeps its staged copy, so the next run finishes the swap.
+      `if (-not (Get-ChildItem -LiteralPath $pending -Filter '*.asar')) { Remove-Item -LiteralPath $pending -Recurse -Force }`,
     ].join("\n");
     const encoded = Buffer.from(script, "utf16le").toString("base64");
     const workerCmd = `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${encoded}`;

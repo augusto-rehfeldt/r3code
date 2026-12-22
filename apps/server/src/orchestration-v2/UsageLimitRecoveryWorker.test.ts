@@ -208,7 +208,7 @@ describe("limitRecoveryCommand arming", () => {
     const provider = {
       driver: ProviderDriverKind.make("codex"),
       usageLimits: {
-        checkedAt: new Date(nowMs).toISOString(),
+        checkedAt: DateTime.formatIso(DateTime.makeUnsafe(nowMs)),
         windows: [
           {
             id: "primary",
@@ -216,7 +216,7 @@ describe("limitRecoveryCommand arming", () => {
             kind: "weekly",
             windowDurationMins: 10080,
             usedPercent: 0,
-            resetsAt: new Date(nowMs + 167 * HOUR_MS).toISOString(),
+            resetsAt: DateTime.formatIso(DateTime.makeUnsafe(nowMs + 167 * HOUR_MS)),
           },
         ],
       },
@@ -252,7 +252,10 @@ describe("limitRecoveryCommand arming", () => {
       "message.dispatch",
     );
     const window = provider.usageLimits.windows[0];
-    const near = { ...armed, usageLimitResetAt: new Date(nowMs + 2 * HOUR_MS).toISOString() };
+    const near = {
+      ...armed,
+      usageLimitResetAt: DateTime.formatIso(DateTime.makeUnsafe(nowMs + 2 * HOUR_MS)),
+    };
     assert.isNull(
       limitRecoveryCommand(
         { ...near, limitRecovery: { ...armed.limitRecovery, resetAt: near.usageLimitResetAt } },
@@ -268,7 +271,7 @@ describe("limitRecoveryCommand arming", () => {
                 ...window,
                 kind: "session",
                 windowDurationMins: 300,
-                resetsAt: new Date(nowMs + 4 * HOUR_MS).toISOString(),
+                resetsAt: DateTime.formatIso(DateTime.makeUnsafe(nowMs + 4 * HOUR_MS)),
               },
             ],
           },

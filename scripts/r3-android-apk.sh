@@ -2,18 +2,32 @@
 # Builds the R3 Code Android APK for sideloading. Run it on Linux with JDK 17, ANDROID_HOME and the
 # workspace dependencies, in a checkout you can throw away: it rebrands the tree.
 #   scripts/r3-android-apk.sh <output.apk>
+#   scripts/r3-android-apk.sh --update <feed dir>
+# The second form publishes the JavaScript as an over-the-air update for installed APKs. Both need
+# R3_MOBILE_UPDATE_URL and R3_MOBILE_UPDATE_CERTIFICATE (a PEM path) for that; publishing also needs
+# R3_MOBILE_UPDATE_KEY. See scripts/r3-android-update.mjs for the feed.
 # Sign with R3_ANDROID_KEYSTORE and R3_ANDROID_KEYSTORE_PASSWORD (alias "r3code"). Android only
 # installs an update signed with the same key. Without them the APK gets Expo's public debug key.
 set -euo pipefail
 
 : "${ANDROID_HOME:?points at the Android SDK}"
+update=
+if [[ "${1:-}" == --update ]]; then update=1; shift; fi
 out="$(realpath -m "${1:?output path}")"
 cd "$(dirname "$0")/.."
 
+# Upstream publishes these public client settings for source builds; without them the app has no T3
+# Connect sign-in, and only direct links work.
+[[ -f .env ]] || cp .env.example .env
+if [[ -n "${R3_MOBILE_UPDATE_URL:-}" ]]; then
+  cp "${R3_MOBILE_UPDATE_CERTIFICATE:?}" apps/mobile/r3-updates.pem
+  export R3_MOBILE_UPDATE_CERTIFICATE=./r3-updates.pem
+fi
 node scripts/r3-rebrand.ts
 
-export EXPO_NO_GIT_STATUS=1 MOBILE_VERSION_POLICY=appVersion NODE_ENV=production
+export EXPO_NO_GIT_STATUS=1 MOBILE_VERSION_POLICY=fingerprint NODE_ENV=production
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=4096}"
+if [[ -n "$update" ]]; then exec node scripts/r3-android-update.mjs "$out"; fi
 cd apps/mobile
 pnpm exec expo prebuild --clean --platform android --no-install
 cd android
