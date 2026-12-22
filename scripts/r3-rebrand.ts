@@ -17,6 +17,10 @@ const SOURCE_ROOTS = [
   "apps/mobile/src",
   "apps/mobile-nitro/src",
   "apps/server/src",
+  // Recorded provider sessions and the playbook a test compares, so the rebranded tree tests clean.
+  "apps/server/replays",
+  "apps/server/testkit",
+  ".github/triage",
   "packages",
 ];
 const EXTRA_FILES = [
@@ -24,7 +28,17 @@ const EXTRA_FILES = [
   "apps/web/public/manifest.webmanifest",
   "apps/mobile/app.config.ts",
 ];
-const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".mjs", ".js", ".html", ".webmanifest"]);
+const SOURCE_EXTENSIONS = new Set([
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".mjs",
+  ".js",
+  ".html",
+  ".webmanifest",
+  ".ndjson",
+  ".md",
+]);
 // Names of earlier installs and data folders, which must keep matching what is on disk, and
 // release wiring that the r3 CLI release branch owns.
 const KEEP_FILES = new Set([
@@ -34,6 +48,7 @@ const KEEP_FILES = new Set([
   // Matches an error text that older servers send.
   "packages/client-runtime/src/errors/transport.ts",
   // Tests whose "T3 Code" is user input the code under test matches, not the product name.
+  "apps/server/src/speech/customWords.test.ts",
   "packages/client-runtime/src/authorization/remote.test.ts",
   "packages/shared/src/paletteSearch.test.ts",
   "packages/shared/src/speech.test.ts",
