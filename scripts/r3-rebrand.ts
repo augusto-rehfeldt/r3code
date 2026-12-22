@@ -43,9 +43,9 @@ const PRODUCT = /T3 Code(?! \(Alpha\))/g;
 // "T3" alone in copy. Code that spells it (`T3.x`, `T3:`, `= T3;`, `-Namespace T3`) stays, and so do
 // upstream's own services and people: R3 has no Connect, and feedback does reach the T3 team.
 const SHORT_NAME =
-  /(?<![\w@/.$+-]|Namespace |= )T3(?![\w/;:=+-]|\.\w)(?! Code\b)(?!\s+(?:Connect|Chat|Tools|team|account|Account)\b)/g;
+  /(?:(?<=\\n)|(?<![\w@/.$+-]|Namespace |= ))T3(?![\w/;:=+-]|\.\w)(?! Code\b)(?!\s+(?:Connect|Chat|Tools|team|account|Account)\b)/g;
 // Translations also attach words with a hyphen ("T3-Ordner").
-const TRANSLATED_SHORT_NAME = /(?<![\w@/.$+])T3(?![\w/]|[ -](?:Code|Connect|Chat)\b)/g;
+const TRANSLATED_SHORT_NAME = /(?:(?<=\\n)|(?<![\w@/.$+]))T3(?![\w/]|[ -](?:Code|Connect|Chat)\b)/g;
 const CATALOG_APPS = ["apps/web", "apps/mobile", "apps/desktop"];
 
 const T_PATH = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
