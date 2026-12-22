@@ -29,6 +29,11 @@ function isIpLiteral(host: string): boolean {
   }
 }
 
+/** A server's own port (3773 by default) speaks plain HTTP; HTTPS comes from a proxy on another one. */
+function speaksPlainHttp(host: string): boolean {
+  return isIpLiteral(host) || /^[^/?#]+:3773(?:[/?#]|$)/.test(host);
+}
+
 export class PairingQrPayloadEmptyError extends Schema.TaggedError<PairingQrPayloadEmptyError>()(
   "PairingQrPayloadEmptyError",
   {},
@@ -49,7 +54,7 @@ export function buildPairingUrl(host: string, code: string): string {
   if (!c) return h;
 
   try {
-    const url = new URL(h.includes("://") ? h : `${isIpLiteral(h) ? "http" : "https"}://${h}`);
+    const url = new URL(h.includes("://") ? h : `${speaksPlainHttp(h) ? "http" : "https"}://${h}`);
     // The code goes to the address shown, so a query cannot name another destination.
     url.search = "";
     url.hash = new URLSearchParams([["token", c]]).toString();
