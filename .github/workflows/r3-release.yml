@@ -18,8 +18,8 @@ jobs:
       matrix:
         include:
           - channel: nightly
-            version: "0.1.18-nightly.20261222.66"
-            tag: v0.1.18-nightly.20261222.66
+            version: "0.1.18-nightly.20261222.67"
+            tag: v0.1.18-nightly.20261222.67
     name: Build ${{ matrix.channel }} ${{ matrix.version }}
     # Cross-built on Linux like upstream's Windows release. A native Windows build also
     # generates the server bytecode cache, whose files exceed the packaged payload limit.
