@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A one-shot build step; synchronous Node APIs keep it small.
-// Rebrands a merged R3 Code tree: user-visible "T3 Code" becomes "R3 Code", the T of the wordmark
+// Rebrands a merged R3 Code tree: user-visible "T3 Code" and "T3" become "R3", the T of the wordmark
 // becomes an R, the icons come from branding/r3, and the GT catalogs follow with their
 // translations kept. Runs after the R3 branches are merged and dependencies are installed, before
 // the build. Idempotent; needs no network. TRADEMARK.md asks published forks to drop T3 branding.
@@ -31,6 +31,8 @@ const KEEP_FILES = new Set([
   "apps/desktop/src/app/DesktopUserData.ts",
   "apps/desktop/src/app/DesktopLegacyLocalStorage.ts",
   "packages/shared/src/cliRelease.ts",
+  // Matches an error text that older servers send.
+  "packages/client-runtime/src/errors/transport.ts",
   // Tests whose "T3 Code" is user input the code under test matches, not the product name.
   "packages/client-runtime/src/authorization/remote.test.ts",
   "packages/shared/src/paletteSearch.test.ts",
@@ -38,6 +40,12 @@ const KEEP_FILES = new Set([
   "packages/shared/src/t3McpToolPresentation.test.ts",
 ]);
 const PRODUCT = /T3 Code(?! \(Alpha\))/g;
+// "T3" alone in copy. Code that spells it (`T3.x`, `T3:`, `= T3;`, `-Namespace T3`) stays, and so do
+// upstream's own services and people: R3 has no Connect, and feedback does reach the T3 team.
+const SHORT_NAME =
+  /(?<![\w@/.$+-]|Namespace |= )T3(?![\w/;:=+-]|\.\w)(?! Code\b)(?!\s+(?:Connect|Chat|Tools|team|account|Account)\b)/g;
+// Translations also attach words with a hyphen ("T3-Ordner").
+const TRANSLATED_SHORT_NAME = /(?<![\w@/.$+])T3(?![\w/]|[ -](?:Code|Connect|Chat)\b)/g;
 const CATALOG_APPS = ["apps/web", "apps/mobile", "apps/desktop"];
 
 const T_PATH = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
@@ -102,8 +110,27 @@ function isolateMobileApp(): boolean {
   return changed;
 }
 
+// Upstream's sign-in only accepts upstream's app IDs, so R3 could never finish it. Without a cloud
+// config the app hides the sign-in and pairs directly. The values stay in app.config.ts, where
+// removing them would change the runtime version and cut installed APKs off from updates.
+function turnOffMobileCloud(): boolean {
+  const path = "apps/mobile/src/features/cloud/publicConfig.ts";
+  const changed = rewrite(path, (text) =>
+    text
+      .replace(`import Constants from "expo-constants";\n`, "")
+      .replace("extra: ExpoExtra = Constants.expoConfig?.extra", "extra?: ExpoExtra"),
+  );
+  if (NodeFS.readFileSync(at(path), "utf8").includes("Constants")) {
+    throw new Error(`${path} still reads upstream's cloud config`);
+  }
+  return changed;
+}
+
 function rebrandText(text: string): string {
-  return text.replace(PRODUCT, "R3 Code").replaceAll("T3-Code", "R3-Code");
+  return text
+    .replace(PRODUCT, "R3 Code")
+    .replaceAll("T3-Code", "R3-Code")
+    .replace(SHORT_NAME, "R3");
 }
 
 function renameProduct(): number {
@@ -118,7 +145,12 @@ function renameProduct(): number {
   ];
   let changed = 0;
   for (const path of files) {
-    if (rewrite(path, (text) => text.replace(PRODUCT, "R3 Code"))) changed += 1;
+    const shortName = !EXTRA_FILES.includes(path);
+    const renamed = rewrite(path, (text) => {
+      const next = text.replace(PRODUCT, "R3 Code");
+      return shortName ? next.replace(SHORT_NAME, "R3") : next;
+    });
+    if (renamed) changed += 1;
   }
   return changed;
 }
@@ -198,7 +230,13 @@ function remapCatalogs(app: string): number {
   for (const [name, text] of before) {
     let next = text;
     for (const [from, to] of renames) next = next.replace(`"${from}":`, `"${to}":`);
-    NodeFS.writeFileSync(at(`${dir}/${name}`), rebrandText(next));
+    const catalog: Catalog = JSON.parse(rebrandText(next));
+    for (const key of renames.values()) {
+      // A source that also names an upstream service or team keeps that name in its translations.
+      if (!(key in catalog) || JSON.stringify(generated[key]).includes("T3")) continue;
+      catalog[key] = JSON.parse(JSON.stringify(catalog[key]).replace(TRANSLATED_SHORT_NAME, "R3"));
+    }
+    NodeFS.writeFileSync(at(`${dir}/${name}`), `${JSON.stringify(catalog, null, 2)}\n`);
   }
   if (!sameJson(sortKeys(readCatalog(`${dir}/en.json`)), sortKeys(generated))) {
     throw new Error(`${app}: remapped en.json does not match the generated catalog`);
@@ -227,6 +265,7 @@ function copyBranding(): number {
 try {
   console.log(`r3-rebrand: renamed the product in ${renameProduct()} files`);
   if (isolateMobileApp()) console.log("r3-rebrand: gave the mobile app its own identity");
+  if (turnOffMobileCloud()) console.log("r3-rebrand: turned off the mobile app's cloud sign-in");
   if (teachCopyLint()) console.log("r3-rebrand: added R3 Code to the copy lint's proper nouns");
   console.log(`r3-rebrand: swapped the wordmark in ${swapWordmark()} files`);
   for (const app of CATALOG_APPS) {

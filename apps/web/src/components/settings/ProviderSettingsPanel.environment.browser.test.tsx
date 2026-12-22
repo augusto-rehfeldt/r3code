@@ -462,7 +462,8 @@ describe("EnvironmentProviderSettings instance removal", () => {
     };
     await setProviders([provider()]);
     await using _screen = await render(panel());
-    await expect.element(page.getByText("high", { exact: true })).toBeVisible();
+    // The other presets' default workers show an effort too.
+    await expect.element(page.getByText("high", { exact: true }).first()).toBeVisible();
     await expect
       .element(page.getByRole("button", { name: "Easy", exact: true }))
       .toHaveTextContent("missing-worker");

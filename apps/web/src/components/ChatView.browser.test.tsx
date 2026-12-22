@@ -1,4 +1,3 @@
-import "~/index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -171,6 +170,15 @@ it("a new draft does not load its reserved thread before the server lists it", a
 
 it("a first New worktree send reaches launch while Git status is pending", async () => {
   using _environment = installFakeEnvironment([]);
+  using _refs = answerRpc(WS_METHODS.vcsListRefs, () =>
+    Effect.succeed({
+      refs: [],
+      isRepo: true,
+      hasPrimaryRemote: false,
+      nextCursor: null,
+      totalCount: 0,
+    }),
+  );
   using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
     Effect.succeed({ commands: [] }),
   );
@@ -664,6 +672,8 @@ it("Escape in the empty composer shows Stop as Stopping, like a click", async ()
 });
 
 it("routes a turn from the model picker without inserting instructions in chat", async () => {
+  // Only here: at phone width the stylesheet folds the composer the other tests type in.
+  await import("~/index.css");
   await page.viewport(1400, 900);
   const thread = threadWithHistory("router-select", 1);
   const pin = { instanceId: "codex", model: "gpt-5.5" };

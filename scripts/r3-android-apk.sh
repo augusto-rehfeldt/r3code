@@ -16,8 +16,8 @@ if [[ "${1:-}" == --update ]]; then update=1; shift; fi
 out="$(realpath -m "${1:?output path}")"
 cd "$(dirname "$0")/.."
 
-# Upstream publishes these public client settings for source builds; without them the app has no T3
-# Connect sign-in, and only direct links work.
+# Upstream's public client settings. r3-rebrand.ts makes the app ignore them, but they are part of
+# the runtime version, so installed APKs only take updates built with them.
 [[ -f .env ]] || cp .env.example .env
 if [[ -n "${R3_MOBILE_UPDATE_URL:-}" ]]; then
   cp "${R3_MOBILE_UPDATE_CERTIFICATE:?}" apps/mobile/r3-updates.pem
