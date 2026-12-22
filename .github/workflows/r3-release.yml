@@ -17,12 +17,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - channel: stable
-            version: "0.1.160065"
-            tag: v0.1.160065
           - channel: nightly
-            version: "0.1.17-nightly.20261220.65"
-            tag: v0.1.17-nightly.20261220.65
+            version: "0.1.18-nightly.20261222.66"
+            tag: v0.1.18-nightly.20261222.66
     name: Build ${{ matrix.channel }} ${{ matrix.version }}
     # Cross-built on Linux like upstream's Windows release. A native Windows build also
     # generates the server bytecode cache, whose files exceed the packaged payload limit.
@@ -114,7 +111,7 @@ jobs:
             echo
             echo "R3 Code is an unofficial fork based on the T3 Code source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc."
             echo
-            echo "Includes worker usage-limit indicators, model switching, Codex quota recovery and Antigravity background command tracking."
+            echo "Includes the latest upstream changes, automatic worker routing that skips models at their usage limit, staged updates that survive a locked app, and the server side of the R3 Code Android app."
             echo
             echo "Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
           } > "$notes"
