@@ -537,6 +537,7 @@ const openRunningCommand = Effect.fn("openRunningCommand")(function* (
     readonly agentVersion?: string;
     readonly holdsFirstPrompt?: boolean;
     readonly initialToolCalls?: ReadonlyArray<EffectAcpSchema.SessionUpdate>;
+    readonly supportsNativeGoals?: boolean;
     readonly skipInitialReply?: boolean;
     readonly skipInitialUsage?: boolean;
     readonly hasPendingReply?: () => Effect.Effect<boolean>;
@@ -563,6 +564,7 @@ const openRunningCommand = Effect.fn("openRunningCommand")(function* (
   }> = [];
 
   const agy = yield* openAgyHarness({
+    supportsNativeGoals: Effect.succeed(options.supportsNativeGoals ?? false),
     ...(options.profileDirectory ? { profileDirectory: options.profileDirectory } : {}),
     ...(options.agentVersion ? { agentVersion: options.agentVersion } : {}),
     ...(options.hasPendingReply
@@ -1903,8 +1905,8 @@ describe("AntigravityAdapter work after the prompt ends", () => {
     }).pipe(Effect.provide(layerSession)),
   );
 
-  it.effect.each(["before", "after"])(
-    "clears a handed-off command finishing %s settlement",
+  it.effect.each(["before", "after", "timeout", "release"])(
+    "clears a handed-off command and its goal (%s)",
     (when) =>
       Effect.gen(function* () {
         const early = when === "before";
@@ -1919,6 +1921,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
         const agy = yield* openRunningCommand(
           {},
           {
+            supportsNativeGoals: true,
             initialToolCalls: [
               {
                 sessionUpdate: "tool_call",
@@ -1935,7 +1938,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
             ],
           },
         );
-        yield* agy.thread.turn("chart");
+        yield* agy.thread.turn("/goal Build the chart");
         const listed = () =>
           agy.harness
             .eventsOf("provider_thread.updated")
@@ -1945,15 +1948,30 @@ describe("AntigravityAdapter work after the prompt ends", () => {
         if (!early) {
           assert.isTrue(listed());
           const before = agy.harness.eventsOf("provider_thread.updated").at(-1);
-          yield* agy.send(finish);
+          assert.equal(before?.providerThread.goal?.status, "active");
+          if (when === "timeout") {
+            yield* TestClock.adjust("30 minutes");
+          } else if (when === "release") {
+            const result = yield* agy.harness.session.awaitBackgroundTasks!({
+              providerThread: agy.thread.currentProviderThread(),
+              taskIds: [taskId],
+              awaited: false,
+            });
+            assert.deepEqual(result.matched, [taskId]);
+          } else {
+            yield* agy.send(finish);
+          }
           yield* agy.harness.awaitEventOf(
             "provider_thread.updated",
             (event) =>
-              event !== before && event.providerThread.pendingBackgroundTasks?.length === 0,
+              event !== before &&
+              event.providerThread.pendingBackgroundTasks?.length === 0 &&
+              event.providerThread.goal === null,
             "handed-off command cleared",
           );
         }
         assert.isFalse(listed());
+        assert.isNull(agy.harness.eventsOf("provider_thread.updated").at(-1)?.providerThread.goal);
       }).pipe(Effect.provide(layerSession)),
   );
 
