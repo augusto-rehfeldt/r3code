@@ -3800,6 +3800,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             providerThread: refreshed,
           });
         });
+        const refreshHandedOffCommands = Effect.fnUntraced(function* (sessionId: string) {
+          if (sessionId !== (yield* Ref.get(activeSessionId))) return;
+          yield* refreshSettledBackgroundRoster(sessionId);
+          yield* refreshSettledGoal(sessionId);
+        });
         // Drops specific finished detached awaited commands from a settled thread's roster when
         // no wake turn will run to clear them, preserving still-running or separately-waking work.
         const reconcileSettledDetachedAwaitedTasks = Effect.fnUntraced(function* (
@@ -7984,7 +7989,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 next.delete(taskId);
                 return next;
               });
-              yield* refreshSettledBackgroundRoster(notification.sessionId);
+              yield* refreshHandedOffCommands(notification.sessionId);
             }
           }
           if (
@@ -10884,33 +10889,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   return [removed, next] as const;
                 });
                 if (!expired) return;
-                const active = yield* Ref.get(activeTurn);
-                if (
-                  active !== null &&
-                  !active.finalized &&
-                  active.nativeThreadId === nativeThreadId
-                )
-                  return;
-                const previous = (yield* Ref.get(providerThreadByNativeSessionId)).get(
-                  nativeThreadId,
-                );
-                if (previous === undefined) return;
-                const pendingBackgroundTasks = yield* currentBackgroundTasks(nativeThreadId);
-                if (Equal.equals(previous.pendingBackgroundTasks ?? [], pendingBackgroundTasks))
-                  return;
-                const refreshed: OrchestrationV2ProviderThread = {
-                  ...previous,
-                  pendingBackgroundTasks,
-                  updatedAt: yield* DateTime.now,
-                };
-                yield* Ref.update(providerThreadByNativeSessionId, (current) =>
-                  new Map(current).set(nativeThreadId, refreshed),
-                );
-                yield* emitProviderEvent({
-                  type: "provider_thread.updated",
-                  driver,
-                  providerThread: refreshed,
-                });
+                yield* refreshHandedOffCommands(nativeThreadId);
               }).pipe(Effect.forkIn(sessionScope), Effect.asVoid);
             }
           } else if (settledStatus !== "completed" || directStopQuarantine) {
@@ -13472,27 +13451,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       return [matchedIds, matchedIds.length > 0 ? next : current] as const;
                     });
                     if (removed.length > 0) {
-                      if (context === null || context.finalized) {
-                        const previous = (yield* Ref.get(providerThreadByNativeSessionId)).get(
-                          nativeId,
-                        );
-                        if (previous !== undefined) {
-                          const pendingBackgroundTasks = yield* currentBackgroundTasks(nativeId);
-                          const refreshed: OrchestrationV2ProviderThread = {
-                            ...previous,
-                            pendingBackgroundTasks,
-                            updatedAt: yield* DateTime.now,
-                          };
-                          yield* Ref.update(providerThreadByNativeSessionId, (current) =>
-                            new Map(current).set(nativeId, refreshed),
-                          );
-                          yield* emitProviderEvent({
-                            type: "provider_thread.updated",
-                            driver,
-                            providerThread: refreshed,
-                          });
-                        }
-                      }
+                      yield* refreshHandedOffCommands(nativeId);
                       return { matched: removed };
                     }
                   }
