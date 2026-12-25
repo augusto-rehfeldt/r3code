@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { nextScheduledRunByThread } from "@t3tools/client-runtime/state/thread-status";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentPresentations } from "./presentation";

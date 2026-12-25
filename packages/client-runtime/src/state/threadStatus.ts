@@ -1,4 +1,5 @@
-import type { ScheduledTask, ThreadId } from "@t3tools/contracts";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSettled.ts";

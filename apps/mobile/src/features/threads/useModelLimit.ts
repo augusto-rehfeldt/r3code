@@ -1,5 +1,5 @@
 import { subscribeUsageResets } from "@t3tools/client-runtime/clock";
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore } from "react";

@@ -1,13 +1,9 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  PREVIEW_RESTORE_HISTORY_SRC,
-  ThreadId,
-  type ClientSettings,
-  type DesktopPreviewBridge,
-  type PreviewSessionSnapshot,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopPreviewBridge } from "@t3tools/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
+import { PREVIEW_RESTORE_HISTORY_SRC } from "@t3tools/contracts/preview";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, fakeTimers, render } from "../../test/render";

@@ -1,4 +1,6 @@
-import { CALM_HOST_PRESSURE, ThreadId, type ServerConfig } from "@t3tools/contracts";
+import { CALM_HOST_PRESSURE } from "@t3tools/contracts/resourceTelemetry";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 import { expect, it } from "vite-plus/test";
 import { applyServerConfigProjection } from "./serverConfigProjection.ts";

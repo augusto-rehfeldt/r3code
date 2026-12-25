@@ -1,8 +1,6 @@
-import {
-  ProviderDriverKind,
-  type OrchestrationV2ProviderCapabilities,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { AcpProviderCapabilities } from "@t3tools/provider-acp/server/capabilities";
 
 export const COMMAND_CODE_DRIVER_KIND = ProviderDriverKind.make("commandCode");

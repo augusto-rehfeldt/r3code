@@ -2,7 +2,7 @@
 import * as NodePath from "node:path";
 import * as NodeV8 from "node:v8";
 
-import { ServerHeapSnapshotError, type ServerHeapSnapshotResult } from "@t3tools/contracts";
+import { ServerHeapSnapshotError, type ServerHeapSnapshotResult } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

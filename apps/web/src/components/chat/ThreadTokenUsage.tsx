@@ -1,11 +1,8 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type {
-  EnvironmentId,
-  OrchestrationV2Subagent,
-  ProviderDriverKind,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { formatPercent, formatUsd } from "@t3tools/shared/usageFormat";
 import { T, useGT } from "gt-react";
 import * as Schema from "effect/Schema";

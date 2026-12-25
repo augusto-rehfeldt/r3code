@@ -25,16 +25,16 @@ import {
   type PendingBackgroundWorkItem,
 } from "@t3tools/client-runtime/state/thread-execution";
 import { subagentRequest, threadFamilyRead } from "@t3tools/client-runtime/state/threads";
-import {
-  AuthOrchestrationOperateScope,
-  type OrchestrationV2PendingBackgroundTask,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2ThreadShell,
-  type ProviderInstanceId,
-  type ScopedThreadRef,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { createModelSelection, normalizeSelectionOptions } from "@t3tools/shared/model";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { LegendList } from "@legendapp/list/react";
@@ -486,11 +486,10 @@ function SubagentRowItem(props: {
     childThreadId,
     rawSubagent ?? subagent,
   );
-
-  const childSelection =
-    subagent?.origin === "app_owned" ? childShell?.modelSelection : subagent?.modelSelection;
+  const metadataSelection =
+    subagent?.modelSelection ?? (subagent?.model?.trim() ? undefined : childShell?.modelSelection);
   const providerInstanceId =
-    childSelection?.instanceId ?? subagent?.providerInstanceId ?? childShell?.providerInstanceId;
+    metadataSelection?.instanceId ?? subagent?.providerInstanceId ?? childShell?.providerInstanceId;
   const provider =
     providerInstanceId !== undefined
       ? ctx.providersByInstanceId.get(providerInstanceId)
@@ -500,7 +499,7 @@ function SubagentRowItem(props: {
   const metadata = resolveSubagentMetadata(
     {
       model: subagent?.model ?? null,
-      modelSelection: childSelection ?? (subagent?.model ? undefined : childShell?.modelSelection),
+      modelSelection: metadataSelection,
       provider,
       parentThread: ctx.currentThread,
       childThread: childShell,
@@ -753,7 +752,7 @@ function SubagentRowItem(props: {
                 model={subagent.model ?? null}
                 providerInstanceId={providerInstanceId}
                 origin={subagent.origin}
-                modelSelection={childSelection}
+                modelSelection={metadataSelection}
                 provider={provider}
                 providers={ctx.providers}
                 driver={driver}

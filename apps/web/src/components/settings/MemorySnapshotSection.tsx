@@ -3,12 +3,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthDiagnosticsReadScope,
-  AuthEnvironmentMaintainScope,
-  type DesktopHeapSnapshotOutcome,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthDiagnosticsReadScope, AuthEnvironmentMaintainScope } from "@t3tools/contracts/auth";
+import { type DesktopHeapSnapshotOutcome } from "@t3tools/contracts/ipc";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { AlertTriangleIcon, FolderOpenIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, useMessages } from "gt-react";

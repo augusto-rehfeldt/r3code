@@ -8,7 +8,7 @@ import {
   usageLimitDisplayPercent,
   providersWithLimits,
 } from "@t3tools/shared/usageLimits";
-import type { ServerProviderUsageLimits } from "@t3tools/contracts";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
 import { formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Schema } from "effect";
 import { Atom } from "effect/reactivity";

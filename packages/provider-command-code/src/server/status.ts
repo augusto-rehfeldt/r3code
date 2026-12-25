@@ -1,11 +1,7 @@
 import * as NodeOS from "node:os";
 
-import {
-  type ModelCapabilities,
-  type ProviderOptionDescriptor,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import { type ModelCapabilities, type ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type ServerProviderAuth, type ServerProviderModel } from "@t3tools/contracts/server";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { createModelCapabilities } from "@t3tools/shared/model";

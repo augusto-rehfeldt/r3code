@@ -1,13 +1,6 @@
-import {
-  AuthSettingsWriteScope,
-  CUSTOM_WORKER_PRESET_NAME_MAX_CHARS,
-  MAX_CUSTOM_WORKER_PRESETS,
-  type CustomWorkerPreset,
-  type DelegationTiers,
-  type ServerProvider,
-  type ServerSettings,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { CUSTOM_WORKER_PRESET_NAME_MAX_CHARS, MAX_CUSTOM_WORKER_PRESETS, type CustomWorkerPreset, type DelegationTiers, type ServerSettings, type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import {
   availableWorkerProviders,
   BUILTIN_WORKER_PRESETS,

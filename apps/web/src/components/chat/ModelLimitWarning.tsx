@@ -1,8 +1,5 @@
-import type {
-  OrchestrationV2ThreadShell,
-  OrchestrationV2TurnItemStatus,
-  ServerProvider,
-} from "@t3tools/contracts";
+import type { OrchestrationV2ThreadShell, OrchestrationV2TurnItemStatus } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { subscribeUsageResets } from "@t3tools/client-runtime/clock";
 import {
   resolveSubagentUsageLimit,

@@ -1,4 +1,6 @@
-import type { ProviderDriverKind, ThreadId, UsageModelRate } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { UsageModelRate } from "@t3tools/contracts/usage";
 import { formatModelSlugName } from "@t3tools/shared/model";
 
 import { keptProviderTurns } from "./contextWindow.ts";

@@ -15,7 +15,9 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Switch } from "../ui/switch";
 import { Link } from "@tanstack/react-router";
 import { Button } from "../ui/button";
-import type { DelegationMode, EnvironmentId, ServerSettings } from "@t3tools/contracts";
+import type { DelegationMode } from "@t3tools/contracts/composerContext";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 import {
   getClientSettings,

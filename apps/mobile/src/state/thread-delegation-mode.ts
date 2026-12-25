@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveDelegationMode } from "@t3tools/shared/delegationRouter";
-import type { DelegationMode, EnvironmentId } from "@t3tools/contracts";
+import type { DelegationMode } from "@t3tools/contracts/composerContext";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { AsyncResult } from "effect/reactivity";
 
 import { appAtomRegistry } from "./atom-registry";

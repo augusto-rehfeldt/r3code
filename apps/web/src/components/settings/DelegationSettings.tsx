@@ -1,12 +1,8 @@
 import { useLocation } from "@tanstack/react-router";
-import {
-  CUSTOM_WORKER_PRESET_NAME_MAX_CHARS,
-  MAX_CUSTOM_WORKER_PRESETS,
-  ProviderDriverKind,
-  type DelegationTiers,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { CUSTOM_WORKER_PRESET_NAME_MAX_CHARS, MAX_CUSTOM_WORKER_PRESETS, type DelegationTiers } from "@t3tools/contracts/settings";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import {
   BUILTIN_WORKER_PRESETS,
   createCustomWorkerPresetId,

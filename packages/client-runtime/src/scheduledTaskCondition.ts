@@ -1,4 +1,4 @@
-import { reportedScheduledRunStatus, type ScheduledTask } from "@t3tools/contracts";
+import { reportedScheduledRunStatus, type ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { type M, msg, mSource } from "gt-i18n";
 
 /**

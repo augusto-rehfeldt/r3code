@@ -6,19 +6,18 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
-  ChatFileAttachment,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationV2TurnItem,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunId,
-  type RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import { makeAcpAdapter, type AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import {
@@ -1904,6 +1903,60 @@ describe("AntigravityAdapter work after the prompt ends", () => {
     }).pipe(Effect.provide(layerSession)),
   );
 
+  it.effect.each(["before", "after"])(
+    "clears a handed-off command finishing %s settlement",
+    (when) =>
+      Effect.gen(function* () {
+        const early = when === "before";
+        const taskId = "conv-1/task-282";
+        const finish = {
+          sessionUpdate: "user_message_chunk",
+          content: {
+            type: "text",
+            text: `[Message] sender=${taskId} content=Task id "${taskId}" finished with result:`,
+          },
+        } as const;
+        const agy = yield* openRunningCommand(
+          {},
+          {
+            initialToolCalls: [
+              {
+                sessionUpdate: "tool_call",
+                toolCallId: "call_build",
+                kind: "execute",
+                title: "Run command",
+                status: "completed",
+                rawInput: { CommandLine: "npm run check", IsDaemon: false },
+                rawOutput: {
+                  output: `Tool is running as a background task with task id: ${taskId}`,
+                },
+              },
+              ...(early ? [finish] : []),
+            ],
+          },
+        );
+        yield* agy.thread.turn("chart");
+        const listed = () =>
+          agy.harness
+            .eventsOf("provider_thread.updated")
+            .at(-1)
+            ?.providerThread.pendingBackgroundTasks?.some((task) => task.taskId === taskId) ??
+          false;
+        if (!early) {
+          assert.isTrue(listed());
+          const before = agy.harness.eventsOf("provider_thread.updated").at(-1);
+          yield* agy.send(finish);
+          yield* agy.harness.awaitEventOf(
+            "provider_thread.updated",
+            (event) =>
+              event !== before && event.providerThread.pendingBackgroundTasks?.length === 0,
+            "handed-off command cleared",
+          );
+        }
+        assert.isFalse(listed());
+      }).pipe(Effect.provide(layerSession)),
+  );
+
   it.effect("settles a silent background command after the post-settle hold timeout", () =>
     Effect.gen(function* () {
       const agy = yield* openRunningCommand({ WaitMsBeforeAsync: 10000 });
@@ -1923,6 +1976,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
       assert.equal(commandStatus(), "running");
       // Its exit may never be reported, so it must not pin the session or block worktree switches.
       assert.isFalse(yield* agy.harness.session.hasPendingBackgroundWork!);
+      assert.isTrue(yield* agy.harness.session.hasRunningDetachedCommand!);
       yield* agy.send(u.cmdDone(agy.command));
       yield* agy.harness.awaitEventOf(
         "turn_item.updated",
@@ -1930,6 +1984,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
           e.turnItem.nativeItemRef?.nativeId === agy.command.toolCallId &&
           e.turnItem.status === "completed",
       );
+      assert.isFalse(yield* agy.harness.session.hasRunningDetachedCommand!);
     }).pipe(Effect.provide(layerSession)),
   );
 
@@ -2415,6 +2470,17 @@ describe("AntigravityAdapter work after the prompt ends", () => {
         const steerAnswer = "It reads config/prod.yaml, falling back to config/default.yaml.";
         yield* agy.send(u.msg(steerAnswer));
         yield* agy.send(AGY_USAGE);
+        // A background subagent's approved tool call must not reopen the finished reply.
+        yield* agy.controller().requestPermission({
+          sessionId: SESSION_ID,
+          toolCall: {
+            toolCallId: "11111111-1111-4111-8111-111111111111:call_read",
+            kind: "read",
+            title: "Read config.yaml",
+            status: "pending",
+          },
+          options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
+        });
         const secondSteerId = MessageId.make("steer-2");
         yield* turn.steer("And which port does it use?", { messageId: secondSteerId });
         const secondSteerAnswer = "It listens on port 8080.";

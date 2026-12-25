@@ -8,7 +8,7 @@ import * as NodeURL from "node:url";
 import type {
   OrchestrationV2NativeChildStep,
   OrchestrationV2NativeChildWork,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import type {
   AcpPromptBackgroundActivity,
   AcpSubagentTranscriptEntry,
@@ -1525,7 +1525,7 @@ const recordedSince = (step: TranscriptStep, agentStartedAt: number) => {
  * and the task sends it itself, so the sender is the task id. The result text after it can quote
  * anything.
  */
-function finishedBackgroundTask(content: string) {
+export function finishedBackgroundTask(content: string) {
   const start = content.startsWith("[Message] ") ? 0 : content.indexOf("\n[Message] ") + 1;
   if (start === 0 && !content.startsWith("[Message] ")) return undefined;
   const end = content.indexOf("\n", start);

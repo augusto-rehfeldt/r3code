@@ -13,12 +13,9 @@ import {
   tokenTotal,
 } from "@t3tools/client-runtime/state/thread-token-usage";
 import { createThreadUsageSourceAtoms } from "@t3tools/client-runtime/state/thread-usage-sources";
-import {
-  PROVIDER_DISPLAY_NAMES,
-  type EnvironmentId,
-  type ProviderDriverKind,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
 import { T, useGT } from "gt-react-native";
 import { View } from "react-native";

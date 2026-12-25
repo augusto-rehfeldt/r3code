@@ -1,14 +1,7 @@
-import {
-  WORKER_PRESET_ID_MAX_CHARS,
-  type BuiltinDelegationMode,
-  type CustomWorkerPreset,
-  type DelegationMode,
-  type DelegationTiers,
-  type OrchestratorMcpDelegateTaskInput,
-  type OrchestratorMcpTarget,
-  type ServerProvider,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { WORKER_PRESET_ID_MAX_CHARS, type BuiltinDelegationMode, type DelegationMode } from "@t3tools/contracts/composerContext";
+import { type CustomWorkerPreset, type DelegationTiers, type ServerSettings } from "@t3tools/contracts/settings";
+import { type OrchestratorMcpDelegateTaskInput, type OrchestratorMcpTarget } from "@t3tools/contracts/orchestratorMcp";
+import { type ServerProvider } from "@t3tools/contracts/server";
 
 type Route = NonNullable<OrchestratorMcpDelegateTaskInput["router"]>;
 

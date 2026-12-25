@@ -1,4 +1,5 @@
-import type { DelegationMode, ServerSettings } from "@t3tools/contracts";
+import type { DelegationMode } from "@t3tools/contracts/composerContext";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { BUILTIN_WORKER_PRESETS, customWorkerPresets } from "@t3tools/shared/delegationRouter";
 import { useGT } from "gt-react-native";
 

@@ -22,16 +22,12 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
-import {
-  type ContextMenuItem,
-  type EnvironmentId,
-  type ProjectId,
-  type ResolvedKeybindingsConfig,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   effectiveSnoozed,
   hasUnseenRunFailure,
@@ -1561,7 +1557,7 @@ export function threadGroupDestinations(input: {
 
 export function resourceGroup(
   status: ThreadListStatus,
-  report: Pick<import("@t3tools/contracts").ResourceWait, "reason" | "since"> | undefined,
+  report: Pick<import("@t3tools/contracts/resourceTelemetry").ResourceWait, "reason" | "since"> | undefined,
   runStarted: number,
 ) {
   if (status === "approval" || status === "input" || status === "request" || status === "action")
