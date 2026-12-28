@@ -113,32 +113,27 @@ function PresetOptions({
       { instance: (typeof entries)[number] | undefined; name: string; slug: string }
     >();
     const difficulties = ["trivial", "easy", "medium", "hard", "expert"] as const;
-    const reviewDifficulty = difficulties.find((tier) => tier !== "expert" && !pins[tier]);
-    for (const tier of [...difficulties, "review"] as const) {
-      if (tier === "review" && !pins.review && !reviewDifficulty) continue;
-      const pin = pins[tier];
-      const target = pin
-        ? undefined
-        : routeDelegation(
-            {
-              mode: fallback,
-              difficulty: tier === "review" ? (reviewDifficulty ?? "medium") : tier,
-            },
-            tier === "review" ? "review" : undefined,
-            available,
-            preferred,
-          );
-      const id = pin?.instanceId ?? target?.providerInstanceId;
-      const slug = pin?.model ?? target?.model;
-      const instance = entries.find((entry) => entry.instanceId === id);
-      const model = available
-        .find((provider) => provider.instanceId === id)
-        ?.models.find((entry) => entry.slug === slug);
-      models.set(model ? JSON.stringify([id, slug]) : "unavailable", {
-        instance: model ? instance : undefined,
-        slug: model?.slug ?? "",
-        name: model?.name ?? gt`Unavailable`,
-      });
+    for (const difficulty of difficulties) {
+      for (const role of [undefined, "review"] as const) {
+        const target = routeDelegation(
+          { mode: fallback, difficulty },
+          role,
+          available,
+          preferred,
+          pins,
+        );
+        const id = target?.providerInstanceId;
+        const slug = target?.model;
+        const instance = entries.find((entry) => entry.instanceId === id);
+        const model = available
+          .find((provider) => provider.instanceId === id)
+          ?.models.find((entry) => entry.slug === slug);
+        models.set(model ? JSON.stringify([id, slug]) : "unavailable", {
+          instance: model ? instance : undefined,
+          slug: model?.slug ?? "",
+          name: model?.name ?? gt`Unavailable`,
+        });
+      }
     }
     const label = labels[preset] ?? preset;
     return (

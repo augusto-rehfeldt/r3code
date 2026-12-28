@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
     isElectron: true,
     update: null as DesktopUpdateState | null,
     hasUpdates: false,
+    providerOffers: [] as string[],
     rows: [] as ReadonlyArray<UpdateEverythingRow>,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -58,10 +59,12 @@ vi.mock("./useUpdateEverything", async () => {
         hasUpdates: mocks.hasUpdates,
         summary: "Update everything",
         version: null,
-        providerCount: 0,
+        providerCount: mocks.providerOffers.length,
+        providerOffers: mocks.providerOffers,
         rows: mocks.rows,
         machines: [],
         restarts: [],
+        uncheckedProvidersNote: null,
       };
     },
   };
@@ -104,9 +107,51 @@ function setup(
   mocks.update = update;
   mocks.hasUpdates = hasUpdates;
   mocks.rows = rows;
+  mocks.providerOffers = [];
 }
 
 describe("SidebarUpdatePill update everything", () => {
+  it("prompts once per new provider release and keeps cancellation effective", async () => {
+    const current: DesktopUpdateState = {
+      ...nightlyUpdate([]),
+      status: "up-to-date",
+      availableVersion: null,
+    };
+    const checkForUpdate = vi.fn(async () => ({ checked: true, state: current }));
+    using _bridge = stubGlobal("desktopBridge", { checkForUpdate });
+    setup(current, {
+      hasUpdates: true,
+      rows: [
+        {
+          environmentId: null,
+          label: "Local",
+          app: null,
+          skipped: null,
+          providers: ["Codex 1 → 2"],
+        },
+      ],
+    });
+    const key = crypto.randomUUID();
+    mocks.providerOffers = [key];
+    await using screen = await render(<SidebarUpdatePill />);
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    await expect.element(page.getByText("Codex 1 → 2")).toBeVisible();
+    expect(checkForUpdate).toHaveBeenCalledOnce();
+    expect(
+      document.querySelector(
+        '[data-slot="alert-dialog-title"] [aria-hidden="true"] svg.lucide-circle-arrow-up',
+      ),
+    ).not.toBeNull();
+    await expect.element(cancel).toBeVisible();
+    await userEvent.click(cancel);
+    mocks.notify();
+    await expect.element(cancel).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Update everything" })).toBeVisible();
+    mocks.providerOffers = [key, crypto.randomUUID()];
+    mocks.notify();
+    await expect.element(cancel).toBeVisible();
+  });
+
   it("checks this app too when it has no update on offer", async () => {
     const upToDate: DesktopUpdateState = {
       ...nightlyUpdate([]),
@@ -217,8 +262,8 @@ describe("SidebarUpdatePill install", () => {
 
 describe("SidebarChromeFooter at the narrowest sidebar", () => {
   it.each([
-    ["one update button", "up-to-date", 5],
-    ["the manual update notice and Update everything", "manual", 6],
+    ["one update button", "up-to-date", 6],
+    ["the manual update notice and Update everything", "manual", 7],
   ] as const)("keeps every button inside with %s", async (_, status, count) => {
     await page.viewport(1280, 800);
     setup({ ...nightlyUpdate([]), status }, { hasUpdates: true });

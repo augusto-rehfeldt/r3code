@@ -1,3 +1,7 @@
+import {
+  DesktopUpdateStatusIcon,
+  type DesktopUpdateStatusIconState,
+} from "./DesktopUpdateStatusIcon";
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
@@ -62,11 +66,13 @@ function ReleaseLink({
 
 export function SidebarUpdateReleaseNotes({
   embedded = false,
+  iconStatus,
   shell,
   state,
 }: {
   /** Inside a dialog that already scrolls and sets the width. */
   readonly embedded?: boolean;
+  readonly iconStatus?: DesktopUpdateStatusIconState;
   readonly shell: DesktopUpdateShell | undefined;
   readonly state: DesktopUpdateState;
 }) {
@@ -86,7 +92,17 @@ export function SidebarUpdateReleaseNotes({
       )}
     >
       <div className={cn("shrink-0", !embedded && "px-1")}>
-        <div className="text-sm leading-5 font-medium">{getDesktopUpdateCardTitle(state, m)}</div>
+        <div className="flex items-center gap-2 text-sm leading-5 font-medium">
+          {iconStatus && (
+            <span aria-hidden="true" className="shrink-0">
+              <DesktopUpdateStatusIcon
+                status={iconStatus}
+                downloadPercent={state.downloadPercent ?? null}
+              />
+            </span>
+          )}
+          {getDesktopUpdateCardTitle(state, m)}
+        </div>
         {version ? (
           <div className="mt-0.5 text-xs leading-4 text-muted-foreground">
             {releasedAt ? `${version} · ${formatReleaseAge(releasedAt, m)}` : version}

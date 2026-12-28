@@ -1,3 +1,4 @@
+import { DesktopUpdateStatusIcon } from "./DesktopUpdateStatusIcon";
 import { useAtomValue } from "@effect/atom-react";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
@@ -15,6 +16,7 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from "../ui/alert-dialog";
+import { ServerUpdateErrorText } from "../ServerUpdateAction";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { MiddleTruncate } from "../ui/middle-truncate";
@@ -141,21 +143,26 @@ function UpdateEverythingDialogContent({
   return (
     <>
       <AlertDialogHeader className="shrink-0">
-        <AlertDialogTitle>
-          {title ??
-            (updating.length === 0
-              ? checking
-                ? gt`Checking for updates…`
-                : skipped.length > 0
-                  ? gt`Nothing to update`
-                  : gt`Up to date`
-              : gt`${plural(
-                  { count: updating.length },
-                  {
-                    one: part`Update ${{ count: updating.length }} machine?`,
-                    other: part`Update ${{ count: updating.length }} machines?`,
-                  },
-                )}`)}
+        <AlertDialogTitle className="flex items-center gap-2">
+          <span aria-hidden="true" className="shrink-0">
+            <DesktopUpdateStatusIcon status="everything" />
+          </span>
+          <span>
+            {title ??
+              (updating.length === 0
+                ? checking
+                  ? gt`Checking for updates…`
+                  : skipped.length > 0
+                    ? gt`Nothing to update`
+                    : gt`Up to date`
+                : gt`${plural(
+                    { count: updating.length },
+                    {
+                      one: part`Update ${{ count: updating.length }} machine?`,
+                      other: part`Update ${{ count: updating.length }} machines?`,
+                    },
+                  )}`)}
+          </span>
         </AlertDialogTitle>
         {!hasNothingToUpdate ? (
           <AlertDialogDescription>
@@ -192,7 +199,7 @@ function UpdateEverythingDialogContent({
         <ScrollArea scrollFade>
           <div className="flex flex-col gap-3 px-6 pb-4">
             {notes.map((note) => (
-              <p key={note} className="text-muted-foreground text-sm">
+              <p key={note} className="text-muted-foreground text-sm wrap-anywhere">
                 {note}
               </p>
             ))}
@@ -274,7 +281,9 @@ function UpdateEverythingDialogContent({
                         <span className="max-w-32 min-w-0">
                           <MiddleTruncate value={row.label} />
                         </span>
-                        <span className="wrap-anywhere">{row.skipped}</span>
+                        <span className="wrap-anywhere">
+                          <ServerUpdateErrorText message={row.skipped ?? ""} />
+                        </span>
                       </Fragment>
                     ))}
                   </div>

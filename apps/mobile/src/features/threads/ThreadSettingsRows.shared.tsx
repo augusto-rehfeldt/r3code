@@ -51,6 +51,7 @@ export function ModelRowContent(
           props.showProvider ? props.option.providerLabel : null,
           props.option.subtitle,
           props.limit,
+          props.option.notice,
         ]
           .filter(Boolean)
           .join(", ")}
@@ -134,6 +135,9 @@ export function ModelRowContent(
             <Text className="text-xs text-status-warning" numberOfLines={2}>
               {props.limit}
             </Text>
+          ) : null}
+          {props.option.notice ? (
+            <Text className="text-xs text-foreground-muted">{props.option.notice}</Text>
           ) : null}
         </View>
         {props.trailingSelection}

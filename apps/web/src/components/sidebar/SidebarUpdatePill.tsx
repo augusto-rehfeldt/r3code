@@ -6,7 +6,15 @@ import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
 import * as Schema from "effect/Schema";
 import { ArrowUpCircleIcon, TriangleAlertIcon } from "lucide-react";
 import { getMessages, type M, msg, T, useGT, useMessages } from "gt-react";
-import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useId,
+  useRef,
+  useState,
+  useEffect,
+  useEffectEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -360,7 +368,10 @@ function SidebarUpdateControl() {
   );
   const checkProviderUpdates = useCheckProviderUpdates();
   const providerCheckFailed = useAtomValue(providerUpdateCheckFailedAtom);
-  const runsEverything = everything.hasUpdates && !isDownloading;
+  // With nothing else to update, the button still opens the dialog that says why a server is behind.
+  const showsRefusalOnly =
+    everything.hasRefusedServer && !everything.hasUpdates && action === "none";
+  const runsEverything = (everything.hasUpdates || showsRefusalOnly) && !isDownloading;
   // A local update alone still confirms through the dialog when it would leave servers behind.
   const confirmsEverything =
     runsEverything ||
@@ -386,7 +397,9 @@ function SidebarUpdateControl() {
       ? getDesktopUpdateIdleTooltip(state, updatesDenial, messages)
       : null;
   const tooltip = runsEverything
-    ? everything.summary
+    ? showsRefusalOnly
+      ? gt`Update available`
+      : everything.summary
     : showUpdateDetails
       ? state
         ? getDesktopUpdateButtonTooltip(state, messages)
@@ -415,24 +428,54 @@ function SidebarUpdateControl() {
     setReleaseNotesOpen(showReleaseNotesPopover && releaseNotesTriggerFocusVisible);
   }
 
+  const [seenOffers, rememberOffers] = useLocalStorage(
+    "r3:provider-update-offers",
+    [] as readonly string[],
+    Schema.Array(Schema.String),
+  );
+  const openUpdateDialog = () => {
+    const bridge = window.desktopBridge;
+    // A screen reader's press can move focus to the dialog without Base UI closing the popover.
+    setReleaseNotesOpen(false);
+    setIsConfirmingEverything(true);
+    // Machines that still cache an older latest version add their rows while the dialog is open.
+    setProviderCheck("dialog");
+    // With no app update on offer, a newer build found now adds this app's row too.
+    const appCheck =
+      bridge && action === "none" && canCheckForUpdate(state) ? bridge.checkForUpdate() : undefined;
+    void Promise.allSettled([appCheck, checkProviderUpdates({ quiet: true })]).then(() =>
+      setProviderCheck(null),
+    );
+  };
+  const promptForOffer = useEffectEvent(openUpdateDialog);
+  const offers = everything.providerOffers;
+  const prompted = useRef(new Set<string>());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Provider releases arrive asynchronously from connected environments.
+  useEffect(() => {
+    if (!runsEverything || isInteractionDisabled) return;
+    const unseen = offers.filter((key) => !seenOffers.includes(key) && !prompted.current.has(key));
+    if (unseen.length === 0) return;
+    const recent = [...new Set([...offers, ...prompted.current, ...seenOffers])].slice(
+      0,
+      Math.max(256, offers.length),
+    );
+    prompted.current = new Set(recent);
+    rememberOffers(recent);
+    if (!isConfirmingEverything) promptForOffer();
+  }, [
+    runsEverything,
+    isInteractionDisabled,
+    offers,
+    seenOffers,
+    rememberOffers,
+    isConfirmingEverything,
+  ]);
   const handleAction = async () => {
     const bridge = window.desktopBridge;
     if (isInteractionDisabled) return;
 
     if (confirmsEverything) {
-      // A screen reader's press can move focus to the dialog without Base UI closing the popover.
-      setReleaseNotesOpen(false);
-      setIsConfirmingEverything(true);
-      // Machines that still cache an older latest version add their rows while the dialog is open.
-      setProviderCheck("dialog");
-      // With no app update on offer, a newer build found now adds this app's row too.
-      const appCheck =
-        bridge && action === "none" && canCheckForUpdate(state)
-          ? bridge.checkForUpdate()
-          : undefined;
-      void Promise.allSettled([appCheck, checkProviderUpdates({ quiet: true })]).then(() =>
-        setProviderCheck(null),
-      );
+      openUpdateDialog();
       return;
     }
 
@@ -538,11 +581,12 @@ function SidebarUpdateControl() {
       serversOnly={localUpdateVersion === null}
       providerCount={everything.providerCount}
       rows={everything.rows}
-      notes={
-        manualVersion
+      notes={[
+        ...(manualVersion
           ? [gt`Update T3 Code to ${{ version: manualVersion }} manually on this machine.`]
-          : []
-      }
+          : []),
+        ...(everything.uncheckedProvidersNote === null ? [] : [everything.uncheckedProvidersNote]),
+      ]}
       releaseNotes={
         localUpdateVersion !== null && state && state.releaseNotes.length > 0 ? (
           <SidebarUpdateReleaseNotes embedded shell={window.desktopBridge} state={state} />
@@ -734,7 +778,11 @@ function SidebarUpdateControl() {
                 side="top"
                 tooltipStyle
               >
-                <SidebarUpdateReleaseNotes shell={window.desktopBridge} state={state} />
+                <SidebarUpdateReleaseNotes
+                  iconStatus={iconStatus}
+                  shell={window.desktopBridge}
+                  state={state}
+                />
               </PopoverPopup>
             ) : null}
           </Popover>

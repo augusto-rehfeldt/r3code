@@ -186,7 +186,6 @@ describe("DesktopClerk", () => {
       const bridgeStorage = createClerkBridgeMock.mock.calls[0]?.[0]?.storage;
       assert.equal(await bridgeStorage.getItem("session"), "token");
       assert.deepEqual(storageMock.mock.calls, [
-        // The layer under test resolves with Effect's POSIX path, also on Windows.
         [{ path: NodePath.posix.resolve(clerkStateDir, "clerk") }],
       ]);
       assert.deepEqual(storageAdapter.getItem.mock.calls.at(-1), ["session"]);

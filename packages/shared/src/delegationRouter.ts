@@ -1,6 +1,20 @@
-import { WORKER_PRESET_ID_MAX_CHARS, type BuiltinDelegationMode, type DelegationMode } from "@t3tools/contracts/composerContext";
-import { type CustomWorkerPreset, type DelegationTiers, type ServerSettings } from "@t3tools/contracts/settings";
-import { type OrchestratorMcpDelegateTaskInput, type OrchestratorMcpTarget } from "@t3tools/contracts/orchestratorMcp";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { advertisedModel, invalidOptionSelections, withLegacyUltracodeEffort } from "./model.ts";
+import { exhaustedUsageWindow } from "./usageLimits.ts";
+import {
+  WORKER_PRESET_ID_MAX_CHARS,
+  type BuiltinDelegationMode,
+  type DelegationMode,
+} from "@t3tools/contracts/composerContext";
+import {
+  type CustomWorkerPreset,
+  type DelegationTiers,
+  type ServerSettings,
+} from "@t3tools/contracts/settings";
+import {
+  type OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpTarget,
+} from "@t3tools/contracts/orchestratorMcp";
 import { type ServerProvider } from "@t3tools/contracts/server";
 
 type Route = NonNullable<OrchestratorMcpDelegateTaskInput["router"]>;
@@ -192,7 +206,27 @@ export function routeDelegation(
   role: OrchestratorMcpDelegateTaskInput["role"],
   providers: readonly ServerProvider[],
   preferredInstance?: string,
+  pins: DelegationTiers = {},
+  now = Date.now(),
 ): OrchestratorMcpTarget | undefined {
+  const tiers = role === "review" ? (["review", route.difficulty] as const) : [route.difficulty];
+  const resolvePin = (pin: ModelSelection | undefined) => {
+    if (!pin) return;
+    const provider = providers.find((item) => item.instanceId === pin.instanceId);
+    if (!provider) return;
+    const entry = advertisedModel(provider, pin.model);
+    if (!entry || entry.isLegacy || exhaustedUsageWindow(provider, now, entry.slug)) return;
+    const descriptors = entry.capabilities?.optionDescriptors;
+    const options = withLegacyUltracodeEffort(descriptors, pin.options) ?? [];
+    if (invalidOptionSelections(options, descriptors).length > 0) return;
+    return { providerInstanceId: pin.instanceId, model: entry.slug, options };
+  };
+  for (const key of tiers) {
+    if (!pins[key]) continue;
+    const target = resolvePin(pins[key]) ?? resolvePin(pins.fallbacks?.[key]);
+    if (target) return target;
+  }
+
   const preferred = providers.find((provider) => provider.instanceId === preferredInstance);
   const ordered = preferred
     ? [preferred, ...providers.filter((provider) => provider !== preferred)]
@@ -204,7 +238,7 @@ export function routeDelegation(
       const entry = provider.models.find(
         (candidate) => candidate.slug === model && !candidate.isLegacy,
       );
-      if (!entry) continue;
+      if (!entry || exhaustedUsageWindow(provider, now, model)) continue;
       const reasoning = workerReasoning(entry);
       if (reasoning?.type !== "select" || !reasoning.options.some((option) => option.id === effort))
         continue;
@@ -226,6 +260,11 @@ export function routeDelegation(
         options,
       };
     }
+  }
+  for (const key of tiers) {
+    if (pins[key]) continue;
+    const target = resolvePin(pins.fallbacks?.[key]);
+    if (target) return target;
   }
   return undefined;
 }

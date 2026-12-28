@@ -1,5 +1,10 @@
+import { advertisedModel } from "@t3tools/shared/model";
 import { useLocation } from "@tanstack/react-router";
-import { CUSTOM_WORKER_PRESET_NAME_MAX_CHARS, MAX_CUSTOM_WORKER_PRESETS, type DelegationTiers } from "@t3tools/contracts/settings";
+import {
+  CUSTOM_WORKER_PRESET_NAME_MAX_CHARS,
+  MAX_CUSTOM_WORKER_PRESETS,
+  type DelegationTiers,
+} from "@t3tools/contracts/settings";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type ServerProvider } from "@t3tools/contracts/server";
@@ -350,17 +355,6 @@ export function DelegationSettings({
         ) : null}
       </SettingsRow>
       {(["trivial", "easy", "medium", "hard", "expert", "review"] as const).map((tier) => {
-        const pin = pins[tier];
-        const pinnedModel = available
-          .find((provider) => provider.instanceId === pin?.instanceId)
-          ?.models.find((model) => model.slug === pin?.model);
-        const reasoning = pinnedModel && workerReasoning(pinnedModel);
-        const effort = pin?.options?.find((option) =>
-          reasoning
-            ? option.id === reasoning.id
-            : ["reasoningEffort", "thought_level", "effort", "variant"].includes(option.id),
-        )?.value;
-        const effortLabel = effort === undefined ? gt`Default effort` : String(effort);
         const candidates = workerCandidates(fallbackMode, tier);
         const points = fallbackMode === "economy" ? economyCandidates(tier) : [];
         const preview = routeDelegation(
@@ -368,16 +362,145 @@ export function DelegationSettings({
           tier === "review" ? "review" : undefined,
           available,
         );
-        const active = pin?.instanceId ?? preview?.providerInstanceId ?? first?.instanceId;
-        const instance = entries.find((entry) => entry.instanceId === active);
         const previewInstance = entries.find(
           (entry) => entry.instanceId === preview?.providerInstanceId,
         );
         const previewModel = previewInstance?.models.find((model) => model.slug === preview?.model);
         const previewEffort = preview?.options?.[0]?.value;
-        const providerName = instance?.displayName ?? pin?.instanceId;
-        const pinTitle =
-          pin && gt`Pinned to ${{ model: pin.model }} · ${{ provider: pin.instanceId }}`;
+        const renderSelection = (backup: boolean) => {
+          const pin = backup ? pins.fallbacks?.[tier] : pins[tier];
+          const label = backup ? labels[tier] + " · " + gt`Fallback model` : labels[tier];
+          const setPin = (next: typeof pin) => {
+            const updated = { ...pins };
+            if (!backup) {
+              if (next) updated[tier] = next;
+              else delete updated[tier];
+              save(updated);
+              return;
+            }
+            const fallbacks = { ...pins.fallbacks };
+            if (next) fallbacks[tier] = next;
+            else delete fallbacks[tier];
+            if (Object.keys(fallbacks).length) updated.fallbacks = fallbacks;
+            else delete updated.fallbacks;
+            save(updated);
+          };
+          const provider = available.find((item) => item.instanceId === pin?.instanceId);
+          const pinnedModel = provider && pin ? advertisedModel(provider, pin.model) : undefined;
+          const reasoning = pinnedModel && workerReasoning(pinnedModel);
+          const effort = pin?.options?.find((option) =>
+            reasoning
+              ? option.id === reasoning.id
+              : ["reasoningEffort", "thought_level", "effort", "variant"].includes(option.id),
+          )?.value;
+          const effortLabel = effort === undefined ? gt`Default effort` : String(effort);
+          const active = pin?.instanceId ?? preview?.providerInstanceId ?? first?.instanceId;
+          const instance = entries.find((entry) => entry.instanceId === active);
+          const providerName = instance?.displayName ?? pin?.instanceId;
+          const pinTitle =
+            pin && gt`Pinned to ${{ model: pin.model }} · ${{ provider: pin.instanceId }}`;
+          return (
+            <>
+              <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                {backup ? <span>{gt`Fallback model`}</span> : null}
+                {instance && (pin || (!backup && preview)) ? (
+                  <ProviderInstanceIcon
+                    driverKind={instance.driverKind}
+                    displayName={instance.displayName}
+                    accentColor={instance.accentColor}
+                    acpRegistryAgentId={instance.acpRegistryAgentId}
+                    acpRegistryIconUrl={instance.acpRegistryIconUrl}
+                    size="compact"
+                    showBadge={false}
+                  />
+                ) : null}
+                {pin ? (
+                  <>
+                    <span className="truncate">{providerName}</span>
+                    <PinIcon className="size-3 shrink-0 text-info" aria-label={pinTitle} />
+                    {!pinnedModel ? <span className="text-warning">{gt`Unavailable`}</span> : null}
+                  </>
+                ) : backup ? null : (
+                  <span className="truncate">
+                    {gt`Preview`} · {preview ? providerName : gt`Unavailable`}
+                  </span>
+                )}
+              </div>
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_1.25rem] items-center gap-1.5">
+                {active ? (
+                  <ProviderModelPicker
+                    environmentId={environmentId}
+                    activeInstanceId={active}
+                    model={pin?.model ?? (backup ? "" : (preview?.model ?? ""))}
+                    popupAlign="end"
+                    lockedProvider={null}
+                    instanceEntries={entries}
+                    modelOptionsByInstance={options}
+                    disabled={disabled || !first}
+                    triggerClassName={`${SETTINGS_PICKER_TRIGGER_CLASSNAME} w-full`}
+                    triggerAriaLabel={label}
+                    triggerSuffix={
+                      <ChevronDownIcon className="ms-auto size-3.5 shrink-0 text-icon-muted" />
+                    }
+                    triggerLabel={
+                      pin
+                        ? pinnedModel?.name || pin.model
+                        : backup
+                          ? gt`Automatic fallback`
+                          : (previewModel?.name ?? preview?.model ?? gt`Choose model`)
+                    }
+                    onInstanceModelChange={(instanceId, model) => setPin({ instanceId, model })}
+                  />
+                ) : (
+                  <span className="col-span-2 text-xs text-muted-foreground">{gt`Enable a provider to choose a model.`}</span>
+                )}
+                {pin && reasoning?.type === "select" && reasoning.options.length > 0 ? (
+                  <Select<string>
+                    disabled={disabled}
+                    value={typeof effort === "string" ? effort : ""}
+                    onValueChange={(value) => {
+                      if (value === null) return;
+                      const options = (pin.options ?? []).filter(
+                        (option) => option.id !== reasoning.id,
+                      );
+                      if (value) options.push({ id: reasoning.id, value });
+                      setPin({ ...pin, options });
+                    }}
+                  >
+                    <SelectTrigger
+                      className="min-w-0!"
+                      size="sm"
+                      aria-label={gt`${{ tier: label }} effort`}
+                    >
+                      <SelectValue>
+                        {reasoning.options.find((option) => option.id === effort)?.label ??
+                          effortLabel}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup align="end">
+                      <SelectItem value="">{gt`Default effort`}</SelectItem>
+                      {reasoning.options.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                ) : (
+                  <span className="truncate text-center text-xs font-medium text-muted-foreground capitalize">
+                    {pin ? effortLabel : backup ? null : previewEffort}
+                  </span>
+                )}
+                {pin && !disabled ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset ${{ tier: label }} to automatic`}
+                    onClick={() => setPin(undefined)}
+                  />
+                ) : null}
+              </div>
+            </>
+          );
+        };
         return (
           <SettingsRow
             key={tier}
@@ -391,108 +514,8 @@ export function DelegationSettings({
             settingKeys={["delegationModels"]}
             control={
               <div className="flex w-full min-w-0 flex-col gap-1.5 @min-[32rem]/settings-row:w-72 @min-[42rem]/settings-row:w-88">
-                <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  {instance && (pin || preview) ? (
-                    <ProviderInstanceIcon
-                      driverKind={instance.driverKind}
-                      displayName={instance.displayName}
-                      accentColor={instance.accentColor}
-                      acpRegistryAgentId={instance.acpRegistryAgentId}
-                      acpRegistryIconUrl={instance.acpRegistryIconUrl}
-                      size="compact"
-                      showBadge={false}
-                    />
-                  ) : null}
-                  {pin ? (
-                    <>
-                      <span className="truncate">{providerName}</span>
-                      <PinIcon className="size-3 shrink-0 text-info" aria-label={pinTitle} />
-                      {!pinnedModel ? (
-                        <span className="text-warning">{gt`Unavailable`}</span>
-                      ) : null}
-                    </>
-                  ) : (
-                    <span className="truncate">
-                      {gt`Preview`} · {preview ? providerName : gt`Unavailable`}
-                    </span>
-                  )}
-                </div>
-                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_1.25rem] items-center gap-1.5">
-                  {active ? (
-                    <ProviderModelPicker
-                      environmentId={environmentId}
-                      activeInstanceId={active}
-                      model={pin?.model ?? preview?.model ?? ""}
-                      popupAlign="end"
-                      lockedProvider={null}
-                      instanceEntries={entries}
-                      modelOptionsByInstance={options}
-                      disabled={disabled || !first}
-                      triggerClassName={`${SETTINGS_PICKER_TRIGGER_CLASSNAME} w-full`}
-                      triggerAriaLabel={labels[tier]}
-                      triggerSuffix={
-                        <ChevronDownIcon className="ms-auto size-3.5 shrink-0 text-icon-muted" />
-                      }
-                      triggerLabel={
-                        pin
-                          ? pinnedModel?.name || pin.model
-                          : (previewModel?.name ?? preview?.model ?? gt`Choose model`)
-                      }
-                      onInstanceModelChange={(instanceId, model) =>
-                        save({ ...pins, [tier]: { instanceId, model } })
-                      }
-                    />
-                  ) : (
-                    <span className="col-span-2 text-xs text-muted-foreground">{gt`Enable a provider to choose a model.`}</span>
-                  )}
-                  {pin && reasoning?.type === "select" && reasoning.options.length > 0 ? (
-                    <Select<string>
-                      disabled={disabled}
-                      value={typeof effort === "string" ? effort : ""}
-                      onValueChange={(value) => {
-                        if (value === null) return;
-                        const options = (pin.options ?? []).filter(
-                          (option) => option.id !== reasoning.id,
-                        );
-                        if (value) options.push({ id: reasoning.id, value });
-                        save({ ...pins, [tier]: { ...pin, options } });
-                      }}
-                    >
-                      <SelectTrigger
-                        className="min-w-0!"
-                        size="sm"
-                        aria-label={gt`${{ tier: labels[tier] }} effort`}
-                      >
-                        <SelectValue>
-                          {reasoning.options.find((option) => option.id === effort)?.label ??
-                            effortLabel}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectPopup align="end">
-                        <SelectItem value="">{gt`Default effort`}</SelectItem>
-                        {reasoning.options.map((option) => (
-                          <SelectItem key={option.id} value={option.id}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectPopup>
-                    </Select>
-                  ) : (
-                    <span className="truncate text-center text-xs font-medium text-muted-foreground capitalize">
-                      {pin ? effortLabel : previewEffort}
-                    </span>
-                  )}
-                  {pin && !disabled ? (
-                    <SettingResetButton
-                      ariaLabel={gt`Reset ${{ tier: labels[tier] }} to automatic`}
-                      onClick={() => {
-                        const delegationModels = { ...pins };
-                        delete delegationModels[tier];
-                        save(delegationModels);
-                      }}
-                    />
-                  ) : null}
-                </div>
+                {renderSelection(false)}
+                {renderSelection(true)}
               </div>
             }
           >
