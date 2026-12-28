@@ -847,7 +847,15 @@ it("routes a turn from the model picker without inserting instructions in chat",
         },
       },
     ],
-    settings: { delegationModels: { fast: { easy: pin, hard: pin } } },
+    settings: {
+      delegationModels: {
+        fast: {
+          easy: pin,
+          hard: pin,
+          fallbacks: { easy: { instanceId: "codex", model: "gpt-5.4" } },
+        },
+      },
+    },
   });
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
@@ -867,8 +875,8 @@ it("routes a turn from the model picker without inserting instructions in chat",
   await expect.element(workers).not.toBeChecked();
   await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
   const fast = page.getByRole("option", { name: "Fast", exact: true });
-  await expect.element(fast.getByText("GPT-5.5", { exact: true })).toBeVisible();
-  await expect.element(fast.getByRole("img", { name: "Usage limit reached" })).toBeVisible();
+  await expect.element(fast.getByText("GPT-5.4", { exact: true })).toBeVisible();
+  await expect.element(fast.getByRole("img", { name: "Usage limit reached" })).not.toBeInTheDocument();
   await userEvent.click(fast);
   await expect.element(workers).toBeChecked();
   await userEvent.click(workers);
