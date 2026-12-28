@@ -12755,7 +12755,6 @@
   "9422eaeb3aefc805": "T3 Code restarts to install it once running tasks finish, so they are not interrupted.",
   "7311c24940fc0c4d": "Install now anyway",
   "3eebd596b60f5214": "Update will install when tasks finish.",
-  "23a7bab75e604652": "Reads its sign-in to ask Command Code for your plan, credits and limits.",
   "72ff322231767844": "Share of cost",
   "3e887183b5762f70": "proactive automatically open diff pull request pr right panel agent completion"
 }
