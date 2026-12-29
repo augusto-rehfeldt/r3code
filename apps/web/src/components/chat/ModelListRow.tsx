@@ -119,11 +119,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
           ) : null}
         </div>
         {subtitle ? (
-          <div
-            title={subtitle}
-            dir="auto"
-            className="truncate text-xs leading-snug text-muted-foreground/70"
-          >
+          <div dir="auto" className="truncate text-xs leading-snug text-muted-foreground/70">
             {subtitle}
           </div>
         ) : null}
