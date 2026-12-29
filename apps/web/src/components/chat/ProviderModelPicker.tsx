@@ -618,15 +618,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           ) : null}
           {source ? (
             <span className="flex min-w-0 flex-1 flex-col items-start text-left">
-              <span className="flex w-full min-w-0 items-center gap-1 leading-4">
+              <span className="flex w-full min-w-0 items-center gap-1.5 leading-4 [&_:is([data-chat-provider-model-picker-label],[data-composer-control-label])]:py-0! [&_:is([data-chat-provider-model-picker-label],[data-composer-control-label])]:[text-box:normal]!">
                 <span {...triggerTextProps}>{triggerText}</span>
                 {props.triggerSuffix}
               </span>
               <span className="max-w-full truncate text-3xs leading-3 font-normal text-muted-foreground/75">
                 {source}
-                {route?.tier ? (
-                  <span className="ms-1.5 font-medium text-info">{route.tier}</span>
-                ) : null}
               </span>
             </span>
           ) : props.isComposerOwned ? (

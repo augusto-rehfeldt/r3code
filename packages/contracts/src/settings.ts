@@ -378,8 +378,8 @@ export type ChatWidth = typeof ChatWidth.Type;
 export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
 export type HtmlPreviewWidth = typeof HtmlPreviewWidth.Type;
 
-/** How the composer shows reasoning effort: the level's name, or rising bars. */
-export const EffortDisplay = Schema.Literals(["label", "bars"]);
+/** How the composer shows reasoning effort: colored dots, the level's name, or rising bars. */
+export const EffortDisplay = Schema.Literals(["label", "bars", "dots"]);
 export type EffortDisplay = typeof EffortDisplay.Type;
 
 export const ToolCallVisibility = Schema.Literals(["showAll", "hideSuccessful", "hideAll", "zen"]);
@@ -487,7 +487,7 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("chat" as const)),
   ),
   usageLimitsShowUsed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  effortDisplay: EffortDisplay.pipe(Schema.withDecodingDefault(Effect.succeed("label" as const))),
+  effortDisplay: EffortDisplay.pipe(Schema.withDecodingDefault(Effect.succeed("dots" as const))),
   loadBalancingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   loadBalancingWeights: LoadBalancingWeights.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   appearanceContrast: AppearanceContrast.pipe(

@@ -28,7 +28,15 @@ it.each([
   ["anthropic", "Claude Max · OAuth", "Claude", "Max"],
   ["claude-code", "Claude Code [Max 5x]", "Claude Code", "Max 5x"],
   ["openai-codex", "Codex [Pro Lite]", "Codex", "Pro Lite"],
+  ["github-copilot", "Copilot [Pro+]", "Copilot", "Pro+"],
+  ["hyper", "Hyper [Team]", "Hyper", "Team"],
   ["opencode-go", "OpenCode Go", "OpenCode", "Go"],
-])("separates subscription tier for %s from %s", (provider, prefix, subtitle, tier) => {
-  expect(piModelLabel(provider, `${prefix} · Model`)).toEqual({ title: "Model", subtitle, tier });
-});
+])(
+  "keeps the subscription tier in the caption for %s from %s",
+  (provider, prefix, subtitle, tier) => {
+    expect(piModelLabel(provider, `${prefix} · Model`)).toEqual({
+      title: "Model",
+      subtitle: `${subtitle} [${tier}]`,
+    });
+  },
+);

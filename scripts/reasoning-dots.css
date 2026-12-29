@@ -1,0 +1,115 @@
+/* r3-live apply reasoning-dots scripts/reasoning-dots.css
+   The five positions use a fixed scale across providers. Leave Auto, Off and workflow names alone. */
+@media (forced-colors: none) {
+  [data-chat-provider-model-picker] {
+    --effort-idle: color-mix(in srgb, currentColor 35%, transparent);
+    /* Minimal: 0/5 */
+    &:is([aria-label*=", Minimal" i], [aria-label*=" · Minimal" i])
+      [data-composer-control-label]:not(
+        [data-composer-secondary-trait],
+        [data-composer-effort-word]
+      ) {
+      --effort-content: "";
+      --effort-size: 0px;
+    }
+    /* Low: 1/5 */
+    &:is([aria-label*=", Low" i], [aria-label*=" · Low" i])
+      [data-composer-control-label]:not(
+        [data-composer-secondary-trait],
+        [data-composer-effort-word]
+      ) {
+      --effort-content: "";
+      --effort-size: 0px;
+      --effort-1: #54d6ac;
+    }
+    /* Medium: 2/5 */
+    &:is([aria-label*=", Medium" i], [aria-label*=" · Medium" i])
+      [data-composer-control-label]:not(
+        [data-composer-secondary-trait],
+        [data-composer-effort-word]
+      ) {
+      --effort-content: "";
+      --effort-size: 0px;
+      --effort-1: #54d6ac;
+      --effort-2: #55c9ef;
+    }
+    /* High: 3/5 */
+    &:is([aria-label*=", High" i], [aria-label*=" · High" i])
+      [data-composer-control-label]:not(
+        [data-composer-secondary-trait],
+        [data-composer-effort-word]
+      ) {
+      --effort-content: "";
+      --effort-size: 0px;
+      --effort-1: #54d6ac;
+      --effort-2: #55c9ef;
+      --effort-3: #a08bff;
+    }
+    /* Extra High: 4/5 */
+    &:is(
+        [aria-label*=", Extra High" i],
+        [aria-label*=" · Extra High" i],
+        [aria-label*=", XHigh" i],
+        [aria-label*=" · XHigh" i],
+        [aria-label*=", X-High" i],
+        [aria-label*=" · X-High" i],
+        [aria-label*=", Very High" i],
+        [aria-label*=" · Very High" i]
+      )
+      [data-composer-control-label]:not(
+        [data-composer-secondary-trait],
+        [data-composer-effort-word]
+      ) {
+      --effort-content: "";
+      --effort-size: 0px;
+      --effort-1: #54d6ac;
+      --effort-2: #55c9ef;
+      --effort-3: #a08bff;
+      --effort-4: #ffad66;
+    }
+    /* Max: 5/5 */
+    &:is(
+        [aria-label*=", Max" i],
+        [aria-label*=" · Max" i],
+        [aria-label*=", Maximum" i],
+        [aria-label*=" · Maximum" i]
+      )
+      [data-composer-control-label]:not(
+        [data-composer-secondary-trait],
+        [data-composer-effort-word]
+      ) {
+      --effort-content: "";
+      --effort-size: 0px;
+      --effort-1: #54d6ac;
+      --effort-2: #55c9ef;
+      --effort-3: #a08bff;
+      --effort-4: #ffad66;
+      --effort-5: #ff758f;
+    }
+    &
+      [data-composer-control-label]:not(
+        [data-composer-secondary-trait],
+        [data-composer-effort-word]
+      ) {
+      font-size: var(--effort-size, inherit);
+      &::before {
+        content: var(--effort-content, none);
+        display: inline-block;
+        width: 2.375rem;
+        height: 0.375rem;
+        margin-inline: 0.25rem 0.125rem;
+        vertical-align: middle;
+        background: linear-gradient(
+          to right,
+          var(--effort-1, var(--effort-idle)) 0 0.4375rem,
+          var(--effort-2, var(--effort-idle)) 0.4375rem 0.9375rem,
+          var(--effort-3, var(--effort-idle)) 0.9375rem 1.4375rem,
+          var(--effort-4, var(--effort-idle)) 1.4375rem 1.9375rem,
+          var(--effort-5, var(--effort-idle)) 1.9375rem
+        );
+        mask: radial-gradient(circle at 0.1875rem 50%, black 0.15rem, transparent 0.1875rem) 0 0 /
+          0.5rem 100% repeat-x;
+      }
+    }
+  }
+}

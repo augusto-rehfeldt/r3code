@@ -33,22 +33,21 @@ export function piModelLabel(provider: string, name: string) {
   const source = sources.get(provider);
   if (!source) return undefined;
   // Tier annotations are supplied by the local account configuration, not inferred from a model ID.
-  const tagged =
-    /^(Claude Code|Claude|Codex|OpenCode|AG|Copilot) \[([^\]\r\n]{1,24})\] · (.+)$/u.exec(name);
+  const tagged = /^(([^\r\n]+?) \[[^\]\r\n]+\]) · (.+)$/u.exec(name);
   if (
     tagged &&
-    (tagged[1] === source ||
-      (provider === "anthropic" && tagged[1] === "Claude") ||
-      (provider === "opencode-go" && tagged[1] === "OpenCode"))
+    (tagged[2] === source ||
+      (provider === "anthropic" && tagged[2] === "Claude") ||
+      ((provider === "opencode-go" || provider === "opencode") && tagged[2] === "OpenCode"))
   ) {
-    return { title: tagged[3]!, subtitle: tagged[1]!, tier: tagged[2] };
+    return { title: tagged[3]!, subtitle: tagged[1]! };
   }
   const old = legacy.get(provider);
   const [prefix, subtitle] = old && name.startsWith(`${old[0]} · `) ? old : [source, source];
   const marker = `${prefix} · `;
   const title = name.startsWith(marker) ? name.slice(marker.length) || name : name;
   if (prefix === "CC Max" || prefix === "Claude Max · OAuth")
-    return { title, subtitle, tier: "Max" };
-  if (provider === "opencode-go") return { title, subtitle: "OpenCode", tier: "Go" };
+    return { title, subtitle: `${subtitle} [Max]` };
+  if (provider === "opencode-go") return { title, subtitle: "OpenCode [Go]" };
   return { title, subtitle };
 }

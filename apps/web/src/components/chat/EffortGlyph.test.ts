@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveEffortGlyph } from "./EffortGlyph";
+import { effortDotCount, resolveEffortGlyph } from "./EffortGlyph";
+
+it("uses a fixed five-dot scale without treating automatic or workflow modes as minimal", () => {
+  expect(["minimal", "low", "medium", "high", "xhigh", "max"].map(effortDotCount)).toEqual([
+    0, 1, 2, 3, 4, 5,
+  ]);
+  expect(effortDotCount("Extra High")).toBe(4);
+  for (const value of [null, "auto", "off", "ultrathink"]) expect(effortDotCount(value)).toBeNull();
+});
 
 const descriptor = (ids: ReadonlyArray<string>, promptInjectedValues?: ReadonlyArray<string>) => ({
   id: "effort",

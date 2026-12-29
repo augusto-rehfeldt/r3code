@@ -91,6 +91,7 @@ const HTML_PREVIEW_WIDTH_LABELS: Record<HtmlPreviewWidth, string | Msg> = {
 const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
   label: msg({ context: "show effort as a word" })`Word`,
   bars: msg({ context: "show effort as bars" })`Bars`,
+  dots: msg({ context: "show effort as colored dots" })`Dots`,
 };
 
 export function AppearanceSettingsPanel() {
@@ -369,7 +370,7 @@ export function AppearanceSettingsPanel() {
         <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("effort-display")}
-          description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
+          description={gt`Show reasoning effort in the composer as colored dots, a word, or bars.`}
           resetAction={
             settings.effortDisplay !== DEFAULT_UNIFIED_SETTINGS.effortDisplay ? (
               <SettingResetButton
@@ -385,7 +386,7 @@ export function AppearanceSettingsPanel() {
               <Select
                 value={settings.effortDisplay}
                 onValueChange={(value) => {
-                  if (value === "bars" || value === "label")
+                  if (value === "dots" || value === "bars" || value === "label")
                     updateSettings({ effortDisplay: value });
                 }}
               >
@@ -393,7 +394,8 @@ export function AppearanceSettingsPanel() {
                   <SelectValue>{m(EFFORT_DISPLAY_LABELS[settings.effortDisplay])}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="label">{gt`Word (default)`}</SelectItem>
+                  <SelectItem value="dots">{gt`Dots (default)`}</SelectItem>
+                  <SelectItem value="label">{m(EFFORT_DISPLAY_LABELS.label)}</SelectItem>
                   <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
                 </SelectPopup>
               </Select>
