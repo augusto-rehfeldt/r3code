@@ -97,6 +97,9 @@ def guarded(mode, v, *cmd):
     until = time.monotonic() + 10800
     with (work / (v + ".log")).open("ab") as out:
         while time.monotonic() < until:
+            if mode == "heavy" and Path("D:/python/.cache/HEAVY_LOCK").exists():
+                time.sleep(1)
+                continue
             rc = subprocess.run(
                 [python, "-B", guard, mode, *cmd],
                 cwd=work,
@@ -109,7 +112,7 @@ def guarded(mode, v, *cmd):
                 return
             if rc != 75:
                 raise RuntimeError(f"{v}: {mode} failed ({rc}); see {work}")
-            time.sleep(30)
+            time.sleep(5)
     raise TimeoutError("Resource wait expired; retry on next scheduled run")
 
 
@@ -141,7 +144,10 @@ def trusted_folder():
 
 def web_build(installed, candidate, publish):
     # Always compare to the native release, not the preceding UI-only build.
-    baseline = git("rev-parse", "refs/r3-sync/builds/" + installed)
+    runtime_ref = "refs/r3-sync/runtime-base/" + installed
+    baseline = git("for-each-ref", "--format=%(objectname)", runtime_ref) or git(
+        "rev-parse", "refs/r3-sync/builds/" + installed
+    )
     if plan(baseline, candidate) == "Full":
         return False
     key = git("rev-parse", candidate + ":apps/web")

@@ -36,3 +36,7 @@ frontend before changing native releases to avoid pinning a custom UI across upd
 `renderer.py` is the one-time, reviewed .74 → .76 UI preview. It checks the installed
 server, staged server and every ASAR asset (including unpacked fonts) before publication.
 It does not install the native update or select a custom frontend. Use `--check` to verify only.
+
+When a release is followed by build-host-only commits, `refs/r3-sync/runtime-base/<version>`
+can record the equivalent deployed tree after verifying the runtime source is unchanged.
+The original package source stays at `refs/r3-sync/builds/<version>`.

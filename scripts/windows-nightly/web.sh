@@ -23,7 +23,7 @@ node scripts/r3-rebrand.ts --renderer-only
 cp -a "$base/apps/web/src/i18n/translations/." apps/web/src/i18n/translations/
 cp "$base/apps/web/package.json" apps/web/package.json
 for item in "$base"/*; do
-  case ${item##*/} in apps|scripts|release|release-cli) continue ;; esac
+  case ${item##*/} in apps|branding|scripts|release|release-cli) continue ;; esac
   ln -s "$item" .
 done
 ln -s "$base/scripts/lib" scripts/lib
