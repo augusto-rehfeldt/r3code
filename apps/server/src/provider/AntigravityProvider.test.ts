@@ -155,6 +155,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     readonly usageAccess?: Effect.Effect<boolean>;
     readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
     readonly rememberedAuth?: ServerProvider["auth"];
+    readonly rememberedMetadata?: ServerProvider;
   } = {},
 ) {
   const savedRuntimeModes = yield* Ref.make<ReadonlyArray<ReadonlyArray<RuntimeMode>>>([]);
@@ -177,9 +178,10 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
         : {}),
       ...(options.rememberedAuth
         ? {
-            rememberedMetadata: { version: null, slashCommands: [], auth: options.rememberedAuth },
+            rememberedMetadata: { version: null, slashCommands: [], models: [], auth: options.rememberedAuth },
           }
         : {}),
+      ...(options.rememberedMetadata ? { rememberedMetadata: options.rememberedMetadata } : {}),
       rememberRuntimeModes: (modes) => Ref.update(savedRuntimeModes, (saved) => [...saved, modes]),
       probe: Ref.update(probeCalls, (count) => count + 1).pipe(
         Effect.andThen(Ref.get(probe)),
@@ -679,6 +681,30 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         expect(
           updatedAfterFresh.models.find((model) => model.slug === "carbon")?.aliases,
         ).toContain(ANTIGRAVITY_DEFAULT_MODEL);
+
+        // After a restart, a new chat starting at another level keeps the saved defaults.
+        const remembering = yield* makeHarness({ rememberedMetadata: probed });
+        yield* remembering.initialize;
+        yield* remembering.provider.onSessionStarted(
+          {
+            ...started,
+            sessionSetupResult: {
+              sessionId: "session-new-chat",
+              configOptions: [catalogModels, thinking("xhigh")],
+            },
+          },
+          "/workspace",
+          { resumed: false },
+        );
+        expect(
+          (yield* remembering.provider.snapshot.getSnapshot).models.map((model) => [
+            model.slug,
+            model.capabilities?.optionDescriptors?.[0]?.currentValue,
+          ]),
+        ).toEqual([
+          ["neon", "medium"],
+          ["carbon", "medium"],
+        ]);
       }),
   );
 
