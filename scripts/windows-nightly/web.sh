@@ -26,6 +26,9 @@ for item in "$base"/*; do
   case ${item##*/} in apps|branding|scripts|release|release-cli) continue ;; esac
   ln -s "$item" .
 done
+for item in "$base"/apps/*; do
+  [[ ${item##*/} == web ]] || ln -s "$item" apps/
+done
 ln -s "$base/scripts/lib" scripts/lib
 ln -s "$base/apps/web/node_modules" apps/web/node_modules
 export PATH="$root/node_modules/.bin:$PATH"
