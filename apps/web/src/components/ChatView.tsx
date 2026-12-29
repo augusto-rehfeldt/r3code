@@ -2953,7 +2953,8 @@ export default function ChatView(props: ChatViewProps) {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
     attentionNow,
-    workNow,
+    workNow: stoppingNow,
+    backgroundNow,
     childInputNow,
     goalNow,
     handleSwitchCheckoutToThread,
@@ -4067,6 +4068,8 @@ export default function ChatView(props: ChatViewProps) {
   ]);
 
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
+  const showWorkStrip = activeThreadRef !== null && !isDraftHeroState && !embedded;
+  const workNow = stoppingNow ?? (showWorkStrip ? null : backgroundNow);
   const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
   // The queue control is mounted for every server thread but joins the footer only while it shows
@@ -4617,11 +4620,12 @@ export default function ChatView(props: ChatViewProps) {
                         "in-data-[mobile-composer-route-transition=true]:[view-transition-name:t3-mobile-composer]",
                     )}
                   >
-                    {activeThreadRef === null || isDraftHeroState || embedded ? null : (
+                    {!showWorkStrip ? null : (
                       <ThreadSubagentsPanel
                         threadRef={activeThreadRef}
                         variant="strip"
                         backgroundTasks={pendingBackgroundTasks}
+                        workHeader={backgroundNow}
                       />
                     )}
                     <ChildThreadApprovals
