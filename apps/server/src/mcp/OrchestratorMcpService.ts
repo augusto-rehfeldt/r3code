@@ -22,6 +22,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
+  type WorkerRoute,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2TurnItem,
@@ -192,7 +193,7 @@ import {
 } from "./delegatedTaskModes.ts";
 import {
   isKnownWorkerPreset,
-  type WorkerTier,
+  nextWorkerDifficulty,
   routeDelegation,
   workerFallbackMode,
   workerPins,
@@ -2703,6 +2704,9 @@ const make = Effect.gen(function* () {
       providerInstanceId: modelSelection.instanceId,
       model: modelSelection.model,
       executedModel: runExecutedModel(childControls, executionRun),
+      ...(childControls.thread.workerRoute
+        ? { workerRoute: childControls.thread.workerRoute }
+        : {}),
       options: modelSelection.options ?? [],
       summary: derivedResult,
       resultContextTransferId,
@@ -3716,6 +3720,13 @@ const make = Effect.gen(function* () {
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const title = firstLineTitle(input.title);
+      const escalateFrom = input.router?.escalateFrom;
+      if (escalateFrom && (input.target || input.isolation === "worktree")) {
+        return yield* failure(
+          "invalid_request",
+          "Escalation requires a shared local worker without a target.",
+        );
+      }
       const environmentId =
         input.target === undefined
           ? undefined
@@ -3757,16 +3768,18 @@ const make = Effect.gen(function* () {
         );
       }
       const providers = yield* loadProviders;
-      const key = yield* requestKey(input.clientRequestId);
-      const commandId = stableCommandId({
-        scope,
-        requestKey: key,
-        operation: "delegate-task",
-      });
+      const key = escalateFrom ?? (yield* requestKey(input.clientRequestId));
+      const commandId = escalateFrom
+        ? CommandId.make(
+            `command:mcp:worker-escalation:${stablePart(scope.thread.threadId)}:${stablePart(escalateFrom)}`,
+          )
+        : stableCommandId({ scope, requestKey: key, operation: "delegate-task" });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       const cwd = yield* parentWorkspaceCwd(parent);
       let requested = input.target;
-      let workerRoute: { mode: string; tier: WorkerTier } | null = null;
+      let workerRoute: WorkerRoute | null = null;
+      let previous: OrchestratorMcpDelegateTaskResult | undefined;
+      let previousThread: OrchestrationV2ThreadProjection["thread"] | undefined;
       if (
         input.router &&
         requested?.providerInstanceId === undefined &&
@@ -3802,26 +3815,91 @@ const make = Effect.gen(function* () {
             `Unknown worker preset "${input.router.mode}".`,
           );
         }
+        const reason = input.router.reason?.trim();
+        let difficulty = input.router.difficulty;
+        if (
+          (difficulty === "hard" || difficulty === "expert" || escalateFrom) &&
+          (!reason || reason.length < 12)
+        ) {
+          return yield* failure(
+            "invalid_request",
+            "Supply router.reason naming the concrete obstacle or failed check (12–400 characters), or choose a lower difficulty.",
+          );
+        }
+        if (escalateFrom) {
+          previous = yield* readTask(scope, escalateFrom);
+          const prior = previous.workerRoute;
+          const next = nextWorkerDifficulty[difficulty];
+          if (
+            !next ||
+            !prior ||
+            prior.escalateFrom ||
+            prior.mode !== input.router.mode ||
+            prior.difficulty !== difficulty ||
+            prior.tier === "review" ||
+            (prior.role ?? "general") !== (input.role ?? "general") ||
+            previous.latestTerminalStatus !== "completed" ||
+            previous.latestTerminalRunId !== previous.childRunId ||
+            !previous.childThreadId ||
+            previous.status !== "completed" ||
+            previous.workState !== "result_available" ||
+            previous.hasPendingChildRuns
+          ) {
+            return yield* failure(
+              "invalid_request",
+              "Only completed, routed shared tasks below expert without a review override may escalate once. Keep the original mode, difficulty and role.",
+            );
+          }
+          const records = yield* loadCallerRecords(previous.childThreadId, ["runs"]);
+          if (
+            records.thread.worktreePath !== parent.thread.worktreePath ||
+            ThreadManagementService.latestActiveRun(records)
+          ) {
+            return yield* failure(
+              "invalid_request",
+              "Cannot escalate an active worker or a different workspace.",
+            );
+          }
+          previousThread = records.thread;
+          difficulty = next;
+        }
         const pins = workerPins(settings.delegationModels, input.router.mode);
         const routed = routeDelegation(
           {
             mode: workerFallbackMode(settings.delegationModels, input.router.mode),
-            difficulty: input.router.difficulty,
+            difficulty,
           },
           input.role,
           eligible,
           parent.thread.modelSelection.instanceId,
           pins,
           yield* Clock.currentTimeMillis,
+          previous ? { model: previous.model, options: previous.options } : undefined,
         );
         if (!routed) {
           return yield* failure(
             "model_unavailable",
-            "No eligible model supports this route and reasoning level. Check orchestrator_capabilities or choose an explicit target.",
+            previous
+              ? "No stronger eligible configuration for the next tier. No retry started."
+              : "No eligible model supports this route and reasoning level. Check orchestrator_capabilities or choose an explicit target.",
           );
         }
-        const { tier, ...selection } = routed;
-        workerRoute = { mode: input.router.mode, tier };
+        const { tier, source, ...selection } = routed;
+        if (previous && tier === "review") {
+          return yield* failure(
+            "model_unavailable",
+            "A review override prevents escalation. No retry started.",
+          );
+        }
+        workerRoute = {
+          mode: input.router.mode,
+          difficulty,
+          tier,
+          source,
+          ...(reason ? { reason } : {}),
+          ...(escalateFrom ? { escalateFrom } : {}),
+          ...(input.role ? { role: input.role } : {}),
+        };
         requested = selection;
       }
       const target = yield* resolveTargetRechecking({
@@ -3835,12 +3913,17 @@ const make = Effect.gen(function* () {
       });
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
-        input.runtimeMode,
+        previousThread &&
+          (!input.runtimeMode ||
+            input.runtimeMode === "inherit" ||
+            runtimeModeRank(input.runtimeMode) > runtimeModeRank(previousThread.runtimeMode))
+          ? previousThread.runtimeMode
+          : input.runtimeMode,
         target,
       );
       const interactionMode = yield* resolveInteractionMode(
         parent.thread.interactionMode,
-        input.interactionMode,
+        previousThread?.interactionMode === "plan" ? "plan" : input.interactionMode,
       );
       let workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
       const childRepositories = Effect.fn("OrchestratorMcpService.childRepositories")(function* () {
@@ -3942,7 +4025,7 @@ const make = Effect.gen(function* () {
               parentThreadId: scope.thread.threadId,
               parentRunId: parentRun.id,
               parentNodeId,
-              task: taskPrompt(input),
+              task: taskPrompt(input, workerRoute, previous?.summary),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
               runtimeMode,

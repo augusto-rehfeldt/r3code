@@ -8475,7 +8475,7 @@
   "4a30da5f64ed950a": "Plusieurs fichiers à modifier avec des tests.",
   "f876b164a7e53543": "Débogage complexe ou plusieurs composants.",
   "9d5b022c5e1af016": "Risque élevé ou architecture inconnue.",
-  "1f87a2caf8600d5a": "Le modèle de revue fixé prime, puis celui de la difficulté. Sinon, les revues expertes utilisent Expert et les autres suivent cette liste.",
+  "ab6629ea2104f7cc": "Les revues suivent la difficulté de la tâche, sauf si vous épinglez un modèle de revue.",
   "272f3465e68cc5a3": ["Automatique · ", ["model"]],
   "1cb299a4af14d5e7": ["Effort pour ", ["tier"]],
   "ebe3256c0f89f1a3": "Effort par défaut",

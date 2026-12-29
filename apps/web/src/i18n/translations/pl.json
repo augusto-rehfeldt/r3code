@@ -14147,7 +14147,7 @@
   "4a30da5f64ed950a": "Zmiany w wielu plikach i testy.",
   "f876b164a7e53543": "Złożone debugowanie lub zmiana wielu komponentów.",
   "9d5b022c5e1af016": "Wysokie ryzyko lub nieznana architektura.",
-  "1f87a2caf8600d5a": "Najpierw obowiązuje model przypisany do recenzji, potem do trudności. W innym przypadku recenzje eksperckie korzystają z poziomu eksperta, a pozostałe z tej listy.",
+  "ab6629ea2104f7cc": "Recenzje uwzględniają trudność zadania, chyba że przypniesz model do recenzji.",
   "860cdf09c9e6be46": "Model czatu szacuje trudność. Jawny wybór zastępuje przypisanie. Automat sprawdza od lewej do prawej i pomija modele niedostępne lub bez wymaganego poziomu rozumowania.",
   "90ecc2cc8355f194": "Edytuj profil",
   "bb3a27e39f7eabbc": "Zmiany dotyczą wszystkich czatów z tym profilem. Podgląd nie zmienia profilu domyślnego.",

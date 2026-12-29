@@ -44,6 +44,9 @@ import { LastThreadTitleRegeneration, ThreadTitleRegeneration } from "./threadTi
 import {
   ThreadGroup,
   OrchestrationV2Actor,
+  WorkerDifficulty,
+  WorkerRoute,
+  WorkerRole,
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
   OrchestrationV2FileOperation,
@@ -166,14 +169,7 @@ export const OrchestratorMcpInteractionMode = Schema.Union([
 ]);
 export type OrchestratorMcpInteractionMode = typeof OrchestratorMcpInteractionMode.Type;
 
-export const OrchestratorMcpTaskRole = Schema.Literals([
-  "implementation",
-  "research",
-  "review",
-  "design",
-  "test",
-  "general",
-]);
+export const OrchestratorMcpTaskRole = WorkerRole;
 export type OrchestratorMcpTaskRole = typeof OrchestratorMcpTaskRole.Type;
 
 export const OrchestratorMcpDelegatedTaskStatus = Schema.Literals([
@@ -197,6 +193,9 @@ export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
 export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
+export const workerRoutingRubric =
+  "Grade the child alone, including reviews. Use the lowest likely to succeed: trivial = lookup/mechanical edit; easy = bounded change or routine review (default); medium = ordinary implementation/debugging; hard = ambiguous interacting systems; expert = exceptional unresolved reasoning. Importance, project size or review alone never justify promotion. Give router.reason for hard/expert: name the specific obstacle.";
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
   router: Schema.optional(
@@ -204,10 +203,17 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
       mode: DelegationPresetId.annotate({
         description: 'Routing preset id ("economy", "fast", "quality", or a custom preset id).',
       }),
-      difficulty: Schema.Literals(["trivial", "easy", "medium", "hard", "expert"]),
+      difficulty: WorkerDifficulty,
+      reason: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(400))).annotate({
+        description:
+          "Concrete obstacle or failed check (12–400 characters). Required for hard, expert and escalation.",
+      }),
+      escalateFrom: Schema.optional(NodeId).annotate({
+        description:
+          "After verifying a completed shared worker's result is inadequate, pass its taskId, original mode and difficulty, and remaining safe work. R3 selects the next tier once. Never retry side effects.",
+      }),
     }).annotate({
-      description:
-        "Only when the user opts into R3 routing. Estimate difficulty for each local child. May use another provider. Omit target for automatic selection. Explicit targets override routing.",
+      description: `Only for opted-in local R3 routing. May change provider. Omit target; explicit targets override routing. ${workerRoutingRubric}`,
     }),
   ),
   // Some providers send the whole target object as JSON text.
@@ -310,6 +316,7 @@ const OrchestratorMcpExecutedModel = Schema.NullOr(Schema.String).annotate({
 });
 
 export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
+  workerRoute: Schema.optional(WorkerRoute),
   taskId: NodeId,
   /** Null for a task that runs in a linked environment; see `remoteChild`. */
   childThreadId: Schema.NullOr(ThreadId),

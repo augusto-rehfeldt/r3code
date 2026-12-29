@@ -13014,7 +13014,7 @@
   "4a30da5f64ed950a": "Ändringar i flera filer med tester.",
   "f876b164a7e53543": "Komplex felsökning eller flera komponenter.",
   "9d5b022c5e1af016": "Hög risk eller okänd arkitektur.",
-  "1f87a2caf8600d5a": "Fast granskningsmodell har företräde, sedan fast modell för svårighetsgraden. Annars använder expertgranskningar Expert och övriga denna lista.",
+  "ab6629ea2104f7cc": "Granskningar följer uppgiftens svårighetsgrad om du inte fäster en granskningsmodell.",
   "860cdf09c9e6be46": "Chattmodellen uppskattar svårighetsgraden. Ett uttryckligt val går före en fast modell. Automatiskt provas modeller från vänster till höger. Otillgängliga modeller och modeller utan rätt resonemangsnivå hoppas över.",
   "90ecc2cc8355f194": "Redigera profil",
   "bb3a27e39f7eabbc": "Ändringar gäller alla chattar med profilen. Förhandsvisning ändrar inte standardvalet.",

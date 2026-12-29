@@ -530,10 +530,27 @@ export const OrchestrationV2ProviderCapabilities = Schema.Struct({
 });
 export type OrchestrationV2ProviderCapabilities = typeof OrchestrationV2ProviderCapabilities.Type;
 
-const WorkerRoute = Schema.Struct({
+export const WorkerDifficulty = Schema.Literals(["trivial", "easy", "medium", "hard", "expert"]);
+export type WorkerDifficulty = typeof WorkerDifficulty.Type;
+export const WorkerRole = Schema.Literals([
+  "implementation",
+  "research",
+  "review",
+  "design",
+  "test",
+  "general",
+]);
+export const WorkerRoute = Schema.Struct({
+  difficulty: Schema.optional(WorkerDifficulty),
+  reason: Schema.optional(Schema.String),
+  source: Schema.optional(Schema.Literals(["pin", "fallback", "automatic"])),
+  escalateFrom: Schema.optional(NodeId),
+  role: Schema.optional(WorkerRole),
   mode: Schema.String,
   tier: Schema.Literals(["trivial", "easy", "medium", "hard", "expert", "review"]),
 });
+
+export type WorkerRoute = typeof WorkerRoute.Type;
 
 export const OrchestrationV2LimitRecovery = Schema.Struct({
   switchedAt: Schema.optional(IsoDateTime),

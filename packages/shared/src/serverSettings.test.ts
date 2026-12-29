@@ -96,6 +96,24 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("keeps Fast on short task-time configurations even when the first provider is unavailable", () => {
+    const tiers = [
+      ["trivial", "gemini-helium", "low"],
+      ["easy", "gpt-6.3-astra", "low"],
+      ["medium", "gpt-6.3-astra", "medium"],
+      ["hard", "claude-opus-5-6", "low"],
+      ["expert", "claude-opus-5-6", "high"],
+    ] as const;
+    for (const [tier, model, effort] of tiers) {
+      const candidates = workerCandidates("fast", tier);
+      expect(candidates[0]?.slice(1)).toEqual([model, effort]);
+      expect(new Set(candidates.map(([driver]) => driver)).size).toBeGreaterThanOrEqual(3);
+      for (const [, , level] of candidates) {
+        expect(["low", "medium", "high"]).toContain(level);
+      }
+    }
+  });
+
   it("selects Google, OpenAI, Claude, and fallback candidates for each Economy tier", () => {
     const tiers = [
       ["trivial", "antigravity", "gemini-helium", "medium"],
@@ -103,7 +121,6 @@ describe("serverSettings helpers", () => {
       ["medium", "antigravity", "gemini-helium", "medium"],
       ["hard", "antigravity", "gemini-4-neon", "medium"],
       ["expert", "antigravity", "gemini-4-neon", "xhigh"],
-      ["review", "antigravity", "gemini-4-neon", "medium"],
     ] as const;
     for (const [tier, provider, model, effort] of tiers) {
       expect(workerCandidates("economy", tier)[0]).toEqual([provider, model, effort]);
@@ -112,7 +129,7 @@ describe("serverSettings helpers", () => {
       expect(drivers.has("codex")).toBe(true);
       expect(drivers.has("claudeAgent")).toBe(true);
     }
-    expect(economyCandidates("review").find((point) => point?.key === "max")?.cents).toBe(823);
+    expect(economyCandidates("expert").find((point) => point?.key === "max")?.cents).toBe(823);
   });
 
   it("keeps legacy pins for untouched presets and honors an empty preset reset", () => {

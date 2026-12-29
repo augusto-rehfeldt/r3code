@@ -8615,7 +8615,7 @@
   "4a30da5f64ed950a": "Änderungen an mehreren Dateien mit Tests.",
   "f876b164a7e53543": "Komplexe Fehlersuche oder mehrere Komponenten.",
   "9d5b022c5e1af016": "Hohes Risiko oder unbekannte Architektur.",
-  "1f87a2caf8600d5a": "Zuerst gilt das feste Prüfmodell, dann das der Schwierigkeit. Sonst nutzen Expertenprüfungen die Expertenstufe und alle anderen diese Liste.",
+  "ab6629ea2104f7cc": "Reviews richten sich nach der Schwierigkeit der Aufgabe, sofern kein Review-Modell festgelegt ist.",
   "272f3465e68cc5a3": ["Automatisch · ", ["model"]],
   "1cb299a4af14d5e7": ["Denkaufwand für ", ["tier"]],
   "ebe3256c0f89f1a3": "Standardaufwand",

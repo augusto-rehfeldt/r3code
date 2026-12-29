@@ -167,7 +167,7 @@ export function DelegationSettings({
     medium: gt`A change across several files with tests.`,
     hard: gt`Complex debugging or a cross-component change.`,
     expert: gt`High-risk work or unfamiliar architecture.`,
-    review: gt`A review pin overrides difficulty. Otherwise a difficulty pin wins, then expert reviews use Expert and other reviews use this list.`,
+    review: gt`Reviews use the task difficulty unless you pin a review model.`,
   };
   const colors = {
     trivial: "bg-success",
@@ -355,13 +355,13 @@ export function DelegationSettings({
         ) : null}
       </SettingsRow>
       {(["trivial", "easy", "medium", "hard", "expert", "review"] as const).map((tier) => {
-        const candidates = workerCandidates(fallbackMode, tier);
-        const points = fallbackMode === "economy" ? economyCandidates(tier) : [];
-        const preview = routeDelegation(
-          { mode: fallbackMode, difficulty: tier === "review" ? "medium" : tier },
-          tier === "review" ? "review" : undefined,
-          available,
-        );
+        const candidates = tier === "review" ? [] : workerCandidates(fallbackMode, tier);
+        const points =
+          fallbackMode === "economy" && tier !== "review" ? economyCandidates(tier) : [];
+        const preview =
+          tier === "review"
+            ? undefined
+            : routeDelegation({ mode: fallbackMode, difficulty: tier }, undefined, available);
         const previewInstance = entries.find(
           (entry) => entry.instanceId === preview?.providerInstanceId,
         );
@@ -422,7 +422,13 @@ export function DelegationSettings({
                   </>
                 ) : backup ? null : (
                   <span className="truncate">
-                    {gt`Preview`} · {preview ? providerName : gt`Unavailable`}
+                    {tier === "review" ? (
+                      gt`Automatic`
+                    ) : (
+                      <>
+                        {gt`Preview`} · {preview ? providerName : gt`Unavailable`}
+                      </>
+                    )}
                   </span>
                 )}
               </div>
@@ -519,57 +525,61 @@ export function DelegationSettings({
               </div>
             }
           >
-            <details className="group/route pb-2 text-xs text-muted-foreground">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-sm py-1 hover:text-foreground">
-                <ChevronRightIcon className="size-3.5 group-open/route:rotate-90" />
-                {gt`Automatic · ${{ chain: String(candidates.length) }}`}
-              </summary>
-              <ol className="mt-1 flex flex-wrap gap-2">
-                {candidates.map(([driver, model, level], index) => {
-                  const selected =
-                    preview?.model === model &&
-                    previewEffort === level &&
-                    previewInstance?.driverKind === driver;
-                  const provider = selected
-                    ? previewInstance
-                    : (entries.find(
-                        (item) =>
-                          item.driverKind === driver &&
-                          item.models.some((entry) => entry.slug === model),
-                      ) ?? entries.find((item) => item.driverKind === driver));
-                  const name =
-                    provider?.models.find((entry) => entry.slug === model)?.name ?? model;
-                  const point = points[index];
-                  return (
-                    <li
-                      key={`${driver}-${model}-${level}`}
-                      className={`min-w-0 flex-[1_1_10rem] rounded-lg border px-3 py-2 ${selected ? "border-info/30 bg-info/5" : "border-border bg-muted/30"}`}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span className="tabular-nums">{index + 1}</span>
-                        <ProviderInstanceIcon
-                          driverKind={ProviderDriverKind.make(driver)}
-                          displayName={provider?.displayName ?? driver}
-                          size="compact"
-                          showBadge={false}
-                        />
-                        <span className="truncate">{provider?.displayName ?? driver}</span>
-                      </div>
-                      <div className="mt-1 font-medium wrap-anywhere text-foreground">{name}</div>
-                      <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2">
-                        <span className="capitalize">{level}</span>
-                        {point ? (
-                          <span className="tabular-nums">
-                            {point.index} ·{" "}
-                            <span className="text-success">${(point.cents / 100).toFixed(2)}</span>
-                          </span>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </details>
+            {tier !== "review" && (
+              <details className="group/route pb-2 text-xs text-muted-foreground">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-sm py-1 hover:text-foreground">
+                  <ChevronRightIcon className="size-3.5 group-open/route:rotate-90" />
+                  {gt`Automatic · ${{ chain: String(candidates.length) }}`}
+                </summary>
+                <ol className="mt-1 flex flex-wrap gap-2">
+                  {candidates.map(([driver, model, level], index) => {
+                    const selected =
+                      preview?.model === model &&
+                      previewEffort === level &&
+                      previewInstance?.driverKind === driver;
+                    const provider = selected
+                      ? previewInstance
+                      : (entries.find(
+                          (item) =>
+                            item.driverKind === driver &&
+                            item.models.some((entry) => entry.slug === model),
+                        ) ?? entries.find((item) => item.driverKind === driver));
+                    const name =
+                      provider?.models.find((entry) => entry.slug === model)?.name ?? model;
+                    const point = points[index];
+                    return (
+                      <li
+                        key={`${driver}-${model}-${level}`}
+                        className={`min-w-0 flex-[1_1_10rem] rounded-lg border px-3 py-2 ${selected ? "border-info/30 bg-info/5" : "border-border bg-muted/30"}`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="tabular-nums">{index + 1}</span>
+                          <ProviderInstanceIcon
+                            driverKind={ProviderDriverKind.make(driver)}
+                            displayName={provider?.displayName ?? driver}
+                            size="compact"
+                            showBadge={false}
+                          />
+                          <span className="truncate">{provider?.displayName ?? driver}</span>
+                        </div>
+                        <div className="mt-1 font-medium wrap-anywhere text-foreground">{name}</div>
+                        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2">
+                          <span className="capitalize">{level}</span>
+                          {point ? (
+                            <span className="tabular-nums">
+                              {point.index} ·{" "}
+                              <span className="text-success">
+                                ${(point.cents / 100).toFixed(2)}
+                              </span>
+                            </span>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </details>
+            )}
           </SettingsRow>
         );
       })}

@@ -21,6 +21,14 @@ type Route = NonNullable<OrchestratorMcpDelegateTaskInput["router"]>;
 
 // Effort is part of each benchmarked configuration.
 const models = {
+  heliumLow: ["antigravity", "gemini-helium", "low"],
+  heliumHigh: ["antigravity", "gemini-helium", "high"],
+  astraLow: ["codex", "gpt-6.3-astra", "low"],
+  astraHigh: ["codex", "gpt-6.3-astra", "high"],
+  sonnet56Low: ["claudeAgent", "claude-sonnet-5-6", "low"],
+  opus56Low: ["claudeAgent", "claude-opus-5-6", "low"],
+  opus56High: ["claudeAgent", "claude-opus-5-6", "high"],
+  emberHigh: ["opencode", "opencode-go/muse-ember-1.1", "high"],
   luna: ["codex", "gpt-6-luna", "low"],
   ember: ["opencode", "opencode-go/muse-ember-1.1", "max"],
   terra: ["codex", "gpt-6.1-terra", "medium"],
@@ -58,15 +66,15 @@ const routes = {
     medium: ["heliumMedium", "helium", "terra", "sonnet", "ember"],
     hard: ["neonMedium", "neon", "astra", "sonnetHigh", "terra"],
     expert: ["neon", "astra", "opus", "max", "ultra"],
-    review: ["neonMedium", "astra", "opus", "max", "ultra"],
   },
+  // https://artificialanalysis.ai/leaderboards/models (2026-12-29): Intelligence Index vs
+  // minutes per task, not first-token latency. First choices: 1.15, 1.22, 2.84, 4.44, 6.35.
   fast: {
-    trivial: ["helium", "luna", "haiku", "ember"],
-    easy: ["helium", "terra", "haiku", "ember"],
-    medium: ["helium", "astra", "sonnet", "ember"],
-    hard: ["neon", "astra", "sonnetHigh", "terra"],
-    expert: ["neon", "max", "opus", "fable"],
-    review: ["helium", "astra", "sonnetHigh", "neon"],
+    trivial: ["heliumLow", "luna", "sonnet56Low", "haiku", "emberHigh"],
+    easy: ["astraLow", "heliumLow", "sonnet56Low", "terra", "haiku", "emberHigh"],
+    medium: ["astra", "sonnet56Low", "heliumMedium", "sonnet", "emberHigh"],
+    hard: ["opus56Low", "astraHigh", "heliumHigh", "sonnetHigh", "terra"],
+    expert: ["opus56High", "astraHigh", "heliumHigh", "opus"],
   },
   quality: {
     trivial: ["helium", "terra", "haiku", "ember"],
@@ -74,15 +82,22 @@ const routes = {
     medium: ["neon", "astra", "sonnetHigh", "helium"],
     hard: ["neon", "max", "opus", "astra"],
     expert: ["neon", "max", "fable", "opusMax", "ultra"],
-    review: ["neon", "max", "opus", "fable"],
   },
 } as const satisfies Record<
   BuiltinWorkerPreset,
-  Record<Route["difficulty"] | "review", readonly (keyof typeof models)[]>
+  Record<Route["difficulty"], readonly (keyof typeof models)[]>
 >;
 
 export type WorkerPreset = Route["mode"];
-export type WorkerTier = keyof typeof routes.fast;
+export type WorkerTier = Route["difficulty"] | "review";
+
+export const nextWorkerDifficulty = {
+  trivial: "easy",
+  easy: "medium",
+  medium: "hard",
+  hard: "expert",
+  expert: undefined,
+} as const;
 
 const RESERVED_PRESET_IDS = new Set(["off", "fast", "economy", "quality", "inherit"]);
 
@@ -185,11 +200,11 @@ export function availableWorkerProviders(
     });
 }
 
-export function economyCandidates(tier: WorkerTier) {
+export function economyCandidates(tier: Route["difficulty"]) {
   return routes.economy[tier].map((key) => frontier.find((point) => point.key === key));
 }
 
-export function workerCandidates(mode: BuiltinWorkerPreset, tier: WorkerTier) {
+export function workerCandidates(mode: BuiltinWorkerPreset, tier: Route["difficulty"]) {
   return routes[mode][tier].map((key) => models[key]);
 }
 
@@ -201,15 +216,49 @@ export function workerReasoning(entry: ServerProvider["models"][number]) {
   );
 }
 
+const effortOrder = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+
 export function routeDelegation(
   route: { readonly mode: BuiltinWorkerPreset; readonly difficulty: Route["difficulty"] },
   role: OrchestratorMcpDelegateTaskInput["role"],
   providers: readonly ServerProvider[],
   preferredInstance?: string,
   pins: DelegationTiers = {},
+  // oxlint-disable-next-line effecttsgo/global-date -- Browser previews use wall time; the server supplies its Effect clock.
   now = Date.now(),
-): (OrchestratorMcpTarget & { tier: WorkerTier }) | undefined {
+  previous?: { readonly model: string | null; readonly options: ModelSelection["options"] },
+):
+  | (OrchestratorMcpTarget & { tier: WorkerTier; source: "pin" | "fallback" | "automatic" })
+  | undefined {
   const tiers = role === "review" ? (["review", route.difficulty] as const) : [route.difficulty];
+  const improves = (
+    model: string,
+    optionId: string | undefined,
+    effort: unknown,
+    automatic: boolean,
+  ) => {
+    if (!previous) return true;
+    if (previous.model === model) {
+      const before = previous.options?.find((option) => option.id === optionId)?.value;
+      const rank = effortOrder.indexOf(String(before));
+      return rank >= 0 && effortOrder.indexOf(String(effort)) > rank;
+    }
+    // A fallback from a lower tier isn't a promotion just because the new tier also lists it.
+    const before = frontier.find((point) => models[point.key][1] === previous.model);
+    const after = frontier.find((point) => models[point.key][1] === model);
+    if (before && after && after.index <= before.index) return false;
+    if (!automatic) return true;
+    for (const tier of ["trivial", "easy", "medium", "hard", "expert"] as const) {
+      if (tier === route.difficulty) break;
+      if (
+        workerCandidates(route.mode, tier).some(
+          ([, candidate, level]) => candidate === model && level === effort,
+        )
+      )
+        return false;
+    }
+    return true;
+  };
   const resolvePin = (pin: ModelSelection | undefined) => {
     if (!pin) return;
     const provider = providers.find((item) => item.instanceId === pin.instanceId);
@@ -219,19 +268,36 @@ export function routeDelegation(
     const descriptors = entry.capabilities?.optionDescriptors;
     const options = withLegacyUltracodeEffort(descriptors, pin.options) ?? [];
     if (invalidOptionSelections(options, descriptors).length > 0) return;
-    return { providerInstanceId: pin.instanceId, model: entry.slug, options };
+    const id = workerReasoning(entry)?.id;
+    const effort = options.find((option) => option.id === id)?.value;
+    return {
+      providerInstanceId: pin.instanceId,
+      model: entry.slug,
+      options,
+      improves: improves(entry.slug, id, effort, false),
+    };
+  };
+  const pinned = (
+    pin: NonNullable<ReturnType<typeof resolvePin>>,
+    tier: WorkerTier,
+    source: "pin" | "fallback",
+  ) => {
+    const { improves, ...selection } = pin;
+    return improves ? { ...selection, tier, source } : undefined;
   };
   for (const key of tiers) {
     if (!pins[key]) continue;
-    const target = resolvePin(pins[key]) ?? resolvePin(pins.fallbacks?.[key]);
-    if (target) return { ...target, tier: key };
+    const target = resolvePin(pins[key]);
+    if (target) return pinned(target, key, "pin");
+    const backup = resolvePin(pins.fallbacks?.[key]);
+    if (backup) return pinned(backup, key, "fallback");
   }
 
   const preferred = providers.find((provider) => provider.instanceId === preferredInstance);
   const ordered = preferred
     ? [preferred, ...providers.filter((provider) => provider !== preferred)]
     : providers;
-  const tier = role === "review" && route.difficulty !== "expert" ? "review" : route.difficulty;
+  const tier = route.difficulty;
   for (const [driver, model, effort] of workerCandidates(route.mode, tier)) {
     for (const provider of ordered) {
       if (provider.driver !== driver) continue;
@@ -242,6 +308,7 @@ export function routeDelegation(
       const reasoning = workerReasoning(entry);
       if (reasoning?.type !== "select" || !reasoning.options.some((option) => option.id === effort))
         continue;
+      if (!improves(model, reasoning.id, effort, true)) continue;
       const options = [{ id: reasoning.id, value: effort as string }];
       if (
         route.mode === "economy" &&
@@ -256,6 +323,7 @@ export function routeDelegation(
       }
       return {
         tier,
+        source: "automatic",
         providerInstanceId: provider.instanceId,
         model,
         options,
@@ -265,7 +333,7 @@ export function routeDelegation(
   for (const key of tiers) {
     if (pins[key]) continue;
     const target = resolvePin(pins.fallbacks?.[key]);
-    if (target) return { ...target, tier: key };
+    if (target) return pinned(target, key, "fallback");
   }
   return undefined;
 }

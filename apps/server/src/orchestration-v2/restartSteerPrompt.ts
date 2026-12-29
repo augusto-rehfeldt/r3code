@@ -10,6 +10,7 @@ import {
   withMessageSenderNote,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
+import { workerRoutingRubric } from "@t3tools/contracts/orchestratorMcp";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
@@ -164,7 +165,7 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
     const promptAttachments = promptMessages.flatMap((part) => part.attachments);
     return {
       promptText: routed
-        ? `${promptText}\n\n[R3 routing for this turn: For local subagents use delegate_task with router.mode="${mode}" and estimate router.difficulty (trivial, easy, medium, hard, expert). Set role=review for reviews. Omit target unless the user specifies a provider or model. Up to two workers. Verify results.]`
+        ? `${promptText}\n\n[R3 routing for this turn: For local subagents use delegate_task with router.mode="${mode}" and router.difficulty. ${workerRoutingRubric} Set role=review for reviews. Omit target unless the user specifies a provider or model. Verify results. If a completed shared worker is blocked, incomplete or fails a check, automatically delegate only the remaining safe work with router.escalateFrom=taskId, original difficulty and role, and router.reason naming the failed check. Never replay side effects, cancellations, permission or provider failures. Verify again; stop after one escalation. Up to two workers total.]`
         : promptText,
       promptAttachments,
       carriedSteerMessageIds: carriedSteers.map((steer) => steer.messageId),

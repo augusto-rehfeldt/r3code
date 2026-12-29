@@ -4404,6 +4404,142 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
     );
   });
 
+  it.effect("requires evidence for expensive routes and escalates a verified miss once", () =>
+    Effect.gen(function* () {
+      const commands: Array<OrchestrationV2ServerCommand> = [];
+      const previousId = NodeId.make("node:prior");
+      const prior = makeSubagent({
+        id: previousId,
+        threadId: parentThreadId,
+        runId: parentRunId,
+        childThreadId,
+        status: "completed",
+        result: "Parser still rejects zero.",
+      });
+      const nextId = ThreadId.make("thread:next");
+      const next = makeSubagent({
+        ...prior,
+        id: taskId,
+        childThreadId: nextId,
+        status: "running",
+        result: null,
+      });
+      const route = { mode: "economy", difficulty: "easy", tier: "easy" } as const;
+      const finished = makeRun({
+        id: RunId.make("run:prior"),
+        threadId: childThreadId,
+        status: "completed",
+        delegatedTaskId: previousId,
+      });
+      let source = makeThreadProjection(childThreadId, {
+        runs: [finished],
+        thread: { workerRoute: route, runtimeMode: "full-access", interactionMode: "default" },
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const task = "Fix the parser";
+        for (const difficulty of ["hard", "expert"] as const) {
+          const error = yield* Effect.flip(
+            service.delegateTask(scope, { task, router: { mode: "economy", difficulty } }),
+          );
+          assert.match(error.message, /reason/);
+        }
+        assert.equal(commands.length, 0);
+        const router = {
+          mode: "economy",
+          difficulty: "easy",
+          reason: "Zero regression test fails",
+          escalateFrom: previousId,
+        } as const;
+        const retry = {
+          task,
+          router,
+          runtimeMode: "approval-required",
+          interactionMode: "plan",
+        } as const;
+        const original = source;
+        source = {
+          ...original,
+          runs: [
+            finished,
+            {
+              ...finished,
+              id: RunId.make("run:cancelled"),
+              ordinal: 2,
+              startedAt: EPOCH,
+              status: "cancelled",
+            },
+          ],
+        };
+        assert.equal(
+          (yield* Effect.flip(service.delegateTask(scope, retry))).code,
+          "invalid_request",
+        );
+        source = {
+          ...original,
+          thread: { ...original.thread, workerRoute: { ...route, escalateFrom: taskId } },
+        };
+        assert.equal(
+          (yield* Effect.flip(service.delegateTask(scope, retry))).code,
+          "invalid_request",
+        );
+        source = original;
+        assert.equal(
+          (yield* Effect.flip(service.delegateTask(scope, { ...retry, role: "implementation" })))
+            .code,
+          "invalid_request",
+        );
+        yield* service.delegateTask(scope, retry);
+        const request = commands[0];
+        assert(request?.type === "delegated_task.request");
+        assert.equal(request.runtimeMode, "approval-required");
+        assert.equal(request.interactionMode, "plan");
+        assert.equal(request.workerRoute?.tier, "medium");
+        assert.equal(request.modelSelection.model, "other-model");
+        assert.match(request.task, /Parser still rejects zero/);
+        assert.match(request.task, /Zero regression test fails/);
+        yield* service.delegateTask(scope, retry);
+        assert.equal(commands[1]?.commandId, request.commandId);
+      }).pipe(
+        Effect.provide(
+          layerOrchestratorMcp({
+            settings: {
+              delegationModels: { medium: { instanceId: codexInstanceId, model: "other-model" } },
+            },
+            providers: [
+              providerSnapshot({
+                instanceId: codexInstanceId,
+                driver: ProviderDriverKind.make("codex"),
+                model: "other-model",
+              }),
+            ],
+            adapterInstanceIds: [codexInstanceId],
+            wrapThreads: (real) =>
+              ThreadManagementService.ThreadManagementService.of({
+                ...real,
+                hasReceipt: (id) =>
+                  Effect.succeed(commands.some((command) => command.commandId === id)),
+                assertProviderInstanceEnabled: () => Effect.void,
+                getThreadRecords: (id) =>
+                  Effect.succeed(
+                    id === parentThreadId
+                      ? parentProjection([prior, next])
+                      : id === nextId
+                        ? makeThreadProjection(nextId)
+                        : source,
+                  ),
+                dispatch: (command) =>
+                  Effect.sync(() => {
+                    commands.push(command);
+                    return { sequence: 1, storedEvents: [subagentUpdatedEvent(1, next)] };
+                  }),
+              }),
+          }),
+        ),
+      );
+    }),
+  );
+
   it.effect(
     "inherits delegated options, merges overrides, and resets on explicit clearing or a new target",
     () =>
@@ -4431,7 +4567,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             expected: {
               instanceId: antigravityId,
               model: "gemini-helium",
-              options: [{ id: "thought_level", value: "xhigh" }],
+              options: [{ id: "thought_level", value: "medium" }],
             },
           },
           {
@@ -4468,7 +4604,11 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           },
           {
             name: "use the configured worker instead of the preset",
-            router: { mode: "quality", difficulty: "hard" },
+            router: {
+              mode: "quality",
+              difficulty: "hard",
+              reason: "Resolve cross-provider session ownership",
+            },
             settings: {
               delegationModels: { hard: { instanceId: codexInstanceId, model: "other-model" } },
             },
@@ -4487,7 +4627,11 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           },
           {
             name: "uses a custom worker preset pin when configured",
-            router: { mode: "my-stack", difficulty: "hard" },
+            router: {
+              mode: "my-stack",
+              difficulty: "hard",
+              reason: "Resolve cross-provider session ownership",
+            },
             settings: {
               delegationModels: {
                 custom: [
@@ -4518,7 +4662,11 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           },
           {
             name: "custom routing replaces an unavailable pin with its tier backup",
-            router: { mode: "my-stack", difficulty: "hard" },
+            router: {
+              mode: "my-stack",
+              difficulty: "hard",
+              reason: "Resolve cross-provider session ownership",
+            },
             settings: {
               delegationModels: {
                 custom: [
@@ -4912,7 +5060,10 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                       role: "reasoning",
                       label: "Thinking",
                       type: "select",
-                      options: [{ id: "xhigh", label: "Extra High" }],
+                      options: [
+                        { id: "xhigh", label: "Extra High" },
+                        { id: "medium", label: "Medium" },
+                      ],
                     },
                   ],
                 },

@@ -242,7 +242,7 @@ export function WorkerRoutingSection({
     medium: gt`A change across several files with tests.`,
     hard: gt`Complex debugging or a cross-component change.`,
     expert: gt`High-risk work or unfamiliar architecture.`,
-    review: gt`A review pin overrides difficulty. Otherwise a difficulty pin wins, then expert reviews use Expert and other reviews use this list.`,
+    review: gt`Reviews use the task difficulty unless you pin a review model.`,
   };
 
   const tierRow = (tier: WorkerTier) => {
@@ -252,15 +252,17 @@ export function WorkerRoutingSection({
       ?.models.find((model) => model.slug === pin?.model);
     const reasoning = pinnedModel && workerReasoning(pinnedModel);
     const effort = pin?.options?.find((option) => option.id === reasoning?.id)?.value;
-    const preview = routeDelegation(
-      { mode: fallback, difficulty: tier === "review" ? "medium" : tier },
-      tier === "review" ? "review" : undefined,
-      available,
-    );
+    const preview =
+      tier === "review"
+        ? undefined
+        : routeDelegation({ mode: fallback, difficulty: tier }, undefined, available);
     const previewModel = available
       .find((provider) => provider.instanceId === preview?.providerInstanceId)
       ?.models.find((model) => model.slug === preview?.model);
-    const automatic = gt`Automatic · ${{ model: previewModel?.name ?? gt`Unavailable` }}`;
+    const automatic =
+      tier === "review"
+        ? gt`Automatic`
+        : gt`Automatic · ${{ model: previewModel?.name ?? gt`Unavailable` }}`;
     const setEffort = (value: string | null) => {
       if (!pin || !reasoning) return;
       const options = (pin.options ?? []).filter((option) => option.id !== reasoning.id);

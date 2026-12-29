@@ -8419,7 +8419,7 @@
   "4a30da5f64ed950a": "Vários arquivos com testes.",
   "f876b164a7e53543": "Depuração complexa ou vários componentes.",
   "9d5b022c5e1af016": "Alto risco ou arquitetura desconhecida.",
-  "1f87a2caf8600d5a": "O modelo fixado para revisão tem prioridade, seguido pelo da dificuldade. Caso contrário, revisões especializadas usam Especialista e as demais seguem esta lista.",
+  "ab6629ea2104f7cc": "As revisões seguem a dificuldade da tarefa, a menos que você fixe um modelo de revisão.",
   "272f3465e68cc5a3": ["Automático · ", ["model"]],
   "1cb299a4af14d5e7": ["Esforço para ", ["tier"]],
   "ebe3256c0f89f1a3": "Esforço padrão",

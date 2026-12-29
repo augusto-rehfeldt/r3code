@@ -13234,7 +13234,7 @@
   "4a30da5f64ed950a": "Vários arquivos com testes.",
   "f876b164a7e53543": "Depuração complexa ou vários componentes.",
   "9d5b022c5e1af016": "Alto risco ou arquitetura desconhecida.",
-  "1f87a2caf8600d5a": "O modelo fixado para revisão tem prioridade, seguido pelo da dificuldade. Caso contrário, revisões especializadas usam Especialista e as demais seguem esta lista.",
+  "ab6629ea2104f7cc": "As revisões seguem a dificuldade da tarefa, a menos que você fixe um modelo de revisão.",
   "860cdf09c9e6be46": "O modelo do chat estima a dificuldade. A escolha explícita prevalece sobre o modelo fixado. O modo automático tenta da esquerda para a direita e ignora modelos indisponíveis ou sem o esforço indicado.",
   "90ecc2cc8355f194": "Editar perfil",
   "bb3a27e39f7eabbc": "As alterações afetam todos os chats deste perfil. A prévia não altera o padrão.",

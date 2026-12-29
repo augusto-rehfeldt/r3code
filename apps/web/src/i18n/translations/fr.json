@@ -13333,7 +13333,7 @@
   "4a30da5f64ed950a": "Plusieurs fichiers à modifier avec des tests.",
   "f876b164a7e53543": "Débogage complexe ou plusieurs composants.",
   "9d5b022c5e1af016": "Risque élevé ou architecture inconnue.",
-  "1f87a2caf8600d5a": "Le modèle de revue fixé prime, puis celui de la difficulté. Sinon, les revues expertes utilisent Expert et les autres suivent cette liste.",
+  "ab6629ea2104f7cc": "Les revues suivent la difficulté de la tâche, sauf si vous épinglez un modèle de revue.",
   "860cdf09c9e6be46": "Le modèle du chat estime la difficulté. Un choix explicite prime sur le modèle fixé. Le mode automatique parcourt la liste de gauche à droite et ignore les modèles indisponibles ou incompatibles avec le niveau d’effort.",
   "90ecc2cc8355f194": "Modifier le profil",
   "bb3a27e39f7eabbc": "Les modifications concernent tous les chats utilisant ce profil. L’aperçu ne change pas le profil par défaut.",

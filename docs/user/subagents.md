@@ -15,11 +15,15 @@ T3 Code supports running parallel agents—either spawned natively by a provider
 
 On web and desktop, open **Settings → Providers → Worker routing**. Choose a default for the selected environment. Routing starts off. Enabling it lets the lead model send delegated tasks and workspace context to other enabled providers.
 
-- **Fast** favors Helium for routine work.
-- **Economy** starts small tasks on Luna or Ember.
+- **Fast** favors short completion times: Helium for trivial tasks, Astra for easy and medium tasks, and Opus for hard and expert tasks.
+- **Economy** tries Helium first for routine tasks, with lower-cost alternatives such as Luna.
 - **Quality** favors Neon and Fable for difficult work.
 
-Leave a difficulty on **Automatic** to use the preset, or pick a provider and model for that difficulty across all presets. A pinned **Review** model takes precedence over difficulty for reviews. Reset a pin to restore automatic selection. If a pinned model is unavailable, the delegation fails instead of silently switching.
+Leave a difficulty on **Automatic** to use the preset, or pin a model for that difficulty in the selected preset. Reviews follow the task difficulty unless you pin **Review**. If a pin is unavailable, R3 tries its configured backup before automatic selection. Reset a pin to restore automatic selection.
+
+The lead grades each assignment on its own. A lookup is trivial, a bounded edit or routine review is easy, and ordinary implementation is medium. Hard and expert require a reason. Open the child thread to see the preset, difficulty, selection method and any reason in its first message.
+
+If verification reveals incomplete work, the lead can send the remaining safe work to the next tier once, within the two-worker budget. The new worker receives the previous report and failed check. This applies to completed local workers in the shared checkout, not isolated worktrees, explicitly targeted models or pinned reviews. A cancellation, provider error or timeout does not trigger a retry.
 
 In chat, open the model picker to choose the lead. Use **Workers** in its footer to override the mode for this thread on this device. Choose **Default** to follow the environment again. The slash menu shortcuts `/router-fast`, `/router-economy`, `/router-quality` and `/router-off` set the same override.
 

@@ -1,3 +1,4 @@
+import { routeDelegation, workerPins } from "./delegationRouter.ts";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -51,6 +52,173 @@ function provider(overrides: Partial<ServerProvider>): ServerProvider {
     ...overrides,
   };
 }
+
+describe("worker routing fallback", () => {
+  const instanceId = ProviderInstanceId.make("codex");
+  const primary = { instanceId, model: "primary" };
+  const backup = { instanceId, model: "backup", options: [{ id: "effort", value: "low" }] };
+  const limited = provider({
+    models: ["primary", "backup", "gpt-6-luna"].map((slug) => ({
+      slug,
+      name: slug,
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          { id: "effort", type: "select", label: "Effort", options: [{ id: "low", label: "Low" }] },
+        ],
+      },
+    })),
+    usageLimits: {
+      checkedAt: "2026-09-03T11:00:00.000Z",
+      windows: [{ ...window, usedPercent: 100, modelIds: ["primary"] }],
+    },
+  });
+  it("routes unpinned reviews by difficulty, including low-cost reviews", () => {
+    for (const mode of ["economy", "fast"] as const) {
+      const route = { mode, difficulty: "trivial" } as const;
+      const result = routeDelegation(route, "review", [limited], instanceId, {}, now);
+      expect(result).toMatchObject({ tier: "trivial", model: "gpt-6-luna" });
+    }
+  });
+  it("refuses weaker fallback configurations and allows higher effort on the same pinned model", () => {
+    const model = "gpt-6.3-astra";
+    const options = (value: string) => [{ id: "effort", value }];
+    const codex = provider({
+      models: [
+        {
+          slug: model,
+          name: model,
+          isCustom: false,
+          capabilities: {
+            optionDescriptors: [
+              {
+                id: "effort",
+                type: "select",
+                label: "Effort",
+                options: ["medium", "max"].map((id) => ({ id, label: id })),
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const route = { mode: "quality", difficulty: "hard" } as const;
+    for (const effort of ["medium", "max"]) {
+      const pin = { instanceId, model, options: options(effort) };
+      const result = routeDelegation(route, undefined, [codex], instanceId, { hard: pin }, now, {
+        model,
+        options: options("medium"),
+      });
+      expect(result?.model).toBe(effort === "max" ? model : undefined);
+    }
+    const ember = provider({
+      driver: ProviderDriverKind.make("opencode"),
+      models: [
+        {
+          slug: "opencode-go/muse-ember-1.1",
+          name: "Ember",
+          isCustom: false,
+          capabilities: {
+            optionDescriptors: [
+              {
+                id: "effort",
+                type: "select",
+                label: "Effort",
+                options: [{ id: "high", label: "High" }],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(
+      routeDelegation(
+        { mode: "fast", difficulty: "medium" },
+        undefined,
+        [ember],
+        instanceId,
+        {},
+        now,
+        { model: "gpt-6.1-terra", options: options("medium") },
+      ),
+    ).toBeUndefined();
+  });
+  it("uses the configured backup across every difficulty, role and preset", () => {
+    for (const mode of ["fast", "economy", "quality"] as const) {
+      for (const difficulty of ["trivial", "easy", "medium", "hard", "expert"] as const) {
+        for (const role of [
+          undefined,
+          "general",
+          "implementation",
+          "research",
+          "design",
+          "test",
+          "review",
+        ] as const) {
+          const pins = workerPins(
+            { [mode]: { [difficulty]: primary, fallbacks: { [difficulty]: backup } } },
+            mode,
+          );
+          expect(
+            routeDelegation({ mode, difficulty }, role, [limited], instanceId, pins, now),
+          ).toEqual({
+            tier: difficulty,
+            source: "fallback",
+            providerInstanceId: instanceId,
+            model: backup.model,
+            options: backup.options,
+          });
+        }
+      }
+    }
+  });
+  it("tries a standalone backup only after automatic candidates run out", () => {
+    const pins = { fallbacks: { expert: backup, trivial: backup } };
+    const select = (difficulty: "expert" | "trivial") =>
+      routeDelegation({ mode: "fast", difficulty }, undefined, [limited], instanceId, pins, now);
+    expect(select("expert")?.model).toBe("backup");
+    expect(select("trivial")?.model).toBe("gpt-6-luna");
+  });
+  it("prefers review backups, recovers after reset and skips invalid pins", () => {
+    const route = { mode: "fast", difficulty: "expert" } as const;
+    const pins = {
+      review: primary,
+      expert: { instanceId, model: "gpt-6-luna" },
+      fallbacks: { review: backup },
+    };
+    expect(routeDelegation(route, "review", [limited], instanceId, pins, now)?.model).toBe(
+      "backup",
+    );
+    expect(
+      routeDelegation(route, "review", [limited], instanceId, pins, Date.parse(window.resetsAt))
+        ?.model,
+    ).toBe("primary");
+    const invalid = { ...backup, options: [{ id: "effort", value: "invalid" }] };
+    expect(
+      routeDelegation(
+        route,
+        "review",
+        [limited],
+        instanceId,
+        { ...pins, fallbacks: { review: invalid } },
+        now,
+      )?.model,
+    ).toBe("gpt-6-luna");
+    expect(
+      routeDelegation(
+        { ...route, difficulty: "trivial" },
+        undefined,
+        [limited],
+        instanceId,
+        { trivial: primary, fallbacks: { trivial: invalid } },
+        now,
+      )?.model,
+    ).toBe("gpt-6-luna");
+    expect(
+      routeDelegation(route, undefined, [limited], instanceId, { expert: primary }, now),
+    ).toBeUndefined();
+  });
+});
 
 describe("new thread model fallback", () => {
   const selection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.1-sol" };

@@ -8215,7 +8215,7 @@
   "4a30da5f64ed950a": "Ändringar i flera filer med tester.",
   "f876b164a7e53543": "Komplex felsökning eller flera komponenter.",
   "9d5b022c5e1af016": "Hög risk eller okänd arkitektur.",
-  "1f87a2caf8600d5a": "Fast granskningsmodell har företräde, sedan fast modell för svårighetsgraden. Annars använder expertgranskningar Expert och övriga denna lista.",
+  "ab6629ea2104f7cc": "Granskningar följer uppgiftens svårighetsgrad om du inte fäster en granskningsmodell.",
   "272f3465e68cc5a3": ["Automatiskt · ", ["model"]],
   "1cb299a4af14d5e7": ["Resonemang för ", ["tier"]],
   "ebe3256c0f89f1a3": "Standardnivå",

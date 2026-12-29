@@ -148,7 +148,7 @@ vi.mock(import("./settingsLayout"), async (original) => ({
   }) => (
     <div id={id}>
       <h4>{title}</h4>
-      {description}
+      <p>{description}</p>
       {status}
       {control}
       {children}
@@ -466,8 +466,11 @@ describe("EnvironmentProviderSettings instance removal", () => {
     };
     await setProviders([provider()]);
     await using _screen = await render(panel());
-    // The other presets' default workers show an effort too.
-    await expect.element(page.getByText("high", { exact: true }).first()).toBeVisible();
+    const easyPicker = page.getByRole("button", { name: "Easy", exact: true });
+    const effort = easyPicker.element().nextElementSibling;
+    if (!(effort instanceof HTMLElement)) throw new Error("Missing Easy worker effort");
+    await expect.element(effort).toHaveTextContent("high");
+    await expect.element(effort).toBeVisible();
     await expect
       .element(page.getByRole("button", { name: "Easy", exact: true }))
       .toHaveTextContent("missing-worker");
@@ -546,6 +549,10 @@ describe("EnvironmentProviderSettings instance removal", () => {
     expect(state.updateSettings).toHaveBeenCalledWith({ delegationMode: "economy" });
     await userEvent.click(page.getByRole("combobox", { name: "Edit preset" }));
     await userEvent.click(page.getByRole("option", { name: "Economy", exact: true }));
+    await expect
+
+      .element(page.getByText("Reviews use the task difficulty unless you pin a review model."))
+      .toBeVisible();
     await userEvent.click(page.getByText("Automatic · 4", { exact: true }).first());
     await expect
       .element(page.getByText("opencode-go/muse-ember-1.1", { exact: true }).first())

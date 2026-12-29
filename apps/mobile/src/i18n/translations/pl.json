@@ -9106,7 +9106,7 @@
   "4a30da5f64ed950a": "Zmiany w wielu plikach i testy.",
   "f876b164a7e53543": "Złożone debugowanie lub zmiana wielu komponentów.",
   "9d5b022c5e1af016": "Wysokie ryzyko lub nieznana architektura.",
-  "1f87a2caf8600d5a": "Najpierw obowiązuje model przypisany do recenzji, potem do trudności. W innym przypadku recenzje eksperckie korzystają z poziomu eksperta, a pozostałe z tej listy.",
+  "ab6629ea2104f7cc": "Recenzje uwzględniają trudność zadania, chyba że przypniesz model do recenzji.",
   "272f3465e68cc5a3": ["Automatycznie · ", ["model"]],
   "1cb299a4af14d5e7": ["Poziom rozumowania · ", ["tier"]],
   "ebe3256c0f89f1a3": "Domyślny poziom",

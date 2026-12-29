@@ -7963,7 +7963,7 @@
   "4a30da5f64ed950a": "A change across several files with tests.",
   "f876b164a7e53543": "Complex debugging or a cross-component change.",
   "9d5b022c5e1af016": "High-risk work or unfamiliar architecture.",
-  "1f87a2caf8600d5a": "A review pin overrides difficulty. Otherwise a difficulty pin wins, then expert reviews use Expert and other reviews use this list.",
+  "ab6629ea2104f7cc": "Reviews use the task difficulty unless you pin a review model.",
   "272f3465e68cc5a3": ["Automatic · ", ["model"]],
   "1cb299a4af14d5e7": [["tier"], " effort"],
   "ebe3256c0f89f1a3": "Default effort",
