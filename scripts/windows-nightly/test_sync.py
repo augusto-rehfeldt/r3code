@@ -1,10 +1,23 @@
 import unittest
+from pathlib import Path
+import re
 from unittest.mock import patch
 
 import sync
 
 
 class NightlyTest(unittest.TestCase):
+    def test_builds_limit_peak_memory_and_workers(self):
+        for name in ("build.sh", "web.sh"):
+            with self.subTest(name=name):
+                script = Path(__file__).with_name(name).read_text()
+                high, maximum = map(int, re.search(r"MemoryHigh=(\d+)M -p MemoryMax=(\d+)M", script).groups())
+                self.assertLess(high, maximum)
+                self.assertLessEqual(maximum, 3650)
+                self.assertLessEqual(int(re.search(r"--max-old-space-size=(\d+)", script)[1]), 2550)
+                for key in ("GOMAXPROCS", "RAYON_NUM_THREADS", "VITEST_MAX_WORKERS"):
+                    self.assertRegex(script, rf"\b{key}=1\b")
+
     def test_numeric_tag_order(self):
         tags = "\n".join(
             "abc\trefs/tags/v0.1.19-nightly." + t

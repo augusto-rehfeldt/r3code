@@ -5,9 +5,9 @@ v=$1
 id=$2
 [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$ && $id =~ ^[a-f0-9]{40}$ ]]
 if [[ ${R3_WEB_SCOPE:-0} != 1 ]]; then
-  exec systemd-run --scope -p MemoryHigh=2450M -p MemoryMax=3750M env R3_WEB_SCOPE=1 bash web.sh "$v" "$id"
+  exec systemd-run --scope -p MemoryHigh=2450M -p MemoryMax=3650M -p MemorySwapMax=512M env R3_WEB_SCOPE=1 bash web.sh "$v" "$id"
 fi
-export CI=true PATH=/opt/node/bin:$PATH GOMAXPROCS=2 RAYON_NUM_THREADS=2 VITEST_MAX_WORKERS=1 NODE_OPTIONS=--max-old-space-size=3200
+export CI=true PATH=/opt/node/bin:$PATH GOMAXPROCS=1 GOMEMLIMIT=1700MiB RAYON_NUM_THREADS=1 VITEST_MAX_WORKERS=1 NODE_OPTIONS=--max-old-space-size=2550
 host=$PWD
 base=$HOME/picker-$v
 [[ -f $HOME/.picker-$v/nsis && -x $base/node_modules/.bin/vp ]]
