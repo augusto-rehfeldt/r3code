@@ -1,10 +1,12 @@
 """Local scheduled merge -> isolated build -> verified ticket. Never publish or restart."""
 
 import datetime
+import json
 import msvcrt
 import os
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import time
@@ -111,6 +113,90 @@ def guarded(mode, v, *cmd):
     raise TimeoutError("Resource wait expired; retry on next scheduled run")
 
 
+def plan(previous, candidate):
+    planner = work / "plan.exe"
+    if not planner.is_file():
+        return "Full"
+    return subprocess.check_output(
+        [planner, previous, candidate],
+        cwd=repo,
+        text=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    ).strip()
+
+
+def trusted_folder():
+    home = Path.home() / ".t3"
+    settings = home / "userdata/desktop-settings.json"
+    if not settings.exists():
+        return False
+    target = home / "live-ui/current"
+    choice = json.loads(settings.read_text(encoding="utf8")).get("customFrontend") or {}
+    return (
+        bool(choice.get("directory"))
+        and Path(choice["directory"]) == target
+        and target.resolve() == target
+    )
+
+
+def web_build(installed, candidate, publish):
+    # Always compare to the native release, not the preceding UI-only build.
+    baseline = git("rev-parse", "refs/r3-sync/builds/" + installed)
+    if plan(baseline, candidate) == "Full":
+        return False
+    key = git("rev-parse", candidate + ":apps/web")
+    result = work / (key + ".web")
+    version = work / (key + ".version")
+    archive = work / (key + ".web.tar")
+    if not (result.is_dir() and version.exists() and version.read_text() == installed):
+        for path in [result, work / (key + ".web.tmp")]:
+            if path.exists():
+                shutil.rmtree(path)
+        git(
+            "archive",
+            "--format=tar",
+            "-o",
+            str(archive),
+            candidate,
+            "apps/web",
+            "scripts/r3-rebrand.ts",
+            "branding/r3/apps/web",
+        )
+        guarded(
+            "heavy",
+            key,
+            "wsl.exe",
+            "-d",
+            "r3build",
+            "--exec",
+            "taskset",
+            "-c",
+            "0,1",
+            "bash",
+            "web.sh",
+            installed,
+            key,
+        )
+        if not (result / "index.html").is_file():
+            raise RuntimeError("Incomplete web output")
+        version.write_text(installed)
+        archive.unlink()
+    if publish:
+        if (
+            not trusted_folder()
+            or launcher["installed"]() != installed
+            or launcher["ticket"]()
+        ):
+            raise RuntimeError("Frontend approval or installed version changed")
+        subprocess.run(
+            ["node", Path.home() / ".t3/bin/r3-live.mjs", "frontend", result],
+            check=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    log("Renderer verified: " + key + " for " + installed)
+    return True
+
+
 def check(dry=False):
     tag = latest(git("ls-remote", "--tags", "--refs", upstream, "v*-nightly.*"))
     tip = fetch(upstream, "refs/tags/v" + tag, "candidate")
@@ -125,11 +211,19 @@ def check(dry=False):
     log(f"{tag} {tip} + {branch} {source}: {candidate}")
     if candidate == previous:
         return log("Already integrated")
+    route = plan(previous, candidate)
+    log("Build plan: " + route)
     if dry:
         return log("Clean merge (check only)")
+    if route == "Skip":
+        git("update-ref", tracking, candidate, previous)
+        return log("No runtime changes")
     installed = launcher["installed"]()
     if launcher["ticket"]():
         return log("Waiting for pending update approval")
+    if route == "Web" and trusted_folder() and web_build(installed, candidate, True):
+        git("update-ref", tracking, candidate, previous)
+        return log("Published compatible UI without restarting")
     artifacts = [p.name.removeprefix("out-") for p in base.glob("out-*")] + [
         p.stem for p in work.glob("*.tar")
     ]

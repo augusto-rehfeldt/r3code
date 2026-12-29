@@ -72,7 +72,10 @@ const R_PATH_ANDROID =
   "M15.5309,37H42.6C55.9,37 63.6,44.3 63.6,55.2C63.6,62.7 59.8,68.2 53.3,70.8L64.4,93H50.9L40.5,72.8H28.5V93H15.5309ZM28.5,47.4V62.6H41.9C47.6,62.6 50.5,59.9 50.5,55C50.5,50.1 47.6,47.4 41.9,47.4Z";
 
 function git(args: string[]): string[] {
-  const result = NodeChildProcess.spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  const result = NodeChildProcess.spawnSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+  });
   if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
   return result.stdout.split("\n").filter(Boolean);
 }
@@ -274,7 +277,10 @@ function sortKeys(catalog: Catalog): Catalog {
 function copyBranding(): number {
   const base = at("branding/r3");
   let copied = 0;
-  for (const entry of NodeFS.readdirSync(base, { recursive: true, withFileTypes: true })) {
+  for (const entry of NodeFS.readdirSync(base, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
     if (!entry.isFile() || entry.name === "generate-icons.mjs") continue;
     const source = NodePath.join(entry.parentPath, entry.name);
     const target = at(NodePath.relative(base, source));
@@ -285,17 +291,27 @@ function copyBranding(): number {
   return copied;
 }
 
-try {
-  console.log(`r3-rebrand: renamed the product in ${renameProduct()} files`);
-  if (isolateMobileApp()) console.log("r3-rebrand: gave the mobile app its own identity");
-  if (turnOffMobileCloud()) console.log("r3-rebrand: turned off the mobile app's cloud sign-in");
-  if (teachCopyLint()) console.log("r3-rebrand: added R3 Code to the copy lint's proper nouns");
-  console.log(`r3-rebrand: swapped the wordmark in ${swapWordmark()} files`);
-  for (const app of CATALOG_APPS) {
-    console.log(`r3-rebrand: moved ${remapCatalogs(app)} catalog keys in ${app}`);
+if (process.argv.includes("--renderer-only")) {
+  // The incremental builder supplies a web-only tree and reuses the verified catalogs.
+  if (NodeFS.existsSync(at("apps/server")) || !NodeFS.existsSync(at("apps/web/src"))) {
+    throw new Error("Expected an isolated frontend workspace");
   }
-  console.log(`r3-rebrand: copied ${copyBranding()} icons`);
-} catch (error) {
-  console.error(`r3-rebrand: ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 1;
+  renameProduct();
+  swapWordmark();
+  copyBranding();
+} else {
+  try {
+    console.log(`r3-rebrand: renamed the product in ${renameProduct()} files`);
+    if (isolateMobileApp()) console.log("r3-rebrand: gave the mobile app its own identity");
+    if (turnOffMobileCloud()) console.log("r3-rebrand: turned off the mobile app's cloud sign-in");
+    if (teachCopyLint()) console.log("r3-rebrand: added R3 Code to the copy lint's proper nouns");
+    console.log(`r3-rebrand: swapped the wordmark in ${swapWordmark()} files`);
+    for (const app of CATALOG_APPS) {
+      console.log(`r3-rebrand: moved ${remapCatalogs(app)} catalog keys in ${app}`);
+    }
+    console.log(`r3-rebrand: copied ${copyBranding()} icons`);
+  } catch (error) {
+    console.error(`r3-rebrand: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
 }
