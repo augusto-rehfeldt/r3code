@@ -175,17 +175,25 @@ export function WorkerRoutingSection({
       onConfirm: (value) => {
         const name = presetName(value);
         if (!name) return;
-        const id = createCustomWorkerPresetId(
-          name,
-          customPresets.map((preset) => preset.id),
-        );
-        update(({ delegationModels }) => ({
-          delegationModels: {
-            ...delegationModels,
-            custom: [...customWorkerPresets(delegationModels), { id, name, fallback, models: {} }],
-          },
-        }));
-        setEditing(id);
+        let created: WorkerPreset | null = null;
+        void write(resolveMobileSettingsTargets([environment], null), ([target]) => {
+          if (!target) return [];
+          const { delegationModels } = target.environment.serverConfig.settings;
+          const current = customWorkerPresets(delegationModels);
+          if (current.length >= MAX_CUSTOM_WORKER_PRESETS) {
+            created = null;
+            return [{ environmentId, patch: { delegationModels } }];
+          }
+          const id = createCustomWorkerPresetId(
+            name,
+            current.map((preset) => preset.id),
+          );
+          created = id;
+          const custom = [...current, { id, name, fallback, models: {} }];
+          return [{ environmentId, patch: { delegationModels: { ...delegationModels, custom } } }];
+        }).then((saved) => {
+          if (saved && created !== null) setEditing(created);
+        });
       },
     });
   const renamePreset = (preset: CustomWorkerPreset) =>

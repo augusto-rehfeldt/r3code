@@ -90,6 +90,10 @@ function rewrite(path: string, change: (text: string) => string): boolean {
 // R3_MOBILE_UPDATE_URL and _CERTIFICATE enable R3's own updates (scripts/r3-android-update.mjs).
 function isolateMobileApp(): boolean {
   const updateUrl = process.env.R3_MOBILE_UPDATE_URL;
+  const androidBuild = Number(process.env.R3_ANDROID_VERSION_CODE ?? 2);
+  if (!Number.isInteger(androidBuild) || androidBuild < 1 || androidBuild > 2100000000) {
+    throw new Error("Invalid R3_ANDROID_VERSION_CODE");
+  }
   const updates = updateUrl
     ? `  updates: {
     url: ${JSON.stringify(updateUrl)},
@@ -104,6 +108,10 @@ function isolateMobileApp(): boolean {
   const changed = rewrite(path, (text) =>
     text
       .replaceAll(`"com.t3tools.t3code`, `"com.r3code.mobile`)
+      .replace(
+        /    package: variant\.androidPackage,(?:\n    versionCode: \d+,)?/,
+        `    package: variant.androidPackage,\n    versionCode: ${androidBuild},`,
+      )
       .replace(/scheme: "t3code(-dev|-preview)?"/g, `scheme: "r3code$1"`)
       .replace("  scheme: variant.scheme,", `  scheme: [variant.scheme, "t3code"],`)
       .replace(/  updates: \{\n[\s\S]*?\n  \},\n/, () => updates)

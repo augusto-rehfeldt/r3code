@@ -6,6 +6,8 @@
 # The second form publishes the JavaScript as an over-the-air update for installed APKs. Both need
 # R3_MOBILE_UPDATE_URL and R3_MOBILE_UPDATE_CERTIFICATE (a PEM path) for that; publishing also needs
 # R3_MOBILE_UPDATE_KEY. See scripts/r3-android-update.mjs for the feed.
+# Increment R3_ANDROID_VERSION_CODE for each native build. Keep it unchanged for OTA releases.
+# Publish R3-Code.apk first, then R3-Code.version beside it on the private update feed.
 # Sign with R3_ANDROID_KEYSTORE and R3_ANDROID_KEYSTORE_PASSWORD (alias "r3code"). Android only
 # installs an update signed with the same key. Without them the APK gets Expo's public debug key.
 set -euo pipefail
@@ -47,5 +49,10 @@ if [[ -n "${R3_ANDROID_KEYSTORE:-}" ]]; then
   rm -f "$out.idsig"
 else
   cp "$apk" "$out"
+fi
+if [[ -n "${R3_ANDROID_KEYSTORE:-}" && -n "${R3_MOBILE_UPDATE_URL:-}" ]]; then
+  version="$("${apksigner%/*}/aapt" dump badging "$out" | sed -n "1s/.*versionCode='\([0-9]*\)'.*/\1/p")"
+  [[ "$version" == "${R3_ANDROID_VERSION_CODE:-2}" ]] || exit 1
+  printf '%s\n' "$version" > "${out%.apk}.version"
 fi
 echo "wrote $out"
