@@ -624,6 +624,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               </span>
               <span className="max-w-full truncate text-3xs leading-3 font-normal text-muted-foreground/75">
                 {source}
+                {route?.tier ? (
+                  <span className="ms-1.5 font-medium text-info">{route.tier}</span>
+                ) : null}
               </span>
             </span>
           ) : props.isComposerOwned ? (

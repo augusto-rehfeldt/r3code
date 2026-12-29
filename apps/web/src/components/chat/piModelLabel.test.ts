@@ -3,8 +3,7 @@ import { piModelLabel } from "./piModelLabel";
 
 it.each([
   ["anthropic", "Anthropic API", "Anthropic API"],
-  ["anthropic", "Claude Max · OAuth", "CC Max"],
-  ["claude-code", "CC Max", "CC Max"],
+
   ["openai-codex", "Codex · ChatGPT", "Codex"],
   ["antigravity-cli", "AG · Antigravity CLI", "AG"],
   ["github-copilot", "Copilot disabled", "Copilot disabled"],
@@ -22,4 +21,14 @@ it("also labels clean titles without stripping model qualifiers", () => {
     subtitle: "Codex",
   });
   expect(piModelLabel("other", "CC Max · Model")).toBeUndefined();
+});
+
+it.each([
+  ["claude-code", "CC Max", "Claude Code", "Max"],
+  ["anthropic", "Claude Max · OAuth", "Claude", "Max"],
+  ["claude-code", "Claude Code [Max 5x]", "Claude Code", "Max 5x"],
+  ["openai-codex", "Codex [Pro Lite]", "Codex", "Pro Lite"],
+  ["opencode-go", "OpenCode Go", "OpenCode", "Go"],
+])("separates subscription tier for %s from %s", (provider, prefix, subtitle, tier) => {
+  expect(piModelLabel(provider, `${prefix} · Model`)).toEqual({ title: "Model", subtitle, tier });
 });

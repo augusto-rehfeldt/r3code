@@ -71,6 +71,7 @@ import {
   reduceDesktopUpdateStateOnUpdateAvailable,
   resolveNotAppliedInstallVersion,
 } from "./updateMachine.ts";
+import { launchOffer } from "./launchOffer.ts";
 import { readStagedLocalUpdate, spawnApplyLocalUpdate } from "./localUpdate.ts";
 
 const CHANNEL_CHANGE_RETRY_DELAY = Duration.seconds(1);
@@ -1805,6 +1806,47 @@ export const make = Effect.gen(function* () {
           Option.orElse(disabledReason, () => channelBlockedReason(settings.updateChannel)),
         ),
       );
+      // This read-only notice also works when automatic network updates are disabled.
+      if (
+        environment.platform === "win32" &&
+        environment.isPackaged &&
+        environment.appVersion.includes("-nightly.") &&
+        policy.mode !== "off"
+      ) {
+        const dir = environment.path.join(
+          environment.resourcesPath,
+          "..",
+          "..",
+          "..",
+          "R3NightlyStage",
+        );
+        const pollLaunchTicket = Effect.gen(function* () {
+          const raw = yield* fileSystem
+            .readFileString(environment.path.join(dir, "pending.json"))
+            .pipe(Effect.orElseSucceed(() => ""));
+          const version = launchOffer(raw, environment.appVersion);
+          const ready =
+            version &&
+            (yield* fileSystem
+              .exists(environment.path.join(dir, version, `R3-Code-${version}-x64.exe`))
+              .pipe(Effect.orElseSucceed(() => false)))
+              ? version
+              : undefined;
+          const changed = yield* stateMutex.withPermits(1)(
+            Effect.gen(function* () {
+              const current = yield* Ref.get(updateStateRef);
+              if (current.launchUpdateVersion === ready) return false;
+              yield* setStateLocked({ ...current, launchUpdateVersion: ready });
+              return true;
+            }),
+          );
+          if (changed) yield* emitState;
+        });
+        yield* pollLaunchTicket.pipe(
+          Effect.repeat(Schedule.spaced("15 seconds")),
+          Effect.forkScoped,
+        );
+      }
       if (Option.isSome(disabledReason)) {
         // The menu loads the saved language after the updater publishes its initial state.
         const refreshMessage = Effect.gen(function* () {

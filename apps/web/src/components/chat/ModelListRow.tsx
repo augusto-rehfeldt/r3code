@@ -121,6 +121,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
         {subtitle ? (
           <div dir="auto" className="truncate text-xs leading-snug text-muted-foreground/70">
             {subtitle}
+            {route?.tier ? (
+              <span className="ms-1.5 font-medium text-info">{route.tier}</span>
+            ) : null}
           </div>
         ) : null}
         {props.notice ? (
