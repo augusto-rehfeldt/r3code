@@ -21,3 +21,18 @@ The sidebar passes only the expected version to local IPC. `Restart.py` lives be
 `Launch.py`, asks for confirmation and waits for idle before closing the original
 window normally. The launcher's lock, checksum and post-install checks still apply.
 The existing shortcut remains available if the local helper is unavailable.
+
+## Incremental updates
+
+Build `plan.exe` with `rustc --edition 2021 plan.rs -o E:/wsl-build-logs/continuous/plan.exe`.
+Copy `web.sh` beside it with LF endings. The planner reads both sides of renames using Git's
+content-addressed trees. Documentation-only changes skip packaging. Web source and static
+asset changes use the installed version's verified WSL dependency tree when the user has
+selected the managed custom frontend. Catalog, contract, dependency, server, desktop and
+unknown changes take the full path. The frontend cache is keyed by the web tree and
+native version. Missing approval never triggers an automatic switch. Restore the bundled
+frontend before changing native releases to avoid pinning a custom UI across updates.
+
+`renderer.py` is the one-time, reviewed .74 → .76 UI preview. It checks the installed
+server, staged server and every ASAR asset (including unpacked fonts) before publication.
+It does not install the native update or select a custom frontend. Use `--check` to verify only.
