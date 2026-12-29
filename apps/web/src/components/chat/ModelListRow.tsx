@@ -5,6 +5,7 @@ import { T, useGT } from "gt-react";
 import { memo } from "react";
 import { CheckIcon, StarIcon } from "lucide-react";
 import { getDisplayModelName } from "./providerIconUtils";
+import { piModelLabel } from "./piModelLabel";
 import { ComboboxItem } from "../ui/combobox";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
@@ -50,6 +51,13 @@ export const ModelListRow = memo(function ModelListRow(props: {
     subProvider: props.subProvider,
   };
 
+  const route =
+    props.driverKind === "pi" && props.subProvider
+      ? piModelLabel(props.subProvider, props.name)
+      : undefined;
+  const title = route?.title ?? getDisplayModelName(model);
+  const subtitle = route?.subtitle ?? (props.showSubProvider ? props.subProvider : undefined);
+
   const row = (
     <ComboboxItem
       hideIndicator
@@ -84,14 +92,14 @@ export const ModelListRow = memo(function ModelListRow(props: {
             // Names the row in full on hover only when it is cut off.
             onPointerEnter={(event) => {
               const name = event.currentTarget;
-              name.title = name.scrollHeight > name.clientHeight ? getDisplayModelName(model) : "";
+              name.title = name.scrollHeight > name.clientHeight ? title : "";
             }}
           >
-            {getDisplayModelName(model)}
+            {title}
             {/* The logo is decorative, so name the provider for screen readers. */}
             <span className="sr-only">
               , {props.providerDisplayName}
-              {props.subProvider && !props.showSubProvider ? `, ${props.subProvider}` : null}
+              {props.subProvider && !subtitle ? `, ${props.subProvider}` : null}
             </span>
           </div>
           <ModelLimit provider={props.provider} model={props.slug} />
@@ -110,9 +118,13 @@ export const ModelListRow = memo(function ModelListRow(props: {
             </Badge>
           ) : null}
         </div>
-        {props.showSubProvider && props.subProvider ? (
-          <div dir="auto" className="truncate text-xs leading-snug text-muted-foreground/70">
-            {props.subProvider}
+        {subtitle ? (
+          <div
+            title={subtitle}
+            dir="auto"
+            className="truncate text-xs leading-snug text-muted-foreground/70"
+          >
+            {subtitle}
           </div>
         ) : null}
         {props.notice ? (
