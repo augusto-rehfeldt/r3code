@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import * as DesktopUpdates from "../../updates/DesktopUpdates.ts";
+import { requestLaunchRestart } from "../../updates/launchRestart.ts";
 import * as IpcChannels from "../channels.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 
@@ -58,6 +59,13 @@ export const installUpdate = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.updates.install")(function* (payload) {
     const updates = yield* DesktopUpdates.DesktopUpdates;
     if (payload === undefined) return yield* updates.install;
+    const current = yield* updates.getState;
+    if (typeof payload === "string" && payload === current.launchUpdateVersion) {
+      const accepted = yield* Effect.promise(() =>
+        requestLaunchRestart(current.currentVersion, payload).catch(() => false),
+      );
+      return { accepted, completed: false, state: current };
+    }
     const { accepted, completed, state } =
       typeof payload === "string"
         ? yield* updates.installPrepared(payload)

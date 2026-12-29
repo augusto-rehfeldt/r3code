@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { T } from "gt-react";
 import { ArrowUpCircleIcon, ChevronRightIcon } from "lucide-react";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
@@ -5,6 +6,8 @@ import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popov
 
 export function LaunchUpdateNotice() {
   const version = useDesktopUpdateState()?.launchUpdateVersion;
+  const [waiting, setWaiting] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (!version) return null;
   return (
     <Popover>
@@ -24,12 +27,33 @@ export function LaunchUpdateNotice() {
         <PopoverTitle>
           <T>Update available</T>
         </PopoverTitle>
-        <p className="mt-2 text-sm text-muted-foreground">
-          <T>
-            Save your work, choose File → Exit, then reopen R3 Code from the Desktop or Start menu.
-            Choose Update and open to install. Nothing installs on exit.
-          </T>
-        </p>
+        <button
+          type="button"
+          className="mt-2 w-full rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-60"
+          disabled={waiting}
+          onClick={async () => {
+            setWaiting(true);
+            setFailed(false);
+            try {
+              const result = await window.desktopBridge?.installUpdate(version);
+              setFailed(!result?.accepted);
+            } catch {
+              setFailed(true);
+            } finally {
+              setWaiting(false);
+            }
+          }}
+        >
+          {waiting ? <T>Restarting…</T> : <T>Restart to update</T>}
+        </button>
+        {failed ? (
+          <p role="alert" className="mt-2 text-sm text-muted-foreground">
+            <T>
+              Save your work, choose File → Exit, then reopen R3 Code from the Desktop or Start menu.
+              Choose Update and open to install. Nothing installs on exit.
+            </T>
+          </p>
+        ) : null}
       </PopoverPopup>
     </Popover>
   );
