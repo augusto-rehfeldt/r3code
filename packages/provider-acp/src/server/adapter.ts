@@ -14197,9 +14197,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           ),
           // The held turn already waits on its own commands; their tool calls carry no task id,
           // so any id matches while one runs in it. A command of an earlier turn must be named.
-          ...(flavor.toolOutlivesPrompt === undefined
-            ? {}
-            : {
+          ...(flavor.toolOutlivesPrompt !== undefined
+            ? {
                 holdsTurnForBackgroundWait: true as const,
                 awaitBackgroundTasks: Effect.fn("AcpAdapter.awaitBackgroundTasks")(function* ({
                   providerThread,

@@ -1,5 +1,12 @@
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import { CUSTOM_WORKER_PRESET_NAME_MAX_CHARS, MAX_CUSTOM_WORKER_PRESETS, type CustomWorkerPreset, type DelegationTiers, type ServerSettings, type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import {
+  CUSTOM_WORKER_PRESET_NAME_MAX_CHARS,
+  MAX_CUSTOM_WORKER_PRESETS,
+  type CustomWorkerPreset,
+  type DelegationTiers,
+  type ServerSettings,
+  type ServerSettingsPatch,
+} from "@t3tools/contracts/settings";
 import { type ServerProvider } from "@t3tools/contracts/server";
 import {
   availableWorkerProviders,
@@ -31,6 +38,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { useWorkerPresetLabels } from "../threads/workerPresets";
 import { SettingsSection } from "./components/SettingsSection";
 import type { SettingsTarget } from "./settings-environment-filter";
+import { resolveMobileSettingsTargets } from "./settings-scoped-server";
 import { useSettingsWriter } from "./useSettingsWriter";
 
 const TIERS = ["trivial", "easy", "medium", "hard", "expert", "review"] as const;
@@ -117,8 +125,10 @@ export function WorkerRoutingSection({
   const models = settings.delegationModels;
   const disabled = !useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const write = useSettingsWriter();
-  const update = (patch: ServerSettingsPatch) =>
-    void write([{ environment }], [{ environmentId, patch }]);
+  const update = (change: (current: ServerSettings) => ServerSettingsPatch) =>
+    void write(resolveMobileSettingsTargets([environment], null), ([target]) =>
+      target ? [{ environmentId, patch: change(target.environment.serverConfig.settings) }] : [],
+    );
   const presetLabels = useWorkerPresetLabels(models);
   const labelOf = (id: string) => presetLabels.find((preset) => preset.id === id)?.label ?? id;
   const [editing, setEditing] = useState<WorkerPreset | null>(null);
@@ -136,19 +146,24 @@ export function WorkerRoutingSection({
   const pins = workerPins(models, mode);
   const available = availableWorkerProviders(providers, settings);
 
-  const saveCustom = (id: string, change: Partial<CustomWorkerPreset>) =>
-    update({
+  const saveCustom = (id: string, change: (preset: CustomWorkerPreset) => CustomWorkerPreset) =>
+    update(({ delegationModels }) => ({
       delegationModels: {
-        ...models,
-        custom: customPresets.map((preset) =>
-          preset.id === id ? { ...preset, ...change } : preset,
+        ...delegationModels,
+        custom: customWorkerPresets(delegationModels).map((preset) =>
+          preset.id === id ? change(preset) : preset,
         ),
       },
-    });
-  const savePins = (next: DelegationTiers) =>
+    }));
+  const savePins = (change: (current: DelegationTiers) => DelegationTiers) =>
     isBuiltinWorkerPreset(mode)
-      ? update({ delegationModels: { ...models, [mode]: next } })
-      : saveCustom(mode, { models: next });
+      ? update(({ delegationModels }) => ({
+          delegationModels: {
+            ...delegationModels,
+            [mode]: change(workerPins(delegationModels, mode)),
+          },
+        }))
+      : saveCustom(mode, (preset) => ({ ...preset, models: change(preset.models) }));
   const presetName = (value: string) =>
     value.trim().slice(0, CUSTOM_WORKER_PRESET_NAME_MAX_CHARS).trim();
   const createPreset = () =>
@@ -164,12 +179,12 @@ export function WorkerRoutingSection({
           name,
           customPresets.map((preset) => preset.id),
         );
-        update({
+        update(({ delegationModels }) => ({
           delegationModels: {
-            ...models,
-            custom: [...customPresets, { id, name, fallback, models: {} }],
+            ...delegationModels,
+            custom: [...customWorkerPresets(delegationModels), { id, name, fallback, models: {} }],
           },
-        });
+        }));
         setEditing(id);
       },
     });
@@ -180,7 +195,8 @@ export function WorkerRoutingSection({
       confirmText: gt`Save`,
       onConfirm: (value) => {
         const name = presetName(value);
-        if (name && name !== preset.name) saveCustom(preset.id, { name });
+        if (name && name !== preset.name)
+          saveCustom(preset.id, (current) => ({ ...current, name }));
       },
     });
   const deletePreset = (preset: CustomWorkerPreset) =>
@@ -190,11 +206,15 @@ export function WorkerRoutingSection({
       confirmText: gt`Delete`,
       destructive: true,
       onConfirm: () => {
-        const remaining = customPresets.filter((entry) => entry.id !== preset.id);
-        const { custom: _removed, ...rest } = models;
-        update({
-          delegationModels: remaining.length > 0 ? { ...rest, custom: remaining } : rest,
-          ...(settings.delegationMode === preset.id ? { delegationMode: "off" } : {}),
+        update(({ delegationModels, delegationMode }) => {
+          const remaining = customWorkerPresets(delegationModels).filter(
+            (entry) => entry.id !== preset.id,
+          );
+          const { custom: _removed, ...rest } = delegationModels;
+          return {
+            delegationModels: remaining.length > 0 ? { ...rest, custom: remaining } : rest,
+            ...(delegationMode === preset.id ? { delegationMode: "off" } : {}),
+          };
         });
         setEditing(null);
       },
@@ -237,16 +257,22 @@ export function WorkerRoutingSection({
       if (!pin || !reasoning) return;
       const options = (pin.options ?? []).filter((option) => option.id !== reasoning.id);
       if (value !== null) options.push({ id: reasoning.id, value });
-      savePins({ ...pins, [tier]: { ...pin, options } });
+      savePins((current) => {
+        const selected = current[tier];
+        if (selected?.model !== pin.model || selected.instanceId !== pin.instanceId) return current;
+        return { ...current, [tier]: { ...selected, options } };
+      });
     };
     const choices: Choice[] = [
       {
         title: automatic,
         selected: !pin,
         onPress: () => {
-          const next = { ...pins };
-          delete next[tier];
-          savePins(next);
+          savePins((current) => {
+            const next = { ...current };
+            delete next[tier];
+            return next;
+          });
         },
       },
       ...(pin && reasoning?.type === "select" && reasoning.options.length > 0
@@ -279,10 +305,10 @@ export function WorkerRoutingSection({
               title: model.name,
               selected: provider.instanceId === pin?.instanceId && model.slug === pin?.model,
               onPress: () =>
-                savePins({
-                  ...pins,
+                savePins((current) => ({
+                  ...current,
                   [tier]: { instanceId: provider.instanceId, model: model.slug },
-                }),
+                })),
             })),
         })),
     ];
@@ -320,7 +346,7 @@ export function WorkerRoutingSection({
         choices={presetLabels.map((preset) => ({
           title: preset.label,
           selected: preset.id === defaultMode,
-          onPress: () => update({ delegationMode: preset.id }),
+          onPress: () => update(() => ({ delegationMode: preset.id })),
         }))}
       />
       <MenuRow
@@ -348,7 +374,7 @@ export function WorkerRoutingSection({
           choices={BUILTIN_WORKER_PRESETS.map((id) => ({
             title: labelOf(id),
             selected: id === fallback,
-            onPress: () => saveCustom(custom.id, { fallback: id }),
+            onPress: () => saveCustom(custom.id, (current) => ({ ...current, fallback: id })),
           }))}
         />
       ) : null}
@@ -365,7 +391,7 @@ export function WorkerRoutingSection({
             <ListActionRow
               icon="arrow.uturn.backward"
               label={gt`Reset preset to automatic`}
-              onPress={() => savePins({})}
+              onPress={() => savePins(() => ({}))}
             />
           ) : null}
           <ListActionRow

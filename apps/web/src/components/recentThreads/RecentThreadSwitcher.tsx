@@ -407,7 +407,10 @@ function RecentThreadRow(props: {
     const composer = draftId === null ? undefined : store.draftsByThreadKey[draftId];
     return composer ? composerDraftPreview(composer, resolve) : "";
   });
-  const nextScheduledRunAt = useNextScheduledRunAt(threadRef?.environmentId ?? null,threadRef?.threadId ?? null);
+  const nextScheduledRunAt = useNextScheduledRunAt(
+    threadRef?.environmentId ?? null,
+    threadRef?.threadId ?? null,
+  );
   const gt = useGT();
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   const target = thread ?? draft;

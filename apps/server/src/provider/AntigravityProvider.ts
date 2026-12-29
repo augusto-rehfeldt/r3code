@@ -311,7 +311,9 @@ interface AntigravityProviderOptions {
   readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   readonly rememberRuntimeModes?: (modes: ReadonlyArray<RuntimeMode>) => Effect.Effect<void>;
   /** Last saved values, because passive health checks do not open an ACP session to observe slash commands, thinking levels, or unversioned overrides. */
-  readonly rememberedMetadata?: Pick<ServerProvider, "version" | "slashCommands" | "models"> & { readonly auth?: ServerProvider["auth"] };
+  readonly rememberedMetadata?: Pick<ServerProvider, "version" | "slashCommands" | "models"> & {
+    readonly auth?: ServerProvider["auth"];
+  };
 }
 
 const RUNTIME_MODES_WITHOUT_AUTO = [

@@ -2225,7 +2225,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isContextDrag =
     (projectFolders !== null && dragState?.activeSection !== "pinned") ||
     dragState?.contextDrag === true ||
-    dragState?.activeSection === "working" || dragState?.activeSection === "waiting";
+    dragState?.activeSection === "working" ||
+    dragState?.activeSection === "waiting";
   // Over a folder that takes the thread, the lifted row goes home so it does not cover the folder.
   // The section labels stay, or the folder would move away from the pointer.
   const rowsAtRest = isContextDrag || dragState?.overFolder === true;

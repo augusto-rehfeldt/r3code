@@ -4978,12 +4978,16 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             yield* service.delegateTask(scope, {
               task: "Review the change.",
               ...("router" in testCase ? { router: testCase.router } : {}),
-              ...("target" in testCase ? {target: yield* decodeTarget({
-                ...testCase.target,
-                ...("passAdvertisedTier" in testCase
-                  ? { options: { serviceTier: advertised?.[0]?.default } }
-                  : {})} : {}),
-              })} : {}),
+              ...("target" in testCase
+                ? {
+                    target: yield* decodeTarget({
+                      ...testCase.target,
+                      ...("passAdvertisedTier" in testCase
+                        ? { options: { serviceTier: advertised?.[0]?.default } }
+                        : {}),
+                    }),
+                  }
+                : {}),
               mode: "async",
               clientRequestId: testCase.name,
             });

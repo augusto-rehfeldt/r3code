@@ -9073,12 +9073,23 @@
   "a36741ba74ea836c": ["za ", ["hours"], " godz."],
   "ac1a2428ff0192e3": ["za ", ["days"], " dni"],
   "0668127573310264": "Oczekujące",
-  "f060f97f8a45de7d": [["count", "plural", {"few": [["count"], " oczekujące wątki"], "many": [["count"], " oczekujących wątków"], "one": [["count"], " oczekujący wątek"], "other": [["count"], " oczekujących wątków"]}]],
+  "f060f97f8a45de7d": [["count", "plural", { "few": [["count"], " oczekujące wątki"], "many": [["count"], " oczekujących wątków"], "one": [["count"], " oczekujący wątek"], "other": [["count"], " oczekujących wątków"] }]],
   "4d08aaf8bd897ff4": "Zwija oczekujące wątki.",
   "d5b7c7300bde3c23": "Rozwija oczekujące wątki.",
   "84b1b2ece5c17a2f": "Plan i środki z Command Code",
   "1b5f720f65e3c99e": ["Dokończyć „", ["title"], "”, choć nadal pracuje lub czeka?"],
-  "219ba6ed55d81adc": [["count", "plural", {"one": ["Dokończyć ", ["count"], " wątek, który jeszcze pracuje lub czeka?"], "few": ["Dokończyć ", ["count"], " wątki, które jeszcze pracują lub czekają?"], "many": ["Dokończyć ", ["count"], " wątków, które jeszcze pracują lub czekają?"], "other": ["Dokończyć ", ["count"], " wątku, które jeszcze pracują lub czekają?"]}]],
+  "219ba6ed55d81adc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Dokończyć ", ["count"], " wątek, który jeszcze pracuje lub czeka?"],
+        "few": ["Dokończyć ", ["count"], " wątki, które jeszcze pracują lub czekają?"],
+        "many": ["Dokończyć ", ["count"], " wątków, które jeszcze pracują lub czekają?"],
+        "other": ["Dokończyć ", ["count"], " wątku, które jeszcze pracują lub czekają?"]
+      }
+    ]
+  ],
   "e5d303216fcd4a8d": "Agenci, którzy jeszcze pracują, działają dalej; dokończenie tylko usuwa wątki z listy.",
   "243922508cd718a0": "Nazwa nowego profilu",
   "53c8399aefddae78": "Nazwa profilu",

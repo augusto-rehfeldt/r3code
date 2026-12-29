@@ -178,7 +178,12 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
         : {}),
       ...(options.rememberedAuth
         ? {
-            rememberedMetadata: { version: null, slashCommands: [], models: [], auth: options.rememberedAuth },
+            rememberedMetadata: {
+              version: null,
+              slashCommands: [],
+              models: [],
+              auth: options.rememberedAuth,
+            },
           }
         : {}),
       ...(options.rememberedMetadata ? { rememberedMetadata: options.rememberedMetadata } : {}),
