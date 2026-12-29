@@ -26,7 +26,13 @@ import { Switch } from "../ui/switch";
 import type { ComposerControlSize } from "./ComposerControl";
 import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
-import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
+import {
+  effortDotCount,
+  EffortDots,
+  EffortGlyph,
+  FastBolt,
+  resolveEffortGlyph,
+} from "./EffortGlyph";
 import { DockedPickerContext } from "./ProviderModelPicker";
 import {
   getTraitsSectionVisibility,
@@ -113,18 +119,20 @@ export function describeComposerEffort(
     columnControls(visibility.selectDescriptors, visibility.booleanDescriptors).effort
       ?.descriptor ?? null;
   const ultrathink = visibility.ultrathinkPromptControlled && reasoning === primary;
-  const glyph =
+  const level =
     reasoning?.type === "select"
-      ? resolveEffortGlyph(
-          reasoning,
-          ultrathink
-            ? "ultrathink"
-            : getDescriptorStringValue(reasoning, modelSelection, traits.reportedModelSelection),
-        )
+      ? ultrathink
+        ? "ultrathink"
+        : getDescriptorStringValue(reasoning, modelSelection, traits.reportedModelSelection)
       : null;
-  // Workflow levels such as Ultracode always show their name; the setting names every level.
+  const dots = effortDisplay === "dots" ? effortDotCount(level) : null;
+  const glyph =
+    reasoning?.type === "select" && effortDisplay === "bars"
+      ? resolveEffortGlyph(reasoning, level)
+      : null;
+  // Unranked modes like Auto and Ultrathink keep their names.
   const word = glyph
-    ? (glyph.special ?? (effortDisplay === "label" ? glyph.label : null))
+    ? glyph.special
     : !reasoning
       ? null
       : reasoning.type === "boolean"
@@ -158,8 +166,10 @@ export function describeComposerEffort(
           size === "sm" && "-ms-0.5",
         )}
       >
-        {word ? (
-          <span data-composer-control-label className="max-w-24 truncate">
+        {dots !== null && word ? (
+          <EffortDots filled={dots} label={word} />
+        ) : word ? (
+          <span data-composer-control-label data-composer-effort-word className="max-w-24 truncate">
             {word}
           </span>
         ) : glyph ? (

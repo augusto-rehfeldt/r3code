@@ -27,6 +27,15 @@ Open **View → Use Custom Frontend…** in the desktop app. On Windows and Linu
 
 Use a checkout compatible with your desktop app and servers. The URL option requires T3 Code’s Vite plugin. For other build tools, use a build folder.
 
+## Install local UI changes without restarting R3
+
+Run `node scripts/r3-live.mjs` (or `r3-live` if installed) with one of these commands:
+
+- `apply <name> <file.css>` adds or replaces a named patch on the current published environment theme. This uses `t3 theme set`, including its validation and live repaint. It affects clients using that environment theme, not just the current window. `list` shows patches and `remove <name>` undoes one without removing the others.
+- On older builds with **Effort display → Word**, `apply reasoning-dots scripts/reasoning-dots.css` styles English effort names without restarting. Use `remove reasoning-dots` to undo it. New builds have **Effort display → Dots** built in. Minimal, Low, Medium, High, Extra High and Max light zero through five dots respectively.
+- `frontend apps/web/dist` publishes a complete trusted build. On Windows Nightly, `frontend bundled` or `frontend pending` copies the installed or locally staged renderer instead. Once, select the printed folder in **View → Use Custom Frontend…**. Future publications reload the window; save unsent work before publishing. `frontend rollback` switches back to the last published folder. To follow desktop upgrades again, restore the bundled frontend in **View**.
+- `status` reports the saved frontend and any pending local desktop update. Publishing a frontend does not install a new server, desktop bridge, migration, or native dependency. Those still require a compatible desktop update.
+
 ## Run your own fork
 
 Check **About T3 Code** for your installed version. If there’s a matching release tag, start your branch from that tag. The installed app supplies the desktop bridge and local server, so a newer frontend can expect features they don’t have yet. When the app updates, [bring your fork up to date](#keep-your-fork-up-to-date).

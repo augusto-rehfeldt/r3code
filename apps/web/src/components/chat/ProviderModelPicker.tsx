@@ -1,4 +1,5 @@
 import { ModelLimitWarning, useModelLimit } from "./ModelLimitWarning";
+import { piModelLabel } from "./piModelLabel";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   type ProviderInstanceId,
@@ -185,15 +186,24 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     (activeEntry?.driverKind === "opencode" || activeEntry?.driverKind === "antigravity"
       ? undefined
       : selectedInstanceOptions[0]);
-  const triggerTitle = selectedModel
-    ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
-    : props.model === ANTIGRAVITY_DEFAULT_MODEL
-      ? gt`Choose model`
-      : props.model || gt`Choose model`;
+  const route =
+    activeEntry?.driverKind === "pi" && selectedModel?.subProvider
+      ? piModelLabel(selectedModel.subProvider, selectedModel.name)
+      : undefined;
+  const triggerTitle =
+    route?.title ??
+    (selectedModel
+      ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
+      : props.model === ANTIGRAVITY_DEFAULT_MODEL
+        ? gt`Choose model`
+        : props.model || gt`Choose model`);
   const withUnavailable = (model: string, isUnavailable: boolean | undefined) =>
     isUnavailable ? gt`${{ model }} (Unavailable)` : model;
   const triggerLabel = selectedModel
-    ? withUnavailable(getDisplayModelName(selectedModel), selectedModel.isUnavailable)
+    ? withUnavailable(
+        route?.title ?? getDisplayModelName(selectedModel),
+        selectedModel.isUnavailable,
+      )
     : triggerTitle;
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
@@ -303,8 +313,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     selectedEntries ? undefined : activeEntry?.snapshot,
     selectedModel?.slug ?? props.model,
   );
+  const source =
+    route && !selectedEntries && props.triggerLabel === undefined ? route.subtitle : undefined;
   const triggerTooltipContent = [
     props.triggerLabel ?? allModelNames ?? triggerLabel,
+    source,
     props.triggerDetail,
     limitLabel,
     shortcutLabel,
@@ -393,6 +406,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             ref={triggerRef}
             aria-label={[
               props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel,
+              source,
               props.triggerDetail,
               limitLabel,
             ]
@@ -472,7 +486,17 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               />
             </span>
           ) : null}
-          {props.isComposerOwned ? (
+          {source ? (
+            <span className="flex min-w-0 flex-1 flex-col items-start text-left">
+              <span className="flex w-full min-w-0 items-center gap-1.5 leading-4 [&_:is([data-chat-provider-model-picker-label],[data-composer-control-label])]:py-0! [&_:is([data-chat-provider-model-picker-label],[data-composer-control-label])]:[text-box:normal]!">
+                <span {...triggerTextProps}>{triggerText}</span>
+                {props.triggerSuffix}
+              </span>
+              <span className="max-w-full truncate text-3xs leading-3 font-normal text-muted-foreground/75">
+                {source}
+              </span>
+            </span>
+          ) : props.isComposerOwned ? (
             <span {...triggerTextProps}>{triggerText}</span>
           ) : (
             <SharedTooltipTrigger
@@ -483,7 +507,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             </SharedTooltipTrigger>
           )}
           {limitLabel && <ModelLimitWarning label={limitLabel} />}
-          {props.triggerSuffix}
+          {!source && props.triggerSuffix}
           {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
             <Badge variant="outline" size="sm">
               <T context="badge on a model that cannot be selected">Unavailable</T>

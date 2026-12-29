@@ -4,6 +4,35 @@ import { ZapIcon } from "lucide-react";
 
 import type { ComposerControlSize } from "./ComposerControl";
 
+// A provider may omit levels. Keep Medium at two dots even when Minimal isn't offered.
+const DOT_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"];
+const DOT_COLORS = ["#54d6ac", "#55c9ef", "#a08bff", "#ffad66", "#ff758f"];
+
+export function effortDotCount(value: string | null) {
+  const key = value?.toLowerCase().replace(/[ _-]/g, "");
+  if (!key) return null;
+  const count = DOT_LEVELS.indexOf(key === "extrahigh" ? "xhigh" : key);
+  return count < 0 ? null : count;
+}
+
+export function EffortDots({ filled, label }: { filled: number; label: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      title={label}
+      className="mx-0.5 inline-flex shrink-0 items-center gap-0.5"
+    >
+      {DOT_COLORS.map((color, index) => (
+        <span
+          key={color}
+          className="size-1.5 rounded-full bg-current forced-colors:bg-[CanvasText]"
+          style={index < filled ? { backgroundColor: color } : { opacity: 0.35 }}
+        />
+      ))}
+    </span>
+  );
+}
+
 const GLYPH_HEIGHT_SM = 14;
 const GLYPH_HEIGHT_XS = 12;
 // Bars stop this far above the box's bottom, which puts their flat base on the text baseline.
