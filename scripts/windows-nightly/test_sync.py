@@ -13,6 +13,7 @@ class NightlyTest(unittest.TestCase):
                 script = Path(__file__).with_name(name).read_text()
                 high, maximum = map(int, re.search(r"MemoryHigh=(\d+)M -p MemoryMax=(\d+)M", script).groups())
                 self.assertLess(high, maximum)
+                self.assertIn("T3CODE_WEB_SOURCEMAP=0", script)
                 self.assertLessEqual(maximum, 3650)
                 self.assertLessEqual(int(re.search(r"--max-old-space-size=(\d+)", script)[1]), 2550)
                 for key in ("GOMAXPROCS", "RAYON_NUM_THREADS", "VITEST_MAX_WORKERS"):

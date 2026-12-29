@@ -7,7 +7,7 @@ id=$2
 if [[ ${R3_WEB_SCOPE:-0} != 1 ]]; then
   exec systemd-run --scope -p MemoryHigh=2450M -p MemoryMax=3650M -p MemorySwapMax=512M env R3_WEB_SCOPE=1 bash web.sh "$v" "$id"
 fi
-export CI=true PATH=/opt/node/bin:$PATH GOMAXPROCS=1 GOMEMLIMIT=1700MiB RAYON_NUM_THREADS=1 VITEST_MAX_WORKERS=1 NODE_OPTIONS=--max-old-space-size=2550
+export CI=true T3CODE_WEB_SOURCEMAP=0 PATH=/opt/node/bin:$PATH GOMAXPROCS=1 GOMEMLIMIT=1700MiB RAYON_NUM_THREADS=1 VITEST_MAX_WORKERS=1 NODE_OPTIONS=--max-old-space-size=2550
 host=$PWD
 base=$HOME/picker-$v
 [[ -f $HOME/.picker-$v/nsis && -x $base/node_modules/.bin/vp ]]

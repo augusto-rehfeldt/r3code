@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ ${R3_MEMORY_SCOPE:-0} != 1 ]];then
- exec systemd-run --scope -p MemoryHigh=2650M -p MemoryMax=3650M -p MemorySwapMax=512M env R3_MEMORY_SCOPE=1 bash build.sh "$1"
+ exec systemd-run --scope -p MemoryHigh=3100M -p MemoryMax=3650M -p MemorySwapMax=512M env R3_MEMORY_SCOPE=1 bash build.sh "$1"
 fi
 exec >> "$PWD/$1.steps.log" 2>&1
 base=$PWD
 channel=$1
-export CI=true T3CODE_DESKTOP_UPDATE_REPOSITORY=augusto-rehfeldt/r3code T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=true GOMAXPROCS=1 GOMEMLIMIT=1700MiB RAYON_NUM_THREADS=1 CARGO_BUILD_JOBS=1 UV_THREADPOOL_SIZE=2 VITEST_MAX_WORKERS=1 MALLOC_ARENA_MAX=2 NODE_OPTIONS=--max-old-space-size=2550
+export CI=true T3CODE_WEB_SOURCEMAP=0 T3CODE_DESKTOP_UPDATE_REPOSITORY=augusto-rehfeldt/r3code T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=true GOMAXPROCS=1 GOMEMLIMIT=1700MiB RAYON_NUM_THREADS=1 CARGO_BUILD_JOBS=1 UV_THREADPOOL_SIZE=2 VITEST_MAX_WORKERS=1 MALLOC_ARENA_MAX=2 NODE_OPTIONS=--max-old-space-size=2550
 [[ $channel =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$ ]]
 export PATH=/opt/node/bin:$PATH
 V=$channel; brand=nightly; manifest=nightly; prior=$HOME/int29
