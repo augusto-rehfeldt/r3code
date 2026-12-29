@@ -2,6 +2,7 @@
 // Install named CSS patches via the existing theme watcher, never into a running ASAR.
 import { execFileSync } from "node:child_process";
 import {
+  linkSync,
   mkdirSync,
   statSync,
   lstatSync,
@@ -34,7 +35,11 @@ function publish(file) {
   }
   const cli = join(install, "resources", "server.asar", "apps", "server", "dist", "bin.mjs");
   execFileSync(join(install, "R3 Code (Nightly).exe"), [cli, ...args], {
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", T3CODE_DESKTOP_CLI_LAUNCHER: "1" },
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: "1",
+      T3CODE_DESKTOP_CLI_LAUNCHER: "1",
+    },
     stdio: "inherit",
     windowsHide: true,
   });
@@ -104,8 +109,11 @@ function frontend(input) {
           );
         }
       }
-      function copy(dir, out) {
+      let total = 0;
+      let reused = 0;
+      function copy(dir, out, old) {
         for (const name of readdirSync(dir)) {
+          if (name === ".r3-live" && dir === source) continue;
           const src = join(dir, name),
             dest = join(out, name);
           const info = lstatSync(src);
@@ -113,16 +121,50 @@ function frontend(input) {
             if (realpathSync(src) === realpathSync(root))
               throw Error("Build contains the destination.");
             mkdirSync(dest);
-            copy(src, dest);
-          } else if (info.isFile()) writeFileSync(dest, asset(src));
-          else throw Error(`Not a regular build file: ${src}`);
+            copy(src, dest, join(old, name));
+          } else if (info.isFile()) {
+            total++;
+            const bytes = asset(src);
+            const prior = join(old, name);
+            if (
+              existsSync(prior) &&
+              lstatSync(prior).isFile() &&
+              realpathSync(prior).startsWith(
+                realpathSync(target) + (process.platform === "win32" ? "\\" : "/"),
+              ) &&
+              readFileSync(prior).equals(bytes)
+            ) {
+              reused++;
+              // Never link the external source or the watched index. All managed assets are immutable.
+              if (name !== "index.html") {
+                try {
+                  linkSync(prior, dest);
+                  continue;
+                } catch {
+                  // Filesystems without hard links can still publish a complete copy.
+                }
+              }
+            }
+            writeFileSync(dest, bytes);
+          } else throw Error(`Not a regular build file: ${src}`);
         }
       }
-      copy(source, stage);
+      copy(source, stage, target);
       if (read(join(stage, "index.html")) !== html || read(join(source, "index.html")) !== html)
         throw Error("Build changed during publication. Retry.");
       for (const [, file] of html.matchAll(/(?:src|href)=["']\/?(assets\/[\w./-]+)["']/g)) {
         if (!existsSync(join(stage, file))) throw Error(`Missing asset: ${file}`);
+      }
+      console.log(`Verified ${total} files; ${reused} unchanged.`);
+      if (
+        total === reused &&
+        readdirSync(target, { recursive: true, withFileTypes: true }).filter((item) =>
+          item.isFile(),
+        ).length ===
+          total + 1
+      ) {
+        console.log("Frontend unchanged; no reload.");
+        return;
       }
       writeFileSync(join(stage, ".r3-live"), "managed\n");
       rmSync(previous, { recursive: true, force: true });
@@ -156,9 +198,11 @@ function main(args) {
       saved?.directory ?? (saved?.server ? "custom server" : "bundled"),
     );
     console.log("Local frontend folder:", join(data, "..", "live-ui", "current"));
+    const ticket = join(process.env.LOCALAPPDATA ?? "", "R3NightlyStage", "pending.json");
+    const staged = existsSync(ticket) ? JSON.parse(read(ticket))[1] : undefined;
     console.log(
       "Pending desktop update:",
-      existsSync(pending) ? JSON.parse(read(pending)).version : "none",
+      staged ?? (existsSync(pending) ? JSON.parse(read(pending)).version : "none"),
     );
     return;
   }
