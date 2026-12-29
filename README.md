@@ -25,8 +25,29 @@
 > [here](https://github.com/augusto-rehfeldt/r3code/issues), not upstream.
 
 R3 Code runs the coding agents on your machine and gives them one interface: Claude Code, Codex,
-OpenCode, and any [ACP](./docs/user/providers-acp.md) agent. It follows upstream closely. Every
-build is current upstream plus the branches below.
+OpenCode, and any [ACP](./docs/user/providers-acp.md) agent. The composer keeps the model name on the first line
+and puts the provider and plan underneath when Pi supplies them, for example **GPT-6.3 Astra**
+with **Codex [Pro Lite]** below it.
+
+## Reading the reasoning dots
+
+The composer lights up to five dots. The scale stays the same even when a provider skips a level.
+Hover over the dots for the exact level, or choose **Settings → Appearance → Effort display**
+to switch between dots, a word, and bars. This changes the display, not how much the model reasons.
+
+| Minimal | Low | Medium | High | Extra High (XHigh) | Max |
+| --- | --- | --- | --- | --- | --- |
+| ○○○○○ | ●○○○○ | ●●○○○ | ●●●○○ | ●●●●○ | ●●●●● |
+
+**Off** and **Auto** keep their names. Minimal means zero lit dots, not reasoning turned off.
+
+## Updating the interface while agents work
+
+From a checkout, run `node scripts/r3-live.mjs status` to see the saved frontend and pending
+local update. [Live UI updates](./docs/user/custom-frontends.md#install-local-ui-changes-without-restarting-r3)
+can apply a CSS patch to a published theme immediately or reload a trusted frontend build without
+restarting the server. Save unsent edits before a window reload. Server and native changes still
+need a desktop update.
 
 ## What R3 Code adds
 
@@ -41,7 +62,7 @@ build is current upstream plus the branches below.
 | `feat/r3-packaging`       | Its own app id, install folder and installer, so R3 Code never installs over T3 Code.                                                                |
 | `feat/r3-cli-release`     | The `t3` command line downloads its releases from this repository.                                                                                   |
 
-[`.github/r3-branches.txt`](./.github/r3-branches.txt) lists the branches every build carries.
+[`.github/r3-branches.txt`](./.github/r3-branches.txt) lists the feature branches used for upstream builds.
 
 ## What it looks like
 
