@@ -44,7 +44,9 @@ import {
   turnItemUpdatedEvent,
 } from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
-import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { limitRecoveryCommand, recoveryFallback } from "./usageLimitRecovery.ts";
 
 it.effect("idle sweeps skip SQL until the next wake time or a relevant event", () =>
   Effect.gen(function* () {
@@ -194,6 +196,118 @@ const failedThread = (failedAgoMs: number, resetAgoMs: number) => {
 };
 
 describe("limitRecoveryCommand arming", () => {
+  it("separates main, expert and review backups and refuses exhausted substitutes", () => {
+    const primary = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "opus" };
+    const main = { instanceId: ProviderInstanceId.make("codex"), model: "main" };
+    const expert = { ...main, model: "expert" };
+    const review = { ...main, model: "review" };
+    const thread = makeThread(ThreadId.make("fallback"), DateTime.makeUnsafe(nowMs), {
+      providerInstanceId: primary.instanceId,
+      modelSelection: primary,
+    });
+    const child = {
+      ...thread,
+      creationSource: "mcp" as const,
+      lineage: {
+        ...thread.lineage,
+        parentThreadId: ThreadId.make("parent"),
+        relationshipToParent: "subagent" as const,
+      },
+    };
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      fallbackModelSelection: main,
+      delegationMode: "economy" as const,
+      delegationModels: {
+        economy: {
+          expert: primary,
+          review: primary,
+          fallbacks: { expert, review },
+        },
+      },
+    };
+    const provider: ServerProvider = {
+      instanceId: main.instanceId,
+      driver: ProviderDriverKind.make("codex"),
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: new Date(nowMs).toISOString(),
+      slashCommands: [],
+      skills: [],
+      models: [main, expert, review].map(({ model }) => ({
+        slug: model,
+        name: model,
+        isCustom: false,
+        capabilities: null,
+      })),
+    };
+    assert.deepEqual(recoveryFallback(thread, settings, [provider], nowMs), main);
+    assert.isUndefined(recoveryFallback(child, settings, [provider], nowMs));
+    for (const tier of ["expert", "review"] as const) {
+      const routed = { ...child, workerRoute: { mode: "economy", tier } };
+      assert.deepEqual(
+        recoveryFallback(routed, settings, [provider], nowMs),
+        tier === "review" ? review : expert,
+      );
+      assert.isUndefined(
+        recoveryFallback(
+          routed,
+          settings,
+          [
+            {
+              ...provider,
+              usageLimits: {
+                checkedAt: provider.checkedAt,
+                windows: [{ id: "primary", kind: "session", label: "Limit", usedPercent: 100 }],
+              },
+            },
+          ],
+          nowMs,
+        ),
+      );
+    }
+  });
+  it("resumes on a backup before reset without overriding a stop or manual snooze", () => {
+    const thread = failedThread(6 * HOUR_MS, -HOUR_MS);
+    const recovery = {
+      runId: thread.latestRunId!,
+      resetAt: thread.usageLimitResetAt!,
+      autoResume: true,
+    };
+    const armed = { ...thread, limitRecovery: recovery };
+    const backup = { instanceId: ProviderInstanceId.make("codex"), model: "astra" };
+    const command = limitRecoveryCommand(armed, true, nowMs, false, undefined, backup);
+    assert.equal(command?.type, "message.dispatch");
+    if (command?.type !== "message.dispatch") return;
+    assert.deepEqual(command.modelSelection, backup);
+    assert.equal(command.usageLimitContinuationOfRunId, thread.latestRunId);
+    assert.isNull(
+      limitRecoveryCommand(
+        { ...armed, limitRecovery: { ...recovery, autoResume: false } },
+        true,
+        nowMs,
+        false,
+        undefined,
+        backup,
+      ),
+    );
+    assert.isNull(
+      limitRecoveryCommand(
+        { ...armed, snoozedUntil: DateTime.makeUnsafe(nowMs + 1000) },
+        true,
+        nowMs,
+        false,
+        undefined,
+        backup,
+      ),
+    );
+    const due = limitRecoveryCommand(armed, true, nowMs + HOUR_MS, false, undefined, backup);
+    assert.equal(due?.type, "message.dispatch");
+    assert.isUndefined(due?.type === "message.dispatch" ? due.modelSelection : null);
+  });
   it("resumes an armed run when Codex starts a new weekly window before the saved reset", () => {
     const thread = failedThread(6 * HOUR_MS, -4 * 24 * HOUR_MS);
     const armed = {

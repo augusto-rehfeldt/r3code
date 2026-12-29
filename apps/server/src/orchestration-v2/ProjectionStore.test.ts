@@ -9575,6 +9575,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const candidate = candidates.find((row) => row.id === threadId);
         if (lastErrorClass === "usage_limit") {
           assert.deepEqual(candidate, {
+            thread: projection.thread,
             id: sqlShell.id,
             providerInstanceId: sqlShell.providerInstanceId,
             status: sqlShell.status,

@@ -191,6 +191,7 @@ import {
 } from "./delegatedTaskModes.ts";
 import {
   isKnownWorkerPreset,
+  type WorkerTier,
   routeDelegation,
   workerFallbackMode,
   workerPins,
@@ -3644,6 +3645,7 @@ const make = Effect.gen(function* () {
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       const cwd = yield* parentWorkspaceCwd(parent);
       let requested = input.target;
+      let workerRoute: { mode: string; tier: WorkerTier } | null = null;
       if (
         input.router &&
         requested?.providerInstanceId === undefined &&
@@ -3680,7 +3682,7 @@ const make = Effect.gen(function* () {
           );
         }
         const pins = workerPins(settings.delegationModels, input.router.mode);
-        requested = routeDelegation(
+        const routed = routeDelegation(
           {
             mode: workerFallbackMode(settings.delegationModels, input.router.mode),
             difficulty: input.router.difficulty,
@@ -3691,12 +3693,15 @@ const make = Effect.gen(function* () {
           pins,
           yield* Clock.currentTimeMillis,
         );
-        if (!requested) {
+        if (!routed) {
           return yield* failure(
             "model_unavailable",
             "No eligible model supports this route and reasoning level. Check orchestrator_capabilities or choose an explicit target.",
           );
         }
+        const { tier, ...selection } = routed;
+        workerRoute = { mode: input.router.mode, tier };
+        requested = selection;
       }
       const target = yield* resolveTargetRechecking({
         parent,
@@ -3809,6 +3814,7 @@ const make = Effect.gen(function* () {
           const result = yield* threadManagement
             .dispatch({
               type: "delegated_task.request",
+              workerRoute,
               createdBy: "agent",
               creationSource: "mcp",
               commandId,

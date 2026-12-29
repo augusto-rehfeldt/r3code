@@ -13,7 +13,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import { routineSpan } from "@t3tools/shared/observability";
-import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import { limitRecoveryCommand, recoveryFallback } from "./usageLimitRecovery.ts";
 
 // Events that can make a thread a candidate or change its command; streaming items cannot.
 const affectsLimitRecovery = (event: OrchestrationV2DomainEvent) =>
@@ -61,6 +61,10 @@ const makeSweep = Effect.gen(function* () {
         nowMs,
         preferences.snoozeLimitedThreads,
         providers.find((p) => p.instanceId === thread.providerInstanceId),
+        thread.latestRunModel === thread.thread.modelSelection.model &&
+          thread.limitRecovery?.autoResume
+          ? recoveryFallback(thread.thread, preferences, providers, nowMs)
+          : undefined,
       );
       if (command === null) continue;
       acted = true;

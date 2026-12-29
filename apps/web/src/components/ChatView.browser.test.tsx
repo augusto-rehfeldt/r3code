@@ -876,7 +876,9 @@ it("routes a turn from the model picker without inserting instructions in chat",
   await userEvent.click(page.getByRole("combobox", { name: "Worker routing" }));
   const fast = page.getByRole("option", { name: "Fast", exact: true });
   await expect.element(fast.getByText("GPT-5.4", { exact: true })).toBeVisible();
-  await expect.element(fast.getByRole("img", { name: "Usage limit reached" })).not.toBeInTheDocument();
+  await expect
+    .element(fast.getByRole("img", { name: "Usage limit reached" }))
+    .not.toBeInTheDocument();
   await userEvent.click(fast);
   await expect.element(workers).toBeChecked();
   await userEvent.click(workers);
@@ -1677,6 +1679,46 @@ it("/fork in an embedded side chat forks from its last completed response", asyn
     .element(page.getByRole("textbox", { name: `Message ${sideChat.title} fork`, exact: true }))
     .toBeVisible();
   expect(readComposerDraftPrompt(sideChatRef)).toBe("");
+});
+
+it("offers to restore the original provider after quota recovery without automatically changing it", async () => {
+  const switchedFrom = {
+    instanceId: ProviderInstanceId.make("claudeAgent"),
+    model: "claude-opus-4-6",
+  };
+  const switchedTo = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
+  const thread = {
+    ...threadWithHistory("quota-switch-back", 1, switchedTo),
+    limitRecovery: {
+      runId: RunId.make("limited-run"),
+      autoResume: false,
+      resetAt: "2026-03-17T19:12:28.000Z",
+      switchedFrom,
+      switchedTo,
+    },
+  };
+  using _environment = installFakeEnvironment([thread], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const restore = page.getByRole("button", { name: "Use Claude Opus 4.6" });
+  await expect.element(restore).toBeVisible();
+  const switches = () =>
+    dispatchedCommands().filter((command) => command.type === "thread.model-selection.set");
+  expect(switches()).toHaveLength(0);
+  await restore.click();
+  await expect.element(restore).not.toBeInTheDocument();
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("continue{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        modelSelection: expect.objectContaining(switchedFrom),
+      }),
+    ),
+  );
 });
 
 it("a model picked for an existing thread reaches the server before any message is sent", async () => {

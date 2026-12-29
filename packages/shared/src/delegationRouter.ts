@@ -208,7 +208,7 @@ export function routeDelegation(
   preferredInstance?: string,
   pins: DelegationTiers = {},
   now = Date.now(),
-): OrchestratorMcpTarget | undefined {
+): (OrchestratorMcpTarget & { tier: WorkerTier }) | undefined {
   const tiers = role === "review" ? (["review", route.difficulty] as const) : [route.difficulty];
   const resolvePin = (pin: ModelSelection | undefined) => {
     if (!pin) return;
@@ -224,7 +224,7 @@ export function routeDelegation(
   for (const key of tiers) {
     if (!pins[key]) continue;
     const target = resolvePin(pins[key]) ?? resolvePin(pins.fallbacks?.[key]);
-    if (target) return target;
+    if (target) return { ...target, tier: key };
   }
 
   const preferred = providers.find((provider) => provider.instanceId === preferredInstance);
@@ -255,6 +255,7 @@ export function routeDelegation(
         options.push({ id: "serviceTier", value: "default" });
       }
       return {
+        tier,
         providerInstanceId: provider.instanceId,
         model,
         options,
@@ -264,7 +265,7 @@ export function routeDelegation(
   for (const key of tiers) {
     if (pins[key]) continue;
     const target = resolvePin(pins.fallbacks?.[key]);
-    if (target) return target;
+    if (target) return { ...target, tier: key };
   }
   return undefined;
 }

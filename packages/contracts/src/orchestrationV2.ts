@@ -528,7 +528,15 @@ export const OrchestrationV2ProviderCapabilities = Schema.Struct({
 });
 export type OrchestrationV2ProviderCapabilities = typeof OrchestrationV2ProviderCapabilities.Type;
 
+const WorkerRoute = Schema.Struct({
+  mode: Schema.String,
+  tier: Schema.Literals(["trivial", "easy", "medium", "hard", "expert", "review"]),
+});
+
 export const OrchestrationV2LimitRecovery = Schema.Struct({
+  switchedAt: Schema.optional(IsoDateTime),
+  switchedFrom: Schema.optional(ModelSelection),
+  switchedTo: Schema.optional(ModelSelection),
   requestId: Schema.optional(CommandId),
   runId: RunId,
   resetAt: IsoDateTime,
@@ -669,6 +677,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  workerRoute: Schema.optional(Schema.NullOr(WorkerRoute)),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -4225,6 +4234,7 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("delegated_task.request"),
+    workerRoute: Schema.optional(Schema.NullOr(WorkerRoute)),
     ...OrchestrationV2CreationFields,
     commandId: CommandId,
     parentThreadId: ThreadId,

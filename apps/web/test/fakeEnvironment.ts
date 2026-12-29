@@ -237,6 +237,7 @@ function run(
 }
 
 export interface FakeThread {
+  readonly limitRecovery?: OrchestrationV2ThreadShell["limitRecovery"];
   /** Makes this a side chat of that thread. */
   readonly sideChatOf?: ThreadId;
   /** Makes this a subagent the provider started under that thread, which takes no messages. */
@@ -302,6 +303,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     title: thread.title,
     providerInstanceId: modelSelection.instanceId,
     modelSelection,
+    limitRecovery: thread.limitRecovery ?? null,
     runtimeMode: "full-access",
     interactionMode: "default",
     branch: "main",
@@ -362,6 +364,7 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
       title: shell.title,
       providerInstanceId: shell.providerInstanceId,
       modelSelection: shell.modelSelection,
+      limitRecovery: shell.limitRecovery ?? null,
       runtimeMode: shell.runtimeMode,
       interactionMode: shell.interactionMode,
       branch: shell.branch,

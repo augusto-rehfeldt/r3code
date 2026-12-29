@@ -317,7 +317,12 @@ import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
-import { hasManualSnooze, hasNewQuotaWindow, limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import {
+  hasManualSnooze,
+  hasNewQuotaWindow,
+  limitRecoveryCommand,
+  recoveryFallback,
+} from "./usageLimitRecovery.ts";
 
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
@@ -9311,6 +9316,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const run = usageLimitBlockedRun(projection.runs, projection.turnItems, null);
       const recovery = projection.thread.limitRecovery;
       const now = yield* DateTime.now;
+      const fallback =
+        command.modelSelection && quotaRegistry
+          ? recoveryFallback(
+              projection.thread,
+              yield* serverSettings.getSettings.pipe(Effect.orDie),
+              yield* quotaRegistry.getProviders,
+              DateTime.toEpochMillis(now),
+            )
+          : undefined;
       if (
         run?.id !== command.usageLimitContinuationOfRunId ||
         threadShellFromProjection(projection).lastErrorClass !== "usage_limit" ||
@@ -9319,16 +9333,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         recovery.runId !== run.id ||
         recovery.resetAt !==
           usageLimitRecoveryResetAt(run, projection.runs, projection.turnItems) ||
-        (Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now) &&
-          (!quotaRegistry ||
-            !hasNewQuotaWindow(
-              (yield* quotaRegistry.getProviders).find(
-                (p) => p.instanceId === run.providerInstanceId,
-              ),
-              run.completedAt,
-              recovery.resetAt,
-              DateTime.toEpochMillis(now),
-            ))) ||
+        (command.modelSelection !== undefined
+          ? !fallback ||
+            !modelSelectionsEqual(fallback, command.modelSelection) ||
+            !modelSelectionsEqual(run.modelSelection, projection.thread.modelSelection)
+          : Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now) &&
+            (!quotaRegistry ||
+              !hasNewQuotaWindow(
+                (yield* quotaRegistry.getProviders).find(
+                  (p) => p.instanceId === run.providerInstanceId,
+                ),
+                run.completedAt,
+                recovery.resetAt,
+                DateTime.toEpochMillis(now),
+              ))) ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
         projection.thread.settledOverride === "settled" ||
@@ -9497,6 +9515,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // spawned the work, which delegatedTaskRuns traces through its delivery message.
     const taskSourceRunId =
       command.restartContinuationOfRunId ??
+      command.usageLimitContinuationOfRunId ??
       (command.delegatedCompletion === undefined ? command.steerFollowUpOfRunId : undefined);
     const taskSourceRun = projection.runs.find((run) =>
       taskSourceRunId === undefined
@@ -10692,6 +10711,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: {
           ...projection.thread,
+          ...(command.usageLimitContinuationOfRunId && projection.thread.limitRecovery
+            ? {
+                limitRecovery: {
+                  ...projection.thread.limitRecovery,
+                  switchedAt: DateTime.formatIso(now),
+                  switchedFrom: projection.thread.modelSelection,
+                  switchedTo: modelSelection,
+                  autoResume: false,
+                  snooze: false,
+                },
+                snoozedUntil: null,
+              }
+            : {}),
           providerInstanceId: modelSelection.instanceId,
           modelSelection,
           updatedAt: now,
@@ -12375,6 +12407,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
       });
       const childThread: OrchestrationV2AppThread = {
+        workerRoute: command.workerRoute ?? null,
         ...makeSubagentChildThread({
           parentThread: parentProjection.thread,
           childThreadId,
@@ -18519,6 +18552,39 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return nodes.some((node) => node.runId === resultRun.id);
   });
 
+  const awaitsQuotaFallback = Effect.fnUntraced(function* (run: OrchestrationV2Run) {
+    if (!quotaRegistry || run.status !== "failed" || !run.delegatedTaskId) return false;
+    const settings = yield* serverSettings.getSettings.pipe(Effect.orDie);
+    const now = yield* DateTime.now;
+    const [candidate] = yield* projectionStore.getLimitRecoveryCandidates({
+      threadId: run.threadId,
+      now,
+      includePendingResumes: true,
+      autoResume: settings.autoResumeLimitedThreads,
+      snooze: false,
+    });
+    if (
+      !candidate ||
+      candidate.latestRunId !== run.id ||
+      !modelSelectionsEqual(run.modelSelection, candidate.thread.modelSelection) ||
+      hasManualSnooze(candidate, DateTime.toEpochMillis(now))
+    )
+      return false;
+    const armed =
+      candidate.limitRecovery?.runId === run.id
+        ? candidate.limitRecovery.autoResume
+        : settings.autoResumeLimitedThreads;
+    return (
+      armed &&
+      recoveryFallback(
+        candidate.thread,
+        settings,
+        yield* quotaRegistry.getProviders,
+        DateTime.toEpochMillis(now),
+      ) !== undefined
+    );
+  });
+
   const childAwaitsFollowUp = (
     child: Pick<DelegatedChildControls, "thread" | "runs" | "turnItems"> & {
       readonly runtimeRequests?: ReadonlyArray<OrchestrationV2RuntimeRequest>;
@@ -18535,32 +18601,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return Effect.succeed(true);
     }
     const runIds = new Set(runs.map((run) => run.id));
-    return awaitsRecoveredQuestion(
-      child.thread.id,
-      resultRun,
-      taskCancelled,
-      child.runtimeRequests,
-    ).pipe(
-      Effect.flatMap((waiting) =>
-        waiting
+    return Effect.flatMap(
+      taskCancelled ? Effect.succeed(false) : awaitsQuotaFallback(resultRun),
+      (pending) =>
+        pending
           ? Effect.succeed(true)
-          : Effect.findFirst(
-              child.runs.filter(
-                (run) =>
-                  run.id !== settledContinuationOf &&
-                  (runIds.has(run.id)
-                    ? run.id === resultRun.id || runRanAfter(run, resultRun)
-                    : carriesAwaitedWorkOf(run, (runId) => runIds.has(runId))),
-              ),
-              awaitsRestartContinuation,
+          : awaitsRecoveredQuestion(
+              child.thread.id,
+              resultRun,
+              taskCancelled,
+              child.runtimeRequests,
             ).pipe(
-              Effect.map((pending) => {
-                if (Option.isNone(pending)) return false;
-                onPendingContinuation?.(pending.value);
-                return true;
-              }),
+              Effect.flatMap((waiting) =>
+                waiting
+                  ? Effect.succeed(true)
+                  : Effect.findFirst(
+                      child.runs.filter(
+                        (run) =>
+                          run.id !== settledContinuationOf &&
+                          (runIds.has(run.id)
+                            ? run.id === resultRun.id || runRanAfter(run, resultRun)
+                            : carriesAwaitedWorkOf(run, (runId) => runIds.has(runId))),
+                      ),
+                      awaitsRestartContinuation,
+                    ).pipe(
+                      Effect.map((pending) => {
+                        if (Option.isNone(pending)) return false;
+                        onPendingContinuation?.(pending.value);
+                        return true;
+                      }),
+                    ),
+              ),
             ),
-      ),
     );
   };
 

@@ -14,7 +14,7 @@ import {
 } from "./chat/runtimeModeConfig";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import { exhaustedUsageWindow, resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
 import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
@@ -3243,6 +3243,9 @@ export default function ChatView(props: ChatViewProps) {
           description: runningUsageLimitLabel,
         };
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const switchRecovery = activeThreadShell?.limitRecovery;
+  const switchReset = switchRecovery?.switchedFrom ? Date.parse(switchRecovery.resetAt) : null;
+  const switchNow = useNowAfter(switchReset);
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
@@ -3293,6 +3296,74 @@ export default function ChatView(props: ChatViewProps) {
             ),
           ]
         : [];
+    const preferred = switchRecovery?.switchedFrom;
+    const backup = switchRecovery?.switchedTo;
+    const preferredProvider =
+      preferred && providerStatuses.find((p) => p.instanceId === preferred.instanceId);
+    const quota = preferredProvider?.usageLimits;
+    const refreshed =
+      switchRecovery?.switchedAt &&
+      quota &&
+      !quota.unavailable &&
+      Date.parse(quota.checkedAt) > Date.parse(switchRecovery.switchedAt) &&
+      quota.windows.some(
+        (window) =>
+          window.usedPercent != null &&
+          window.usedPercent < 100 &&
+          (!window.modelIds || (preferred && window.modelIds.includes(preferred.model))) &&
+          window.resetsAt &&
+          switchReset !== null &&
+          Date.parse(window.resetsAt) > switchReset &&
+          window.windowDurationMins &&
+          Date.parse(window.resetsAt) - window.windowDurationMins * 60000 >
+            Date.parse(switchRecovery.switchedAt!),
+      );
+    const offerKey = switchRecovery ? String(switchRecovery.runId) : null;
+    if (
+      preferred &&
+      backup &&
+      preferredProvider &&
+      switchReset !== null &&
+      (!composerModelSelectionApplies ||
+        !composerSelectedModelSelection ||
+        (composerSelectedModelSelection.instanceId === backup.instanceId &&
+          composerSelectedModelSelection.model === backup.model)) &&
+      (preferred.instanceId === backup.instanceId || supportsProviderSwitchingViaHandoff) &&
+      (switchNow >= switchReset || refreshed) &&
+      offerKey !== dismissedFallbackWindow &&
+      !threadRuntimeIsActive(activeRuntime) &&
+      multipleModelSelections === null &&
+      activeThreadShell?.modelSelection.instanceId === backup.instanceId &&
+      activeThreadShell.modelSelection.model === backup.model &&
+      preferredProvider.enabled &&
+      preferredProvider.installed &&
+      preferredProvider.availability !== "unavailable" &&
+      preferredProvider.status !== "error" &&
+      preferredProvider.auth.status !== "unauthenticated" &&
+      preferredProvider.models.some((model) => model.slug === preferred.model && !model.isLegacy) &&
+      !exhaustedUsageWindow(preferredProvider, switchNow, preferred.model)
+    ) {
+      fallbackItems.push(
+        modelFallbackBannerItem(
+          {
+            fallbackModelName: backup.model,
+            defaultProviderName: preferredProvider.displayName ?? preferredProvider.driver,
+            defaultModelName:
+              preferredProvider.models.find((model) => model.slug === preferred.model)?.name ??
+              preferred.model,
+            resetsAt: null,
+            recovered: true,
+            timestampFormat,
+            onUseDefault: () =>
+              onProviderModelSelectStable(preferred.instanceId, preferred.model, {
+                restore: preferred,
+              }),
+            onDismiss: () => setDismissedFallbackWindow(offerKey),
+          },
+          messages,
+        ),
+      );
+    }
     const limitRecoveryItems =
       limitRecoveryBanner !== null
         ? [limitRecoveryBanner]

@@ -1,5 +1,22 @@
 import { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import {
+  isDelegatedAppThread,
+  isProviderNativeSubagentThread,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2Command,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  resolveProjectProviderInstanceEnabled,
+  type ServerSettings,
+} from "@t3tools/contracts/settings";
+import { availableWorkerProviders, workerPins } from "@t3tools/shared/delegationRouter";
+import {
+  advertisedModel,
+  invalidOptionSelections,
+  modelSelectionsEqual,
+} from "@t3tools/shared/model";
+import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
 import type * as ProjectionStore from "./ProjectionStore.ts";
@@ -47,12 +64,74 @@ export function hasManualSnooze(
   );
 }
 
+export function recoveryFallback(
+  thread: Pick<
+    OrchestrationV2AppThread,
+    | "modelSelection"
+    | "workerRoute"
+    | "lineage"
+    | "creationSource"
+    | "delegatedFrom"
+    | "projectId"
+    | "limitRecovery"
+  >,
+  settings: ServerSettings,
+  providers: readonly ServerProvider[],
+  now: number,
+): ModelSelection | undefined {
+  const current = thread.modelSelection;
+  if (
+    isProviderNativeSubagentThread(thread) ||
+    (thread.limitRecovery?.switchedTo &&
+      modelSelectionsEqual(current, thread.limitRecovery.switchedTo))
+  )
+    return;
+  let backup = settings.fallbackModelSelection;
+  if (isDelegatedAppThread(thread)) {
+    if (thread.workerRoute === null) return;
+    const mode = thread.workerRoute?.mode ?? settings.delegationMode;
+    if (mode === "off") return;
+    const pins = workerPins(settings.delegationModels, mode);
+    if (thread.workerRoute) {
+      backup = pins.fallbacks?.[thread.workerRoute.tier] ?? null;
+    } else {
+      // Older children did not record the requested tier. Never guess between matching pins.
+      const matches = (["trivial", "easy", "medium", "hard", "expert", "review"] as const).filter(
+        (tier) =>
+          pins[tier]?.instanceId === current.instanceId && pins[tier]?.model === current.model,
+      );
+      if (matches.length !== 1) return;
+      backup = pins.fallbacks?.[matches[0]!] ?? null;
+    }
+  }
+  if (
+    !backup ||
+    (backup.instanceId === current.instanceId && backup.model === current.model) ||
+    !resolveProjectProviderInstanceEnabled(settings, thread.projectId, backup.instanceId)
+  )
+    return;
+  const provider = availableWorkerProviders(providers, settings).find(
+    (p) => p.instanceId === backup.instanceId,
+  );
+  if (!provider || provider.availability === "unavailable") return;
+  const entry = advertisedModel(provider, backup.model);
+  if (
+    !entry ||
+    entry.isLegacy ||
+    exhaustedUsageWindow(provider, now, entry.slug) ||
+    invalidOptionSelections(backup.options ?? [], entry.capabilities?.optionDescriptors).length > 0
+  )
+    return;
+  return { ...backup, model: entry.slug };
+}
+
 export function limitRecoveryCommand(
   thread: ProjectionStore.ProjectionLimitRecoveryCandidate,
   autoResume: boolean,
   nowMs: number,
   snooze = false,
   provider?: Pick<ServerProvider, "driver" | "usageLimits">,
+  fallback?: ModelSelection,
 ): OrchestrationV2Command | null {
   if (
     thread.status !== "failed" ||
@@ -95,16 +174,14 @@ export function limitRecoveryCommand(
       },
     };
   }
-  if (
-    !recovery.autoResume ||
-    (resetMs > nowMs &&
-      !hasNewQuotaWindow(provider, thread.latestRunCompletedAt, recovery.resetAt, nowMs)) ||
-    hasManualSnooze(thread, nowMs)
-  )
-    return null;
-  const deliveryIdentity = `${resetMs > nowMs ? "early:" : ""}${identity}:${recovery.requestId ?? "legacy"}`;
+  const waiting =
+    resetMs > nowMs &&
+    !hasNewQuotaWindow(provider, thread.latestRunCompletedAt, recovery.resetAt, nowMs);
+  if (!recovery.autoResume || (waiting && !fallback) || hasManualSnooze(thread, nowMs)) return null;
+  const deliveryIdentity = `${waiting ? "fallback:" : resetMs > nowMs ? "early:" : ""}${identity}:${recovery.requestId ?? "legacy"}`;
   return {
     type: "message.dispatch",
+    ...(waiting && fallback ? { modelSelection: fallback } : {}),
     commandId: CommandId.make(`limit-resume:${deliveryIdentity}`),
     messageId: MessageId.make(`limit-resume:${deliveryIdentity}`),
     threadId: thread.id,
