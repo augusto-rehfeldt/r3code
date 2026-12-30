@@ -444,7 +444,7 @@ export function DelegationSettings({
                     modelOptionsByInstance={options}
                     disabled={disabled || !first}
                     triggerClassName={`${SETTINGS_PICKER_TRIGGER_CLASSNAME} w-full`}
-                    triggerAriaLabel={label}
+                    settingLabel={label}
                     triggerSuffix={
                       <ChevronDownIcon className="ms-auto size-3.5 shrink-0 text-icon-muted" />
                     }

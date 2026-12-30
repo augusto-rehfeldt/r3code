@@ -380,7 +380,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         return (
           <>
             <div className="group/details-items">
-              <ThreadDetailsBlocks order={order} blocks={shownBlocks} density={density} />
+              <ThreadDetailsBlocks order={order} blocks={shownBlocks} />
               {foldable ? (
                 <div className="border-border/65 px-1.5 py-1 group-has-[[data-thread-details-block]>*]/details-items:border-t">
                   <ThreadDetailsControl

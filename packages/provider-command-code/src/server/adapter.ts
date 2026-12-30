@@ -1,7 +1,7 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSelfInvocation, type SelfInvocation } from "@t3tools/shared/nodeRuntime";
 import { readCustomModelEntries } from "@t3tools/shared/model";
-import type * as SecureRandom from "effect/crypto/SecureRandom";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -112,6 +112,7 @@ function makeCommandCodeAcpAdapterFlavor(
   options: CommandCodeAdapterOptions,
   fileSystem: FileSystem.FileSystem,
   path: Path.Path,
+  random: SecureRandom.SecureRandom["Service"],
 ): AcpAdapterFlavor {
   const sessionModels = makeSessionModels();
   const makeRuntime =
@@ -137,7 +138,11 @@ function makeCommandCodeAcpAdapterFlavor(
     // through cmd.exe, which splits the unquoted "T3 Code (Beta).exe" path at the space.
     // It advertises `mcpCapabilities.http`, so it gets T3's MCP endpoint over ACP HTTP.
     mcpOverHttp: true,
-    makeRuntime: (input) => Effect.map(makeRuntime(input), sessionModels.track),
+    makeRuntime: (input) =>
+      makeRuntime(input).pipe(
+        Effect.provideService(SecureRandom.SecureRandom, random),
+        Effect.map(sessionModels.track),
+      ),
     executedModel: sessionModels.executedModel,
     promptUsage: commandCodeTurnUsage,
     promptFailure: commandCodePromptFailure,
@@ -158,6 +163,7 @@ export const makeCommandCodeAdapter = Effect.fn("makeCommandCodeAdapter")(functi
       options,
       yield* FileSystem.FileSystem,
       yield* Path.Path,
+      yield* SecureRandom.SecureRandom,
     ),
     selfInvocation: options.selfInvocation,
     ...(options.nativeLogging === undefined ? {} : { nativeLogging: options.nativeLogging }),
