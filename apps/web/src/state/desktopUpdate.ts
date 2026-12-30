@@ -117,3 +117,15 @@ export async function readRunningAppVersion(
     return APP_VERSION;
   }
 }
+
+/** An opted-in local preview must not pin the renderer across desktop upgrades. */
+export async function followInstalledDesktop(
+  bridge:
+    | Pick<DesktopBridge, "isCustomFrontend" | "getUpdateState" | "restoreBundledFrontend">
+    | undefined,
+  buildVersion: string,
+) {
+  if (!bridge?.isCustomFrontend?.() || !bridge.restoreBundledFrontend) return;
+  const current = await readRunningAppVersion(bridge);
+  if (current && current !== buildVersion) await bridge.restoreBundledFrontend();
+}

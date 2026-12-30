@@ -128,3 +128,28 @@ describe("desktop update button state", () => {
     expect(resolveDesktopUpdateButtonAction(state)).toBe("download");
   });
 });
+
+it("follows the installed desktop only after a version change, not a staged download", async () => {
+  const { followInstalledDesktop } = await import("../state/desktopUpdate");
+  let restores = 0;
+  let currentVersion = "0.1.19-nightly.20261229.77";
+  const build = currentVersion;
+  const bridge = {
+    isCustomFrontend: () => true,
+    getUpdateState: async () => ({
+      ...baseState,
+      currentVersion,
+      downloadedVersion: "0.1.19-nightly.20261229.78",
+    }),
+    restoreBundledFrontend: async () => {
+      restores++;
+    },
+  };
+  await followInstalledDesktop(bridge, build);
+  expect(restores).toBe(0);
+  currentVersion = "0.1.19-nightly.20261229.78";
+  await followInstalledDesktop(bridge, build);
+  expect(restores).toBe(1);
+  await followInstalledDesktop({ ...bridge, isCustomFrontend: () => false }, build);
+  expect(restores).toBe(1);
+});

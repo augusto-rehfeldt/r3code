@@ -272,7 +272,7 @@ export function BackgroundWorkDetailsTrigger(props: BackgroundWorkCommonProps) {
   );
 }
 
-function BackgroundWorkDetailsContent(
+export function BackgroundWorkDetailsContent(
   props: BackgroundWorkDetailsProps & { readonly panelId: string },
 ) {
   const gt = useGT();

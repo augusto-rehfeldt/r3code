@@ -21,15 +21,14 @@ import {
   type ThreadSubagentOverviewRow,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import {
-  presentPendingBackgroundWork,
-  type PendingBackgroundWorkItem,
-} from "@t3tools/client-runtime/state/thread-execution";
+  BackgroundWorkDetailsContent,
+  type BackgroundWorkDetailsProps,
+} from "./BackgroundWorkDetails";
 import { subagentRequest, threadFamilyRead } from "@t3tools/client-runtime/state/threads";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  OrchestrationV2PendingBackgroundTask,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
@@ -52,9 +51,8 @@ import {
   TerminalIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { createContext, Fragment, use, useState, type ReactNode } from "react";
+import { createContext, Fragment, use, useId, useState, type ReactNode } from "react";
 
-import { ThreadNowLine, type ThreadNowItem } from "./ThreadNow";
 import { RelativeTime } from "~/components/RelativeTime";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
@@ -835,7 +833,7 @@ function SubagentRowItem(props: {
                     popupAlign="end"
                     disabled={ctx.switchingModelThreadId === childThreadId}
                     triggerLabel={gt`Model`}
-                    triggerAriaLabel={gt`Change model for ${{ threadTitle: title }}`}
+                    settingLabel={gt`Change model for ${{ threadTitle: title }}`}
                     triggerSuffix={
                       ctx.switchingModelThreadId === childThreadId ? (
                         <Spinner size="xs" />
@@ -937,41 +935,23 @@ function SubagentRowItem(props: {
   );
 }
 
-// Keep the native activity disclosure (including Details and Stop) in the strip,
-// even while the family query is loading or has no visible rows.
-const WorkHeader = createContext<ThreadNowItem | null>(null);
-
-function WorkHeaderOnly() {
-  const item = use(WorkHeader);
-  return item ? <ThreadNowLine item={item} /> : null;
-}
-
 /** `strip`: the collapsible list above the composer. It draws nothing while there are no subagents. */
 type SubagentsPanelVariant = "panel" | "strip";
 
 export function ThreadSubagentsPanel({
   threadRef,
   variant = "panel",
-  backgroundTasks = [],
-  workHeader = null,
+  work,
 }: {
   readonly threadRef: ScopedThreadRef;
   readonly variant?: SubagentsPanelVariant;
-  readonly workHeader?: ThreadNowItem | null;
-  /** The thread's pending background work; the strip lists its commands under the subagents. */
-  readonly backgroundTasks?: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+  readonly work?: BackgroundWorkDetailsProps;
 }) {
   const configs = useServerConfigs();
-  if (configs.get(threadRef.environmentId) === undefined) {
-    return workHeader ? <ThreadNowLine item={workHeader} /> : null;
-  }
+  if (configs.get(threadRef.environmentId) === undefined) return null;
   const key = `${threadRef.environmentId}:${threadRef.threadId}`;
   if (variant === "strip") {
-    return (
-      <WorkHeader value={workHeader}>
-        <ThreadSubagentsStripGate key={key} threadRef={threadRef} backgroundTasks={backgroundTasks} />
-      </WorkHeader>
-    );
+    return <ThreadSubagentsStripGate key={key} threadRef={threadRef} work={work} />;
   }
   return <EnabledThreadSubagentsPanel key={key} threadRef={threadRef} variant={variant} />;
 }
@@ -979,15 +959,11 @@ export function ThreadSubagentsPanel({
 /** Loads the thread's family only once the thread has subagents, so plain threads stay cheap. */
 function ThreadSubagentsStripGate({
   threadRef,
-  backgroundTasks,
+  work,
 }: {
   readonly threadRef: ScopedThreadRef;
-  readonly backgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+  readonly work: BackgroundWorkDetailsProps | undefined;
 }) {
-  const m = useMessages();
-  const work = (presentPendingBackgroundWork(backgroundTasks, m)?.items ?? []).filter(
-    (item) => item.kind !== "subagent",
-  );
   const hasSubagentsInProjection =
     (useQuietThreadProjection(threadRef)?.projection.subagents.length ?? 0) > 0;
   const shell = useQuietThreadShell(threadRef);
@@ -995,20 +971,19 @@ function ThreadSubagentsStripGate({
     hasSubagentsInProjection ||
     (shell?.runningSubagentCount ?? 0) > 0 ||
     (shell?.pendingBackgroundTasks.some((task) => task.kind === "subagent") ?? false);
-  if (!hasSubagents && work.length === 0) return <WorkHeaderOnly />;
-  if (!hasSubagents) return <SubagentsStrip summary={null} rows={[]} work={work} />;
+  if (!hasSubagents) return <SubagentsStrip rows={[]} work={work} />;
   return <EnabledThreadSubagentsPanel threadRef={threadRef} variant="strip" work={work} />;
 }
 
 function EnabledThreadSubagentsPanel({
   threadRef,
   variant,
-  work = [],
+  work,
 }: {
   readonly threadRef: ScopedThreadRef;
   readonly variant: SubagentsPanelVariant;
   /** Running background commands the strip lists after the subagents. */
-  readonly work?: ReadonlyArray<PendingBackgroundWorkItem>;
+  readonly work?: BackgroundWorkDetailsProps | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1183,7 +1158,7 @@ function EnabledThreadSubagentsPanel({
 
   if (overview.rows.length === 0) {
     if (variant === "strip") {
-      return work.length === 0 ? <WorkHeaderOnly /> : <SubagentsStrip summary={null} rows={[]} work={work} />;
+      return <SubagentsStrip rows={[]} work={work} />;
     }
     const loadingEmpty =
       familyReadState === "pending" ||
@@ -1225,12 +1200,12 @@ function EnabledThreadSubagentsPanel({
     );
   }
 
-  const stripRows = overview.rows.filter((row) => row.subtreeActive);
+  const stripRows = overview.rows.filter((row) => row.active);
   if (variant === "strip" && stripRows.length === 0) {
-    return work.length === 0 ? <WorkHeaderOnly /> : <SubagentsStrip summary={null} rows={[]} work={work} />;
+    return <SubagentsStrip rows={[]} work={work} />;
   }
-  const statuses = variant === "strip" ? stripRows.map((row) => row.status) : overview.statuses;
-  const count = variant === "strip" ? stripRows.length : overview.totalCount;
+  const statuses = overview.statuses;
+  const count = overview.totalCount;
   const summary = (
     <>
       {summarizeSubagentStatuses(statuses, m)}
@@ -1292,7 +1267,7 @@ function EnabledThreadSubagentsPanel({
         }}
       >
         {variant === "strip" ? (
-          <SubagentsStrip summary={summary} rows={stripRows} work={work} />
+          <SubagentsStrip rows={stripRows} work={work} />
         ) : (
           <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
             <ScrollArea scrollFade className="min-h-0 flex-1">
@@ -1351,20 +1326,35 @@ function EnabledThreadSubagentsPanel({
  * so the summary lines up with the row titles.
  */
 function SubagentsStrip(props: {
-  /** The subagents' summary; null when only commands are running. */
-  readonly summary: ReactNode;
   readonly rows: ReadonlyArray<ThreadSubagentOverviewRow>;
-  readonly work: ReadonlyArray<PendingBackgroundWorkItem>;
+  readonly work: BackgroundWorkDetailsProps | undefined;
 }) {
   const gt = useGT();
-  const header = use(WorkHeader);
+  const panelId = useId();
   const expanded = useChatTabsStore((state) => state.subagentStripExpanded);
   const toggle = () => useChatTabsStore.getState().setSubagentStripExpanded(!expanded);
-  // With both kinds running, each gets a small heading and a rule between them.
-  const grouped = props.rows.length > 0 && props.work.length > 0;
-  const commands = props.work.filter((item) => item.kind === "command").length;
-  const otherWork = props.work.length - commands;
+  const known = new Set(
+    props.rows.flatMap((row) => [
+      row.childThreadId,
+      row.subagent?.id,
+      row.subagent?.nativeTaskRef?.nativeId,
+    ]),
+  );
+  const extra = (props.work?.tasks ?? []).filter(
+    (task) =>
+      task.kind !== "subagent" ||
+      (!known.has(task.taskId) && !(task.childThreadId && known.has(task.childThreadId))),
+  );
+  const commands = extra.filter((task) => task.kind === "command").length;
+  const pendingAgents = extra.filter((task) => task.kind === "subagent").length;
+  const count = props.rows.length + pendingAgents;
+  const otherWork = extra.length - commands - pendingAgents;
+  if (!props.rows.length && !extra.length) return null;
+  const grouped = props.rows.length > 0 && commands + otherWork > 0 && pendingAgents === 0;
   const workSummary = [
+    count > 0
+      ? gt`${plural({ count }, { one: part`${{ count }} subagent`, other: part`${{ count }} subagents` })}`
+      : null,
     commands > 0
       ? gt`${plural(
           { count: commands },
@@ -1389,60 +1379,28 @@ function SubagentsStrip(props: {
       data-testid="composer-subagents-strip"
       className="mb-2 overflow-hidden rounded-xl border border-border/70 bg-background/95 shadow-xs backdrop-blur-sm"
     >
-      {header ? (
-        <div className="px-2.5 pt-2">
-          <ThreadNowLine
-            item={{
-              ...header,
-              actions: (
-                <>
-                  {header.actions}
-                  <button
-                    type="button"
-                    aria-label={gt`Background work`}
-                    aria-expanded={expanded}
-                    onClick={toggle}
-                    className="-my-1 flex size-6 items-center justify-center self-center rounded hover:bg-muted hover:text-foreground"
-                  >
-                    <ChevronDownIcon
-                      aria-hidden
-                      className={cn("transition-transform", expanded && "rotate-180")}
-                    />
-                  </button>
-                </>
-              ),
-            }}
-          />
-        </div>
-      ) : (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={toggle}
-          className="flex w-full cursor-pointer items-center gap-2.5 py-1.5 pr-3 pl-3.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-        >
-          <span aria-hidden className="flex w-6 shrink-0 justify-center">
-            {props.rows.length > 0 ? (
-              <BotIcon className="size-3.5" />
-            ) : (
-              <TerminalIcon className="size-3.5" />
-            )}
-          </span>
-          <span className="min-w-0 flex-1 truncate tabular-nums">
-            {props.summary}
-            {workSummary.map((text, index) => (
-              <Fragment key={text}>
-                {props.summary !== null || index > 0 ? " · " : null}
-                {text}
-              </Fragment>
-            ))}
-          </span>
-          <ChevronDownIcon
-            aria-hidden
-            className={cn("size-3.5 shrink-0 transition-transform", expanded && "rotate-180")}
-          />
-        </button>
-      )}
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={toggle}
+        className="flex w-full cursor-pointer items-center gap-2.5 py-1.5 pr-3 pl-3.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+      >
+        <span aria-hidden className="flex w-6 shrink-0 justify-center">
+          {count > 0 ? <BotIcon className="size-3.5" /> : <TerminalIcon className="size-3.5" />}
+        </span>
+        <span className="min-w-0 flex-1 truncate tabular-nums">
+          {workSummary.map((text, index) => (
+            <Fragment key={text}>
+              {index > 0 ? " · " : null}
+              {text}
+            </Fragment>
+          ))}
+        </span>
+        <ChevronDownIcon
+          aria-hidden
+          className={cn("size-3.5 shrink-0 transition-transform", expanded && "rotate-180")}
+        />
+      </button>
       {expanded ? (
         <div className="border-t border-border/60">
           <ScrollArea scrollFade className="max-h-64">
@@ -1456,25 +1414,11 @@ function SubagentsStrip(props: {
                   {gt({ context: "heading: running background shell commands" })`Commands`}
                 </StripGroupHeading>
               ) : null}
-              {props.work.map((item) => (
-                <li
-                  key={item.taskId}
-                  className="flex min-h-8 items-center gap-2.5 rounded-md py-1 pr-1.5 pl-2"
-                >
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted text-muted-foreground">
-                    <TerminalIcon aria-hidden className="size-3" />
-                  </span>
-                  <span
-                    className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
-                    dir={textDirection(item.label)}
-                  >
-                    {item.label}
-                  </span>
-                  <span className="shrink-0 text-2xs text-info">
-                    {item.needsUserAction ? <T>Needs you</T> : <T>Running</T>}
-                  </span>
+              {props.work && extra.length > 0 ? (
+                <li>
+                  <BackgroundWorkDetailsContent {...props.work} tasks={extra} panelId={panelId} />
                 </li>
-              ))}
+              ) : null}
             </ul>
           </ScrollArea>
         </div>

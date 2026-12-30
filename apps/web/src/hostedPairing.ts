@@ -1,3 +1,4 @@
+import { isElectron } from "./env";
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
 import { getPairingTokenFromUrl } from "@t3tools/shared/remote";
@@ -32,7 +33,7 @@ function originFromUrl(value: string): string | null {
 }
 
 export function isHostedStaticApp(url?: URL): boolean {
-  if (configuredBackendUrl()) {
+  if (isElectron || configuredBackendUrl()) {
     return false;
   }
 

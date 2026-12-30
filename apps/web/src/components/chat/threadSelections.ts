@@ -1,3 +1,4 @@
+import { pendingBackgroundTurnItems } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import type {
   ThreadStructure,
@@ -114,3 +115,21 @@ export const selectCompactionRows = (rows: Rows) =>
 
 export const selectHasDeferredTurnWork = (rows: Rows) =>
   rows.some((row) => row.item.deferredWork?.deferredTurn === true);
+
+/** The composer's activity list includes foreground commands; the parent's wait state does not. */
+export function selectStripCommands(structure: ThreadStructure | null) {
+  if (!structure) return [];
+  return pendingBackgroundTurnItems(structure).flatMap((item) =>
+    item.type === "command_execution" && !item.monitor
+      ? [
+          {
+            kind: "command" as const,
+            taskId: item.nativeItemRef?.nativeId || item.id,
+            itemId: item.id,
+            command: item.input,
+            description: item.title || item.input,
+          },
+        ]
+      : [],
+  );
+}

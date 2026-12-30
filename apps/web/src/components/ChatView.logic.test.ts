@@ -1290,3 +1290,24 @@ describe("reconcileProjectedSubagent", () => {
     expect(reconciled?.result).toBeNull();
   });
 });
+
+it("adds live commands once to the R3 strip, excluding monitors and rewound commands", async () => {
+  const { selectStripCommands } = await import("./chat/threadSelections");
+  const live = RunId.make("live");
+  const old = RunId.make("old");
+  const item = { type: "command_execution", status: "running", input: "grep css", runId: live };
+  const projection = {
+    ...makeThreadProjectionFixture(),
+    runs: [
+      { id: old, status: "rolled_back" },
+      { id: live, status: "running" },
+    ],
+    turnItems: [
+      { ...item, id: "1", nativeItemRef: { nativeId: "grep" } },
+      { ...item, id: "2", monitor: true },
+      { ...item, id: "3", runId: old },
+      { ...item, id: "4", status: "completed" },
+    ],
+  } as unknown as ReturnType<typeof makeThreadProjectionFixture>;
+  expect(selectStripCommands(projection).map((task) => task.taskId)).toEqual(["grep"]);
+});

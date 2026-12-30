@@ -15,6 +15,14 @@ import { preloadConnectOnboardingDialog } from "./components/cloud/ConnectOnboar
 import { whenLocaleReady } from "./i18n/runtime";
 import { chunkLoadState } from "./lib/chunkReloadGuard";
 
+import { followInstalledDesktop } from "./state/desktopUpdate";
+
+if (isElectron && import.meta.env.VITE_R3_FOLLOW_INSTALLED === "1") {
+  void followInstalledDesktop(window.desktopBridge, import.meta.env.APP_VERSION).catch(
+    console.error,
+  );
+}
+
 const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
 

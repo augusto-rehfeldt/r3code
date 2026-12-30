@@ -126,6 +126,7 @@ import {
   selectConversationRows,
   selectHasDeferredTurnWork,
   selectPendingBackgroundTasks,
+  selectStripCommands,
   selectPendingHandoffSource,
   selectPendingRequests,
   selectRowCounts,
@@ -1860,9 +1861,22 @@ export default function ChatView(props: ChatViewProps) {
     selectPendingBackgroundTasks,
   );
   const pendingBackgroundTasks = shellBackgroundTasks ?? projectedBackgroundTasks;
+  const stripCommands = useThreadStructureValue(
+    embedded ? null : routeThreadDetailRef,
+    selectStripCommands,
+  );
+  const reported = new Set(
+    pendingBackgroundTasks.flatMap((task) => [task.taskId, task.nativeItemId, task.itemId]),
+  );
+  const stripTasks = [
+    ...pendingBackgroundTasks,
+    ...stripCommands.filter(
+      (command) => !reported.has(command.taskId) && !reported.has(command.itemId),
+    ),
+  ];
   const backgroundWorkTurnItems = useThreadStructureValue(
-    pendingBackgroundTasks.length > 0 ? routeThreadDetailRef : null,
-    makeBackgroundWorkTurnItemsSelector(pendingBackgroundTasks),
+    stripTasks.length > 0 ? routeThreadDetailRef : null,
+    makeBackgroundWorkTurnItemsSelector(stripTasks),
   );
   const activeWorkStartedAt =
     deriveActiveWorkStartedAt(activeActivityRun, activeRuntime, localDispatchStartedAt) ??
@@ -4624,8 +4638,14 @@ export default function ChatView(props: ChatViewProps) {
                       <ThreadSubagentsPanel
                         threadRef={activeThreadRef}
                         variant="strip"
-                        backgroundTasks={pendingBackgroundTasks}
-                        workHeader={backgroundNow}
+                        work={{
+                          environmentId,
+                          threadId: activeThreadRef.threadId,
+                          tasks: stripTasks,
+                          turnItems: backgroundWorkTurnItems,
+                          lineLabel: undefined,
+                          onOpenThread: onOpenRelatedThreadStable,
+                        }}
                       />
                     )}
                     <ChildThreadApprovals
