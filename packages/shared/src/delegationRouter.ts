@@ -1,3 +1,4 @@
+import { tokenPassConfig, tokenPassProvider } from "./vercelTokenPass.ts";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { advertisedModel, invalidOptionSelections, withLegacyUltracodeEffort } from "./model.ts";
 import { exhaustedUsageWindow } from "./usageLimits.ts";
@@ -334,6 +335,36 @@ export function routeDelegation(
     if (pins[key]) continue;
     const target = resolvePin(pins.fallbacks?.[key]);
     if (target) return pinned(target, key, "fallback");
+  }
+  // Only the dedicated namespace opts in; ordinary Gateway credentials can bill overages.
+  if (route.mode === "economy" && !previous) {
+    for (const provider of ordered) {
+      if (
+        !provider.enabled ||
+        !provider.installed ||
+        provider.status !== "ready" ||
+        provider.modelsRetained ||
+        (provider.availability && provider.availability !== "available")
+      )
+        continue;
+      for (const { id } of tokenPassConfig.models) {
+        const model = `${tokenPassProvider}/${id}`;
+        if (
+          !provider.models.some(
+            (entry) => entry.slug === model && !entry.isLegacy && !entry.isCustom,
+          )
+        )
+          continue;
+        if (exhaustedUsageWindow(provider, now, model)) continue;
+        return {
+          tier,
+          source: "automatic",
+          providerInstanceId: provider.instanceId,
+          model,
+          options: [],
+        };
+      }
+    }
   }
   return undefined;
 }

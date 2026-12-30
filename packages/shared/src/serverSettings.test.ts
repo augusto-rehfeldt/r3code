@@ -5,6 +5,7 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   createCustomWorkerPresetId,
   economyCandidates,
+  routeDelegation,
   resolveDelegationMode,
   workerCandidates,
   workerFallbackMode,
@@ -96,6 +97,38 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("routes Economy backups through the preferred Token Pass instance, not ordinary Gateway credit", () => {
+    const model = "vercel-token-pass/zai/glm-5.4";
+    const instance = (id: string, slug = model, isCustom = false) =>
+      ({
+        instanceId: ProviderInstanceId.make(id),
+        driver: ProviderDriverKind.make(id === "opencode" ? id : "pi"),
+        enabled: true,
+        installed: true,
+        version: null,
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt: "2026-07-27T00:00:00.000Z",
+        availability: "available",
+        models: [{ slug, name: slug, isCustom, capabilities: { optionDescriptors: [] } }],
+        slashCommands: [],
+        skills: [],
+      }) satisfies ServerProvider;
+    const route = { mode: "economy", difficulty: "medium" } as const;
+    const providers = [instance("pi"), instance("omp"), instance("opencode")];
+    expect(routeDelegation(route, "review", [instance("pi", model, true)])).toBeUndefined();
+    for (const { instanceId } of providers) {
+      expect(routeDelegation(route, "implementation", providers, instanceId)).toMatchObject({
+        providerInstanceId: instanceId,
+        model,
+        options: [],
+      });
+    }
+    expect(
+      routeDelegation(route, "review", [instance("pi", "vercel/zai/glm-5.4")]),
+    ).toBeUndefined();
+  });
+
   it("keeps Fast on short task-time configurations even when the first provider is unavailable", () => {
     const tiers = [
       ["trivial", "gemini-helium", "low"],

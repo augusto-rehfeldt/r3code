@@ -11,6 +11,34 @@ Run your existing [Pi](https://pi.dev) (**0.84.3+**, Node.js **22.19+**) install
 - In **Launch arguments**, `--provider` must be paired with `--model`. Flags that alter Pi's execution mode or session selection are rejected because T3 Code manages them.
 - Update installer-managed Pi with `pi update`, or via your package manager (e.g. `nix profile upgrade pi`).
 
+## Vercel Token Pass in R3 Code
+
+1. Use an existing **Token Pass-scoped** key or create one in your team's [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/token-pass). A regular Gateway key can spend paid credits after the pass runs out. R3 cannot verify the scope locally.
+2. In **Settings → Providers**, open Pi or add a second Pi instance named **Oh My Pi** with the `omp` binary. If Pi already stores the scoped key under `vercel-ai-gateway`, set `R3_TOKEN_PASS_FROM_PI=1` in each intended instance’s environment variables. This reads only that API key from `~/.pi/agent/auth.json` (or an absolute `PI_CODING_AGENT_DIR`) when the agent starts. Otherwise add `VERCEL_TOKEN_PASS_API_KEY` as a sensitive variable. The Pi option takes precedence and never falls back to another key. Don't put the key in launch arguments.
+3. Save and refresh. In a new chat choose that instance and search for **Vercel Token Pass**. For workers, pin the instance and model in delegation settings, or target e.g. `vercel-token-pass/zai/glm-5.4` with that instance ID. Economy can use the dedicated catalog as a last resort after configured fallbacks. A worker pin is not a spending cap: other routes can still use other providers.
+
+The integration loads a Pi extension for chat, not unattended extension-free text generation. Removing the selected variable and refreshing disables it for new sessions. On an older R3 server without automatic registration, also add `--extension "<absolute checkout path>/packages/provider-pi/extensions/vercel-token-pass.ts"` to launch arguments. Remove that flag when upgrading.
+
+Other agents can use the same Gateway through their native configuration. For OpenCode, merge this example into `opencode.json` and set the same sensitive variable on the OpenCode instance:
+
+```json
+{
+  "provider": {
+    "vercel-token-pass": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Vercel Token Pass",
+      "options": {
+        "baseURL": "https://ai-gateway.vercel.sh/v1",
+        "apiKey": "{env:VERCEL_TOKEN_PASS_API_KEY}"
+      },
+      "models": { "zai/glm-5.4": { "name": "GLM 5.4" } }
+    }
+  }
+}
+```
+
+For fx, follow [Vercel's agent setup](https://vercel.com/docs/ai-gateway/token-pass/coding-agents) and pin the exact model advertised by fx. Only the dedicated `vercel-token-pass/` namespace participates in the new automatic backup. Check Gateway Observability for `token-pass` to confirm billing.
+
 ## Features and extensions
 
 - **Models, thinking & speed**: Discovers Pi models, thinking levels, and `serviceTiers` (exposed as a speed picker).

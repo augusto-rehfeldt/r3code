@@ -208,6 +208,17 @@ export default mergeConfig(
             ),
           );
         },
+        get __R3_TOKEN_PASS_EXTENSION__() {
+          return JSON.stringify(
+            NodeFS.readFileSync(
+              new URL(
+                "../../packages/provider-pi/extensions/vercel-token-pass.ts",
+                import.meta.url,
+              ),
+              "utf8",
+            ),
+          );
+        },
         __T3CODE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
         __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
         __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),

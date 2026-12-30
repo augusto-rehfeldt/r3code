@@ -1,3 +1,7 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Unbundled dev and tests load the same standalone extension as the server build.
+import * as NodeFS from "node:fs";
+import { tokenPassConfig, tokenPassKeyEnv } from "@t3tools/shared/vercelTokenPass";
+import { materializePiExtension } from "./mcpInjection.ts";
 // User-wide ~/.pi/agent state makes continuation identity use default instance grouping.
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -47,6 +51,25 @@ import {
   type ProviderSnapshotSettings,
 } from "@t3tools/provider-core/server/snapshotSettings";
 
+declare const __R3_TOKEN_PASS_EXTENSION__: string;
+
+function tokenPassExtension(fromPi: boolean) {
+  const source =
+    typeof __R3_TOKEN_PASS_EXTENSION__ === "string"
+      ? __R3_TOKEN_PASS_EXTENSION__
+      : NodeFS.readFileSync(
+          new URL("../../extensions/vercel-token-pass.ts", import.meta.url),
+          "utf8",
+        );
+  return source
+    .replace(
+      'import { tokenPassConfig } from "../../shared/src/vercelTokenPass.ts";',
+      `const tokenPassConfig = ${encodeJson(tokenPassConfig)};`,
+    )
+    .replace('process.env.R3_TOKEN_PASS_FROM_PI === "1"', String(fromPi));
+}
+
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodePiSettings = Schema.decodeSync(PiSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("pi");
@@ -112,9 +135,36 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    const windows = (yield* HostProcess.Platform) === "win32";
+    let launchArgs = config.launchArgs;
+    const configured = (key: string) =>
+      environment?.some(({ name }) => (windows ? name.toUpperCase() : name) === key);
+    const fromPi = configured("R3_TOKEN_PASS_FROM_PI") && processEnv.R3_TOKEN_PASS_FROM_PI === "1";
+    if (
+      enabled &&
+      (fromPi || (configured(tokenPassKeyEnv) && processEnv[tokenPassKeyEnv]?.trim()))
+    ) {
+      const extension = yield* materializePiExtension(
+        host.paths.providerStatusCacheDir,
+        fromPi ? "r3-vercel-token-pass-pi.ts" : "r3-vercel-token-pass.ts",
+        tokenPassExtension(Boolean(fromPi)),
+      ).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ProviderDriverError({
+              driver: DRIVER_KIND,
+              instanceId,
+              detail: "Failed to prepare Vercel Token Pass.",
+              cause,
+            }),
+        ),
+      );
+      launchArgs = `--extension ${encodeJson(extension)} ${launchArgs}`;
+    }
     const effectiveConfig = {
       ...config,
       enabled,
+      launchArgs,
       binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
     } satisfies PiSettings;
     const resolveMaintenance = yield* makeCachedProviderMaintenanceResolution(

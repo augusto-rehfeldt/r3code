@@ -132,6 +132,68 @@ const create = (config: Partial<PiSettings> = {}, enabled = true) =>
   });
 
 it.layer(layerTest)("PiDriver workspace discovery", (it) => {
+  it.effect(
+    "loads Token Pass only on the configured Pi or OMP instance without persisting its key",
+    () =>
+      Effect.gen(function* () {
+        const { spawner, launches } = yield* makePiSpawner();
+        const instance = yield* PiDriver.create({
+          instanceId: ProviderInstanceId.make("omp"),
+          displayName: "Oh My Pi",
+          accentColor: "#abcdef",
+          environment: [
+            {
+              name:
+                (yield* HostProcess.Platform) === "win32"
+                  ? "Vercel_Token_Pass_Api_Key"
+                  : "VERCEL_TOKEN_PASS_API_KEY",
+              value: "test-private-key",
+              sensitive: true,
+            },
+          ],
+          enabled: true,
+          config: { ...PiDriver.defaultConfig(), binaryPath: "custom-pi" },
+        }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+        yield* instance.snapshotForCwd!("/token-pass");
+        const args = launches.find((launch) => launch.args.includes("--extension"))?.args;
+        assert.isDefined(args);
+        const file = args![args!.indexOf("--extension") + 1]!;
+        const fs = yield* FileSystem.FileSystem;
+        assert.isString(file);
+        const source = yield* fs.readFileString(String(file));
+        assert.include(source, "vercel-token-pass");
+        assert.include(source, "process.env.VERCEL_TOKEN_PASS_API_KEY");
+        assert.include(source, "zai/glm-5.4");
+        assert.notInclude(source, "test-private-key");
+        assert.notInclude(args!.join(" "), "test-private-key");
+      }),
+  );
+
+  it.effect(
+    "allows per-instance reuse of Pi Gateway auth without putting the key in launch args",
+    () =>
+      Effect.gen(function* () {
+        const { spawner, launches } = yield* makePiSpawner();
+        const instance = yield* PiDriver.create({
+          instanceId: ProviderInstanceId.make("pi-pass"),
+          displayName: "Pi",
+          accentColor: "#abcdef",
+          environment: [{ name: "R3_TOKEN_PASS_FROM_PI", value: "1", sensitive: false }],
+          enabled: true,
+          config: { ...PiDriver.defaultConfig(), binaryPath: "custom-pi" },
+        }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+        yield* instance.snapshotForCwd!("/token-pass");
+        const args = launches.find((launch) => launch.args.includes("--extension"))?.args;
+        assert.isDefined(args);
+        const file = String(args![args!.indexOf("--extension") + 1]);
+        const source = yield* (yield* FileSystem.FileSystem).readFileString(file);
+        assert.include(source, "vercel-ai-gateway");
+        assert.include(source, "auth.json");
+        assert.notInclude(source, "../../shared/");
+        assert.notInclude(args!.join(" "), "auth.json");
+      }),
+  );
+
   it.effect("keeps each workspace's skills and commands separate from the machine catalog", () =>
     Effect.gen(function* () {
       const { spawner, launches } = yield* makePiSpawner();
