@@ -321,6 +321,81 @@ describe("V2 environment commands", () => {
     }).pipe(Effect.provide(layerTestRandom)),
   );
 
+  it.effect("rechecks the unread steer and its run before requesting a targeted restart", () =>
+    Effect.gen(function* () {
+      const runId = RunId.make("run:steer");
+      const { item } = v2MessageRow("Now", 2);
+      if (item.type !== "user_message") throw new Error("Expected a user message");
+      const commands: OrchestrationV2Command[] = [];
+      for (const [status, read] of [
+        ["completed", false],
+        ["running", true],
+        ["running", false],
+      ] as const) {
+        const supervisor = yield* makeSupervisor({
+          commands,
+          projects: [],
+          projection: {
+            ...v2Projection,
+            runs: [
+              {
+                id: runId,
+                threadId: v2ThreadId,
+                ordinal: 1,
+                providerInstanceId: v2Projection.thread.providerInstanceId,
+                modelSelection: v2Projection.thread.modelSelection,
+                providerThreadId: null,
+                userMessageId: MessageId.make("original"),
+                rootNodeId: null,
+                activeAttemptId: null,
+                status,
+                requestedAt: v2Now,
+                startedAt: v2Now,
+                completedAt: null,
+                checkpointId: null,
+                contextHandoffId: null,
+              },
+            ],
+            turnItems: [
+              { ...item, runId, inputIntent: "steer", status: read ? "completed" : "pending" },
+              {
+                ...item,
+                runId,
+                ordinal: 3,
+                messageId: MessageId.make("next"),
+                inputIntent: "promoted_queued_to_steer",
+                status: "pending",
+              },
+            ],
+          },
+        });
+        yield* startThreadTurn({
+          commandId: CommandId.make("command-targeted-restart"),
+          threadId: v2ThreadId,
+          message: {
+            messageId: MessageId.make("retry"),
+            role: "user",
+            text: "Now",
+            attachments: [],
+          },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          dispatchMode: "restart",
+          restartSteer: { runId, messageIds: [item.messageId, MessageId.make("next")] },
+        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+        expect(commands.length).toBe(status === "running" && !read ? 1 : 0);
+      }
+      expect(commands.at(-1)).toMatchObject({
+        dispatchMode: {
+          type: "restart_active",
+          targetRunId: runId,
+          pendingSteerIds: [item.messageId, MessageId.make("next")],
+        },
+      });
+      expect(commands.at(-1)).not.toHaveProperty("deliveryIntent");
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
   it.effect("sends title seed and delivery intent without fetching the full projection", () =>
     Effect.gen(function* () {
       const commands: OrchestrationV2Command[] = [];

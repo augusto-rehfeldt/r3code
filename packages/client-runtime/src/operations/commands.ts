@@ -236,6 +236,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly bootstrap?: StartThreadBootstrap;
   readonly sourceProposedPlan?: { readonly threadId: ThreadId; readonly planId: PlanId };
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
+  /** Pin an unread steer to its original run instead of interrupting a newer turn. */
+  readonly restartSteer?: { readonly runId: RunId; readonly messageIds: ReadonlyArray<MessageId> };
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
@@ -1053,10 +1055,44 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
     );
   }
 
+  const steer = requestedMode === "restart" ? input.restartSteer : undefined;
+  if (steer) {
+    // The tray may be behind the host. Never restart from a stale row or replay it after reconnect.
+    const { runs, turnItems } = yield* getProjection(input.threadId);
+    const pending = turnItems.filter(
+      (item) =>
+        item.type === "user_message" &&
+        item.runId === steer.runId &&
+        item.status === "pending" &&
+        (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer"),
+    );
+    if (
+      !runs.some((run) => run.id === steer.runId && run.status === "running") ||
+      pending.length === 0 ||
+      pending.length !== steer.messageIds.length ||
+      pending.some(
+        (item, index) => item.type !== "user_message" || item.messageId !== steer.messageIds[index],
+      ) ||
+      turnItems.some(
+        (item) =>
+          item.runId === steer.runId &&
+          item.type === "run_interrupt_request" &&
+          item.status !== "cancelled",
+      )
+    ) {
+      return { sequence: 0 };
+    }
+  }
   const dispatchMode =
-    requestedMode === "queue"
-      ? ({ type: "queue_after_active" } as const)
-      : ({ type: "start_immediately" } as const);
+    steer !== undefined
+      ? ({
+          type: "restart_active",
+          targetRunId: steer.runId,
+          pendingSteerIds: steer.messageIds,
+        } as const)
+      : requestedMode === "queue"
+        ? ({ type: "queue_after_active" } as const)
+        : ({ type: "start_immediately" } as const);
   return yield* dispatchMessage(
     {
       type: "message.dispatch",
@@ -1077,10 +1113,12 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         ? {}
         : { sourcePlanRef: input.sourceProposedPlan }),
       ...(input.freshContext ? { freshContext: true } : {}),
-      ...(requestedMode !== "queue" ? { deliveryIntent: requestedMode } : {}),
+      ...(requestedMode !== "queue" && steer === undefined
+        ? { deliveryIntent: requestedMode }
+        : {}),
       dispatchMode,
     },
-    resend,
+    steer ? false : resend,
   );
 });
 

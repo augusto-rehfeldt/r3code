@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   workflow: null as unknown,
   commandResult: undefined as unknown,
   commandCalls: 0,
+  lastInput: undefined as unknown,
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/thread-workflows"), async (importOriginal) => ({
@@ -90,7 +91,8 @@ vi.mock(import("../../state/threads"), async (importOriginal) => {
 
 vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useAtomCommand: (() => async () => {
+  useAtomCommand: (() => async (value: unknown) => {
+    state.lastInput = value;
     state.commandCalls += 1;
     return state.commandResult;
   }) as never,
@@ -298,4 +300,122 @@ it("shows model mentions in a queued message as chips", async () => {
   await expect
     .element(page.getByText("model:codex/gpt-6.1", { exact: false }))
     .not.toBeInTheDocument();
+});
+
+it("reaches every waiting message by page without a scrolling tray", async () => {
+  setup();
+  const long = `${"A long queued follow up. ".repeat(80)}The very end`;
+  state.workflow = {
+    activeRun: { id: "run:active" },
+    canPromoteToSteer: true,
+    queuedRuns: ["Alpha", "Bravo", "Charlie", long].map((text, index) => ({
+      run: { id: RunId.make(`run:${index}`), userMessageId: `message:${index}` },
+      text,
+      attachments: [],
+      stopBlocksPromotion: false,
+    })),
+  };
+  const ref = createRef<QueuedRunsControlHandle>();
+  await using screen = await renderQueue({ ref });
+  const tray = screen.container.querySelector<HTMLElement>("[data-pending-tray]")!;
+  expect(getComputedStyle(tray).overflowY).toBe("visible");
+  expect(getComputedStyle(tray).maxHeight).toBe("none");
+
+  await expect.element(page.getByText("Alpha", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Charlie", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("The very end")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect.element(page.getByText("Alpha", { exact: true })).not.toBeInTheDocument();
+
+  const preview = tray.querySelector("p")!;
+  expect(preview.clientHeight / parseFloat(getComputedStyle(preview).lineHeight)).toBeCloseTo(4, 1);
+  expect(preview.scrollHeight).toBeGreaterThan(preview.clientHeight);
+
+  // A long message is read in full, a part at a time.
+  await page.getByRole("button", { name: "Show more" }).click();
+  const detail = () => tray.querySelector("p")!.textContent!;
+  let read = detail();
+  for (let part = 0; part < 10 && !read.endsWith("The very end"); part++) {
+    await page.getByRole("button", { name: "Next page" }).last().click();
+    read += detail();
+  }
+  expect(read).toBe(long);
+  await page.getByRole("button", { name: "Show less" }).click();
+  await expect.element(page.getByRole("button", { name: "Edit queued message" })).toBeVisible();
+});
+
+it("interrupts only the active turn for a confirmed pending steer and sends once", async () => {
+  setup();
+  const runId = RunId.make("run:active");
+  state.workflow = { activeRun: { id: runId, status: "running" }, queuedRuns: [] };
+  state.commandResult = { _tag: "Success", value: { sequence: 1 } };
+  const steer = {
+    id: "pending" as never,
+    role: "user",
+    text: "Please change direction",
+    attachments: [
+      { type: "image", id: "stored", name: "stored.png", mimeType: "image/png", sizeBytes: 42 },
+    ],
+    inputIntent: "steer",
+    runId,
+    createdAt: "2026-12-30T00:00:00Z",
+    updatedAt: "2026-12-30T00:00:00Z",
+    streaming: false,
+  } as const;
+  const action = page.getByRole("button", { name: /Interrupt.*Send now/ });
+  await using screen = await renderQueue({ pendingSteers: [steer], canOperateThread: false });
+  await expect.element(action).not.toBeInTheDocument();
+  await screen.rerender(
+    <QueuedRunsControl {...baseProps} pendingSteers={[{ ...steer, runId: null }]} />,
+  );
+  await expect.element(action).not.toBeInTheDocument();
+  await screen.rerender(
+    <QueuedRunsControl
+      {...baseProps}
+      pendingSteers={[steer, { ...steer, id: "other" as never, runId: null }]}
+    />,
+  );
+  await expect.element(action).not.toBeInTheDocument();
+  const batch = [
+    steer,
+    ...[2, 3, 4].map((n) => ({
+      ...steer,
+      id: `pending-${n}` as never,
+      text: `More ${n}`,
+      attachments: [],
+    })),
+  ];
+  await screen.rerender(<QueuedRunsControl {...baseProps} pendingSteers={batch} />);
+  await page.getByRole("button", { name: "Next page" }).click();
+  const sendAll = page.getByRole("button", { name: /Interrupt.*Send all.*4/ });
+  await expect.element(sendAll).toBeVisible();
+  await sendAll.click();
+  await expect.element(sendAll).toBeDisabled();
+  expect(state.commandCalls).toBe(1);
+  expect(state.lastInput).toMatchObject({
+    input: {
+      dispatchMode: "restart",
+      restartSteer: { runId, messageIds: batch.map((message) => message.id) },
+      message: {
+        text: "Please change direction\n\nMore 2\n\nMore 3\n\nMore 4",
+        attachments: steer.attachments,
+      },
+    },
+  });
+  setup();
+  state.workflow = { activeRun: { id: runId, status: "running" }, queuedRuns: [] };
+  state.commandResult = { _tag: "Success", value: { sequence: 1 } };
+  await screen.rerender(<QueuedRunsControl key="single" {...baseProps} pendingSteers={[steer]} />);
+  await action.click();
+  await expect.element(action).toBeDisabled();
+  expect(state.commandCalls).toBe(1);
+  expect(state.lastInput).toMatchObject({
+    environmentId: baseProps.environmentId,
+    input: {
+      threadId: baseProps.threadId,
+      dispatchMode: "restart",
+      restartSteer: { runId, messageIds: [steer.id] },
+      message: { role: "user", text: steer.text, attachments: steer.attachments },
+    },
+  });
 });

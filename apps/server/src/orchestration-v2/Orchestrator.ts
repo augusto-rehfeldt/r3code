@@ -9828,6 +9828,48 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         projection.providerTurns.filter((candidate) => candidate.nodeId === target?.rootNodeId),
         target?.activeAttemptId,
       );
+      // Validate the entire batch under the thread lock, before a late restart can become a new turn.
+      if (dispatchMode.type === "restart_active" && dispatchMode.pendingSteerIds) {
+        const expected = dispatchMode.pendingSteerIds;
+        const { turnItems } = yield* projectionStore
+          .getThreadRecords(command.threadId, ["turnItems"], {
+            turnItemRunIds: [targetRunId],
+            turnItemTypes: ["user_message"],
+            turnItemStatuses: ["pending"],
+          })
+          .pipe(mapDispatchError(command));
+        const unread = turnItems.filter(isUnreadSteer);
+        if (
+          target?.status !== "running" ||
+          turn?.status !== "running" ||
+          expected.length === 0 ||
+          unread.length !== expected.length ||
+          unread.some(
+            (item, index) => item.type !== "user_message" || item.messageId !== expected[index],
+          ) ||
+          (yield* stopReachedRun(command, command.threadId, targetRunId))
+        ) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "The pending messages changed. Check the thread before interrupting.",
+          });
+        }
+        // The replacement owns delivery. Late provider receipts must not requeue the originals.
+        const now = yield* DateTime.now;
+        const emitEvent = emit(events, command);
+        for (const item of unread) {
+          yield* emitEvent({
+            type: "turn-item.updated",
+            threadId: command.threadId,
+            runId: targetRunId,
+            ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+            providerInstanceId: target.providerInstanceId,
+            occurredAt: now,
+            payload: { ...item, status: "cancelled" as const, completedAt: now, updatedAt: now },
+          });
+        }
+      }
       // The client may still show a running turn while its completion is being
       // projected. Preserve the submission as a new turn when steering is too late.
       if (

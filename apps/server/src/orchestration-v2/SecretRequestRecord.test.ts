@@ -55,6 +55,7 @@ const adapter = {
         updatedAt: now,
         lastError: null,
       },
+      reportsSteerAcceptance: true,
       events: Stream.never,
     } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime),
 } as ProviderAdapter.ProviderAdapter["Service"];
@@ -468,6 +469,33 @@ it.effect(
       // Interrupt-restart steer dismisses pending cards before the worker runs.
       const restartCard = TurnItemId.make("turn-item:secret:restart");
       yield* seeded.record("open:restart", seeded.rootNodeId, restartCard);
+      const stale = yield* Effect.exit(
+        orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("stale-steer-batch"),
+          threadId: seeded.threadId,
+          messageId: MessageId.make("message:stale-batch"),
+          text: "This steer was already read",
+          attachments: [],
+          dispatchMode: {
+            type: "restart_active",
+            targetRunId: seeded.runId,
+            pendingSteerIds: [MessageId.make("already-read")],
+          },
+          createdBy: "user",
+          creationSource: "web",
+        }),
+      );
+      assert.equal(stale._tag, "Failure");
+      const pending = Effect.map(orchestrator.getThreadProjection(seeded.threadId), (thread) =>
+        thread.turnItems.flatMap((item) =>
+          item.type === "user_message" && item.status === "pending" && item.runId === seeded.runId
+            ? [item.messageId]
+            : [],
+        ),
+      );
+      const pendingSteerIds = yield* pending;
+      assert.isAtLeast(pendingSteerIds.length, 2);
       yield* orchestrator.dispatch({
         type: "message.dispatch",
         commandId: CommandId.make("restart-steer"),
@@ -475,11 +503,12 @@ it.effect(
         messageId: MessageId.make("message:restart-steer"),
         text: "start over with google",
         attachments: [],
-        dispatchMode: { type: "restart_active", targetRunId: seeded.runId },
+        dispatchMode: { type: "restart_active", targetRunId: seeded.runId, pendingSteerIds },
         createdBy: "user",
         creationSource: "web",
       });
       assert.equal((yield* seeded.readCard(restartCard))?.secretStatus, "cancelled");
+      assert.deepEqual(yield* pending, []);
 
       // `run.interrupt` (Stop or interrupt-then-queue restart) also dismisses pending cards.
       const interrupted = yield* seedRunningTurn("secret-interrupt-dismiss");

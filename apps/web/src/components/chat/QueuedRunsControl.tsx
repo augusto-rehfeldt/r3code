@@ -7,6 +7,7 @@ import {
 import {
   deriveThreadQueueWorkflowState,
   queuedRunMoves,
+  runStopRequested,
 } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   assistantCitationsToPlainText,
@@ -29,16 +30,20 @@ import {
   ArrowUpIcon,
   CalendarClockIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ChevronUpIcon,
   Clock3Icon,
+  Maximize2Icon,
   MessagesSquareIcon,
+  Minimize2Icon,
   PencilIcon,
   XIcon,
 } from "lucide-react";
 import * as DateTime from "effect/DateTime";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { threadEnvironment } from "../../state/threads";
@@ -47,7 +52,7 @@ import { useThreadTitle } from "../../state/threadTitles";
 import { messageSenderReference, threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isImageAttachment, type ChatImageAttachment, type ChatMessage } from "../../types";
-import { cn } from "~/lib/utils";
+import { cn, newMessageId } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { trimMessageText } from "@t3tools/shared/model";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
@@ -71,8 +76,10 @@ export interface EditQueuedRunRequest {
   readonly attachments: ReadonlyArray<ContractChatAttachment>;
 }
 
-// A longer queue shows its first messages and a button that shows the rest.
-const QUEUE_VISIBLE_ROWS = 3;
+// The tray never scrolls: waiting messages and long texts are read a page at a time.
+const TRAY_PAGE_ROWS = 3;
+const TEXT_PAGE_CHARS = 500;
+const TEXT_PAGE_LINES = 6;
 export interface QueuedRunsControlHandle {
   steerNext: (repeat: boolean) => boolean;
   editLatest: (repeat: boolean) => boolean;
@@ -114,12 +121,13 @@ export function QueuedRunsControl({
   const projection = useQuietThreadProjection(
     scopeThreadRef(props.environmentId, props.threadId),
   )?.projection;
+  const restart = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
+  const [restartedIds, setRestartedIds] = useState<ReadonlyArray<MessageId>>([]);
   const promote = useAtomCommand(threadEnvironment.promoteQueuedRun);
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue);
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun);
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun);
-  const [showAll, setShowAll] = useState(false);
-  const queueListId = useId();
+  const [page, setPage] = useState(0);
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
   const steerInFlightRef = useRef(false);
   // Run-only acknowledgements can resurrect pending rows after cancellation or startup.
@@ -185,6 +193,78 @@ export function QueuedRunsControl({
     })),
   ];
 
+  // Interrupting drops unread steers, including those on other tray pages.
+  const restartable =
+    props.canOperateThread &&
+    !props.workspaceMissing &&
+    projection &&
+    activeRun?.status === "running" &&
+    steers.length > 0 &&
+    !runStopRequested(projection, activeRun.id) &&
+    steers.every(
+      (message) =>
+        message.runId === activeRun.id &&
+        !message.context?.guest &&
+        !message.senderThreadId &&
+        !message.scheduledTaskId,
+    );
+  const alreadySent = steers.some((message) => restartedIds.includes(message.id));
+
+  const restartWithSteers = async () => {
+    if (!restartable || !projection || !activeRun || steerInFlightRef.current || alreadySent)
+      return;
+    const messageIds = steers.map((message) => message.id);
+    const contexts = steers.flatMap((message) => message.context ?? []);
+    const context = contexts.at(-1);
+    const records = contexts.flatMap((value) => value.records);
+    const attachments = steers.flatMap((message) => message.attachments ?? []);
+    const text = steers
+      .map((message) => message.text)
+      .filter((value) => !isAttachmentOnlyBootstrapPrompt(value))
+      .join("\n\n");
+    steerInFlightRef.current = true;
+    setBusyRunId(activeRun.id);
+    const result = await restart({
+      environmentId: props.environmentId,
+      input: {
+        threadId: props.threadId,
+        runtimeMode: projection.thread.runtimeMode,
+        interactionMode: projection.thread.interactionMode,
+        dispatchMode: "restart",
+        restartSteer: { runId: activeRun.id, messageIds },
+        message: {
+          messageId: newMessageId(),
+          role: "user",
+          text: text || steers[0]!.text,
+          attachments: [...new Map(attachments.map((file) => [file.id, file])).values()],
+          ...(context
+            ? {
+                context: {
+                  ...context,
+                  records: [
+                    ...new Map(records.map((record) => [record.contextId, record])).values(),
+                  ],
+                },
+              }
+            : {}),
+        },
+      },
+    });
+    steerInFlightRef.current = false;
+    setBusyRunId(null);
+    if (result._tag === "Success") {
+      if (result.value.sequence !== 0) setRestartedIds(messageIds);
+    } else if (!isAtomCommandInterrupted(result)) {
+      toastManager.add({
+        type: "error",
+        title: messages(msg("Could not send queued message")),
+        description:
+          errorDisplayMessage(squashAtomCommandFailure(result), messages) ??
+          messages(msg("An error occurred.")),
+      });
+    }
+  };
+
   const sendQueuedMessage = async (queuedRunId: RunId) => {
     const startsOwnTurn = queued.some(
       (entry) => entry.run.id === queuedRunId && entry.startsOwnTurn,
@@ -247,7 +327,7 @@ export function QueuedRunsControl({
         return false;
       }
       if (!repeat) {
-        setShowAll(true);
+        setPage(Math.floor((steers.length + items.length - 1) / TRAY_PAGE_ROWS));
         props.onEditQueuedRun({
           runId: latest.run.id,
           messageId: latest.run.userMessageId,
@@ -270,11 +350,17 @@ export function QueuedRunsControl({
     setBusyRunId(null);
   };
 
-  const collapsible = items.length > QUEUE_VISIBLE_ROWS;
-  const visibleItems = collapsible && !showAll ? items.slice(0, QUEUE_VISIBLE_ROWS - 1) : items;
+  const pageCount = Math.ceil((steers.length + items.length) / TRAY_PAGE_ROWS);
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageStart = currentPage * TRAY_PAGE_ROWS;
+  const pageEnd = pageStart + TRAY_PAGE_ROWS;
+  const visibleSteers = steers.slice(pageStart, pageEnd);
+  const queueStart = Math.max(0, pageStart - steers.length);
+  const visibleItems = items.slice(queueStart, Math.max(0, pageEnd - steers.length));
 
-  const move = async (runId: RunId, beforeRunId: RunId | null, expand: boolean) => {
-    if (expand) setShowAll(true);
+  const move = async (runId: RunId, beforeRunId: RunId | null, toIndex: number) => {
+    // Follow the moved message onto its new page.
+    setPage(Math.floor((steers.length + toIndex) / TRAY_PAGE_ROWS));
     setBusyRunId(runId);
     const result = await reorder({
       environmentId: props.environmentId,
@@ -301,19 +387,11 @@ export function QueuedRunsControl({
         },
       )}`}
       data-thread-queue="true"
-      className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2"
+      className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col"
     >
-      <span className="text-xs font-medium text-muted-foreground" aria-live="polite">
-        {gt`${plural(
-          { count: items.length },
-          {
-            one: part`${{ count: items.length }} queued`,
-            other: part`${{ count: items.length }} queued`,
-          },
-        )}`}
-      </span>
-      <ol className="flex flex-col items-end gap-1.5" id={queueListId}>
-        {visibleItems.map((item, position) => {
+      <ol className="flex flex-col gap-1">
+        {visibleItems.map((item, pageIndex) => {
+          const position = queueStart + pageIndex;
           const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
             ? ""
             : trimMessageText(
@@ -321,7 +399,6 @@ export function QueuedRunsControl({
                   replaceComposerContextReferences(item.text, (reference) => reference.label),
                 ),
               );
-          const lastCollapsedRow = collapsible && !showAll && position === visibleItems.length - 1;
           const isEditing = item.runId !== null && item.runId === props.editingRunId;
           // The server decides on the agent's text, and a goal command can stop the turn.
           const sentText = {
@@ -336,9 +413,9 @@ export function QueuedRunsControl({
               aria-posinset={position + 1}
               aria-setsize={items.length}
               aria-current={isEditing ? "true" : undefined}
-              className="group/queued relative flex w-full flex-col items-end gap-0.5 ps-6"
+              className="group/queued relative flex w-full flex-col rounded-lg bg-muted/40 py-1 pe-1 ps-7"
             >
-              <span className="absolute start-0 top-0.5 flex size-5 items-center justify-center rounded-full bg-muted text-2xs tabular-nums text-muted-foreground">
+              <span className="absolute start-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-muted text-2xs tabular-nums text-muted-foreground">
                 {position + 1}
               </span>
               <QueuedMessage
@@ -371,7 +448,7 @@ export function QueuedRunsControl({
                                 void move(
                                   item.runId,
                                   beforeRunId,
-                                  id === "moveDown" && lastCollapsedRow,
+                                  position + (id === "moveUp" ? -1 : 1),
                                 );
                               }}
                             />
@@ -520,54 +597,63 @@ export function QueuedRunsControl({
           );
         })}
       </ol>
-      {collapsible ? (
-        <div className="self-end pe-1 text-xs pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5">
-          <InlineButton
-            tone="muted"
-            aria-expanded={showAll}
-            aria-controls={queueListId}
-            // Keep the composer focused; keyboard activation still works.
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => setShowAll((value) => !value)}
-          >
-            {showAll
-              ? gt`Show fewer`
-              : gt`${plural(
-                  { count: items.length },
-                  {
-                    one: part`Show all ${{ count: items.length }} queued`,
-                    other: part`Show all ${{ count: items.length }} queued`,
-                  },
-                )}`}
-            <ChevronDownIcon
-              aria-hidden
-              className={cn(
-                "size-3.5 transition-transform duration-150 motion-reduce:transition-none",
-                showAll && "rotate-180",
-              )}
-            />
-          </InlineButton>
-        </div>
-      ) : null}
     </section>
   );
 
   return (
     <div
       data-pending-tray
-      className="mb-1.5 max-h-[min(26dvh,14rem)] space-y-2 overflow-y-auto overscroll-contain scrollbar-gutter-both rounded-xl border border-border/70 bg-background px-3 py-2"
+      className="mb-1.5 space-y-1.5 rounded-xl border border-border/70 bg-background p-1.5"
     >
-      {steers.map((message) => (
+      {items.length > 0 || pageCount > 1 ? (
+        <div className="flex items-center justify-between gap-2 px-1.5">
+          <span className="text-xs font-medium text-muted-foreground" aria-live="polite">
+            {items.length > 0
+              ? gt`${plural(
+                  { count: items.length },
+                  {
+                    one: part`${{ count: items.length }} queued`,
+                    other: part`${{ count: items.length }} queued`,
+                  },
+                )}`
+              : null}
+          </span>
+          {pageCount > 1 ? (
+            <Pager page={currentPage} pageCount={pageCount} onPageChange={setPage} />
+          ) : null}
+        </div>
+      ) : null}
+      {visibleSteers.map((message) => (
         <div
           key={message.id}
-          className="group/queued flex flex-col items-start gap-1 border-s-2 border-info/60 ps-2"
+          className="group/queued flex flex-col items-start rounded-lg border-s-2 border-info/60 bg-info/5 px-2 py-1.5"
         >
-          <span
-            className="text-xs text-muted-foreground"
-            data-user-message-intent={message.inputIntent}
-          >
-            {gt`Steer · waiting to be read`}
-          </span>
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-2 px-1">
+            <span
+              className="text-xs font-medium text-info-foreground"
+              data-user-message-intent={message.inputIntent}
+            >
+              {gt`Steer · waiting to be read`}
+            </span>
+            {restartable && message === visibleSteers[0] ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busyRunId !== null || alreadySent}
+                onClick={() => void restartWithSteers()}
+              >
+                <ArrowUpIcon />
+                <T>Interrupt</T> ·{" "}
+                {steers.length > 1 ? (
+                  <>
+                    <T>Send all</T> ({steers.length})
+                  </>
+                ) : (
+                  <T>Send now</T>
+                )}
+              </Button>
+            ) : null}
+          </div>
           <QueuedMessage
             environmentId={props.environmentId}
             message={message}
@@ -601,9 +687,59 @@ export function QueuedRunsControl({
 
 type QueuedRunMessage = NonNullable<ThreadQueueProjection["messages"][number]>;
 
+function textPageBounds(text: string, chips: ReadonlyArray<{ start: number; end: number }>) {
+  const bounds = [0];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + TEXT_PAGE_CHARS, text.length);
+    let lines = 0;
+    for (let i = text.indexOf("\n", start); i !== -1 && i < end; i = text.indexOf("\n", i + 1)) {
+      if (++lines === TEXT_PAGE_LINES) end = i + 1;
+    }
+    if (end < text.length && lines < TEXT_PAGE_LINES) {
+      const wordEnd = text.lastIndexOf(" ", end - 1) + 1;
+      if (wordEnd > start) end = wordEnd;
+    }
+    const split = chips.find((chip) => chip.start < end && chip.end > end);
+    if (split) end = split.start > start ? split.start : split.end;
+    bounds.push(end);
+    start = end;
+  }
+  return bounds.length > 1 ? bounds : [0, 0];
+}
+
+function Pager(props: {
+  readonly page: number;
+  readonly pageCount: number;
+  readonly onPageChange: (page: number) => void;
+}) {
+  const gt = useGT();
+  return (
+    <span className="flex items-center justify-end gap-1 text-xs tabular-nums text-muted-foreground">
+      {([-1, 1] as const).map((step) => (
+        <Button
+          key={step}
+          size="icon-xs"
+          variant="ghost-muted"
+          className={step === -1 ? "-order-1" : "order-1"}
+          aria-label={step === -1 ? gt`Previous page` : gt`Next page`}
+          disabled={props.page + step < 0 || props.page + step >= props.pageCount}
+          // Keep the composer focused; keyboard activation still works.
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => props.onPageChange(props.page + step)}
+        >
+          {step === -1 ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+        </Button>
+      ))}
+      {props.page + 1} / {props.pageCount}
+    </span>
+  );
+}
+
 function QueuedMessageText(props: {
   readonly text: string;
   readonly environmentId: EnvironmentId;
+  readonly expanded: boolean;
 }) {
   const { text } = props;
   const chips: Array<{ start: number; end: number; node: ReactNode }> = [];
@@ -625,19 +761,33 @@ function QueuedMessageText(props: {
       ),
     });
   }
+  const [page, setPage] = useState(0);
+  const sorted = chips.toSorted((left, right) => left.start - right.start);
+  const bounds = props.expanded ? textPageBounds(text, sorted) : [0, text.length];
+  const pageCount = bounds.length - 1;
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageEnd = bounds[currentPage + 1]!;
   const parts: ReactNode[] = [];
-  let cursor = 0;
-  for (const chip of chips.toSorted((left, right) => left.start - right.start)) {
-    if (chip.start < cursor) continue;
+  let cursor = bounds[currentPage]!;
+  for (const chip of sorted) {
+    if (chip.start < cursor || chip.start >= pageEnd) continue;
     parts.push(text.slice(cursor, chip.start), chip.node);
     cursor = chip.end;
   }
-  parts.push(text.slice(cursor));
+  parts.push(text.slice(cursor, pageEnd));
   const prose = parts.filter((part) => typeof part === "string").join(" ");
   return (
-    <p className="whitespace-pre-wrap wrap-anywhere" dir={markdownProseDirection(prose)}>
-      {parts}
-    </p>
+    <div className="min-w-0 flex-1">
+      <p
+        className={cn("whitespace-pre-wrap wrap-anywhere", !props.expanded && "line-clamp-4")}
+        dir={markdownProseDirection(prose)}
+      >
+        {parts}
+      </p>
+      {pageCount > 1 ? (
+        <Pager page={currentPage} pageCount={pageCount} onPageChange={setPage} />
+      ) : null}
+    </div>
   );
 }
 
@@ -685,6 +835,8 @@ function QueuedMessage(props: {
           }
         : null;
   const bodyVisible = fold === null || expanded;
+  // A folded header already has its own toggle.
+  const collapsed = fold === null && !expanded;
 
   return (
     <>
@@ -696,102 +848,122 @@ function QueuedMessage(props: {
       {presentation?.guestName === undefined ? null : (
         <GuestMessageName name={presentation.guestName} />
       )}
-      <div
-        className={cn(
-          "flex min-w-0 w-full flex-col rounded-lg text-sm",
-          props.isEditing
-            ? "bg-muted text-foreground"
-            : attribution === "guest"
-              ? "border-s-2 border-guest/50 text-muted-foreground"
-              : "text-foreground",
-          fold === null && "px-1 py-0.5",
-        )}
-      >
-        {fold ? (
-          <FoldedMessageHeader
-            icon={fold.icon}
-            label={fold.label}
-            fitLabel={fold.fitLabel}
-            summary={fold.summary}
-            expanded={expanded}
-            onToggle={() => setExpanded((value) => !value)}
-            onOpenLabel={
-              senderRef === null
-                ? undefined
-                : () => props.onOpenThread(senderRef.threadId, senderRef.environmentId)
-            }
-          />
-        ) : null}
-        {bodyVisible ? (
-          <div
-            className={cn(
-              "flex flex-col gap-2",
-              fold !== null && "max-h-96 overflow-auto px-3 pb-2",
-            )}
-          >
-            {props.thumbnails.length > 0 ? (
-              <span className="flex flex-wrap items-center gap-1">
-                {props.thumbnails.map((thumbnail) => (
-                  <button
-                    key={thumbnail.id}
-                    type="button"
-                    aria-label={gt`Preview ${{ name: thumbnail.name }}`}
-                    disabled={!thumbnail.previewUrl}
-                    className="size-8 overflow-hidden rounded-md border border-border/70 bg-background enabled:cursor-zoom-in"
-                    onPointerDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      const preview = buildExpandedImagePreview(props.thumbnails, thumbnail.id);
-                      if (preview) props.onImageExpand(preview);
-                    }}
-                  >
-                    {thumbnail.previewUrl ? (
-                      <img
-                        src={thumbnail.previewUrl}
-                        alt={thumbnail.name}
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <span aria-label={thumbnail.name} className="block size-full bg-muted/60" />
-                    )}
-                  </button>
-                ))}
-              </span>
-            ) : null}
-            {/* In full, like a sent turn: a queued message is read before it is sent. */}
-            {props.previewText ? (
-              <QueuedMessageText text={props.previewText} environmentId={props.environmentId} />
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-      <div className="flex items-center gap-0.5 pe-1 text-xs text-muted-foreground">
-        {props.message ? (
-          <span className="me-1 flex items-center gap-2 px-1">
-            {scheduledTaskId ? (
-              <InlineButton
-                tone="muted"
-                render={
-                  <Link
-                    to="/settings/scheduled-tasks"
-                    search={{ environmentId: props.environmentId, taskId: scheduledTaskId }}
-                  />
-                }
-              >
-                <T>Open automation</T>
-              </InlineButton>
-            ) : null}
-            <TimelineRowTimestamp
-              createdAt={
-                typeof props.message.createdAt === "string"
-                  ? props.message.createdAt
-                  : DateTime.formatIso(props.message.createdAt)
+      <div className="flex w-full min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col rounded-lg text-sm",
+            collapsed ? "basis-72" : "basis-full",
+            props.isEditing
+              ? "bg-muted text-foreground"
+              : attribution === "guest"
+                ? "border-s-2 border-guest/50 text-muted-foreground"
+                : "text-foreground",
+            fold === null && "px-1 py-0.5",
+          )}
+        >
+          {fold ? (
+            <FoldedMessageHeader
+              icon={fold.icon}
+              label={fold.label}
+              fitLabel={fold.fitLabel}
+              summary={fold.summary}
+              expanded={expanded}
+              onToggle={() => setExpanded((value) => !value)}
+              onOpenLabel={
+                senderRef === null
+                  ? undefined
+                  : () => props.onOpenThread(senderRef.threadId, senderRef.environmentId)
               }
-              timestampFormat={props.timestampFormat}
-              alwaysVisible
             />
-          </span>
-        ) : null}
-        {props.children}
+          ) : null}
+          {bodyVisible ? (
+            <div
+              className={cn(
+                "flex gap-2",
+                collapsed ? "items-start" : "flex-col",
+                fold !== null && "px-3 pb-2",
+              )}
+            >
+              {props.thumbnails.length > 0 ? (
+                <span className="flex flex-wrap items-center gap-1">
+                  {props.thumbnails.map((thumbnail) => (
+                    <button
+                      key={thumbnail.id}
+                      type="button"
+                      aria-label={gt`Preview ${{ name: thumbnail.name }}`}
+                      disabled={!thumbnail.previewUrl}
+                      className="size-8 overflow-hidden rounded-md border border-border/70 bg-background enabled:cursor-zoom-in"
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        const preview = buildExpandedImagePreview(props.thumbnails, thumbnail.id);
+                        if (preview) props.onImageExpand(preview);
+                      }}
+                    >
+                      {thumbnail.previewUrl ? (
+                        <img
+                          src={thumbnail.previewUrl}
+                          alt={thumbnail.name}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <span aria-label={thumbnail.name} className="block size-full bg-muted/60" />
+                      )}
+                    </button>
+                  ))}
+                </span>
+              ) : null}
+              {/* Readable in full before it is sent. */}
+              {props.previewText ? (
+                <QueuedMessageText
+                  text={props.previewText}
+                  environmentId={props.environmentId}
+                  expanded={!collapsed}
+                />
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        <div className="ms-auto flex flex-wrap items-center justify-end gap-0.5 text-xs text-muted-foreground">
+          {props.message ? (
+            <span className="me-1 flex items-center gap-2 px-1">
+              {scheduledTaskId ? (
+                <InlineButton
+                  tone="muted"
+                  render={
+                    <Link
+                      to="/settings/scheduled-tasks"
+                      search={{ environmentId: props.environmentId, taskId: scheduledTaskId }}
+                    />
+                  }
+                >
+                  <T>Open automation</T>
+                </InlineButton>
+              ) : null}
+              <TimelineRowTimestamp
+                createdAt={
+                  typeof props.message.createdAt === "string"
+                    ? props.message.createdAt
+                    : DateTime.formatIso(props.message.createdAt)
+                }
+                timestampFormat={props.timestampFormat}
+                alwaysVisible
+              />
+            </span>
+          ) : null}
+          {fold === null && props.previewText ? (
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              aria-label={expanded ? gt`Show less` : gt`Show more`}
+              aria-expanded={expanded}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
+            </Button>
+          ) : null}
+          {props.children}
+        </div>
       </div>
     </>
   );
