@@ -3,6 +3,9 @@
 # base of each channel (nightly: the latest pingdotgg/t3code nightly tag;
 # stable: pingdotgg/t3code main). One branch per line; # starts a comment.
 # Keep each branch rebased on upstream main so it merges cleanly.
+# Merge the reconciled baseline before newer feature commits. Unprefixed entries apply to both channels.
+nightly:integration/r3-20261230
+stable:release/r3-activity-stable
 feat/r3-packaging
 feat/provider-usage-bar
 feat/waiting-shelf

@@ -59,6 +59,10 @@ plan() {
     line="${line%%#*}"
     line="$(echo "$line" | xargs)"
     [[ -n "$line" ]] || continue
+    case "$line" in
+      "$channel":*) line="${line#*:}" ;;
+      nightly:*|stable:*) continue ;;
+    esac
     sha="$(git ls-remote "$FORK_URL" "refs/heads/${line}" | cut -f1)"
     [[ -n "$sha" ]] || die "branch '${line}' is listed in r3-branches.txt but not on ${FORK}"
     branches+="${line}=${sha} "

@@ -162,7 +162,9 @@ merges the branches in `r3-branches.txt` in order, applies the R3 branding, and 
 Windows installer and the CLI archives. A channel publishes nothing when upstream has not moved
 and no branch changed, or when a branch no longer merges cleanly.
 
-To add a feature to every build, keep its branch rebased on upstream `main` and add it to
+The `nightly:` and `stable:` entries carry the channel’s merged R3 baseline, including the
+activity strip. Advance those branches when resolving upstream conflicts. Unprefixed branches
+apply to both channels. To add a feature to every build, keep its branch rebased on upstream `main` and add it to
 `r3-branches.txt`.
 
 ## Documentation
