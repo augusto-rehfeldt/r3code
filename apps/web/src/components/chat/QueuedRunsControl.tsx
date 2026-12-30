@@ -1,5 +1,5 @@
 import { selectMessageImageResources } from "../../session-logic";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -129,8 +129,15 @@ export function QueuedRunsControl({
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun);
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun);
   const [page, setPage] = useState(0);
-  const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
-  const steerInFlightRef = useRef(false);
+  const threadKey = scopedThreadKey(props);
+  const pendingRef = useRef(new Map<string, RunId>());
+  const [pending, setPending] = useState<ReadonlyMap<string, RunId>>(() => new Map());
+  const busyRunId = pending.get(threadKey) ?? null;
+  const setBusyRunId = (runId: RunId | null) => {
+    if (runId === null) pendingRef.current.delete(threadKey);
+    else pendingRef.current.set(threadKey, runId);
+    setPending(new Map(pendingRef.current));
+  };
   // Run-only acknowledgements can resurrect pending rows after cancellation or startup.
   const acknowledgedMessageIds = new Set((projection?.messages ?? []).map((message) => message.id));
   const workflow = projection ? deriveThreadQueueWorkflowState(projection, messages) : null;
@@ -212,7 +219,13 @@ export function QueuedRunsControl({
   const alreadySent = steers.some((message) => restartedIds.includes(message.id));
 
   const restartWithSteers = async (selected?: ChatMessage) => {
-    if (!restartable || !projection || !activeRun || steerInFlightRef.current || alreadySent)
+    if (
+      !restartable ||
+      !projection ||
+      !activeRun ||
+      pendingRef.current.has(threadKey) ||
+      alreadySent
+    )
       return;
     const messageIds = steers.map((message) => message.id);
     const batch = selected ? [selected] : steers;
@@ -224,7 +237,6 @@ export function QueuedRunsControl({
       .map((message) => message.text)
       .filter((value) => !isAttachmentOnlyBootstrapPrompt(value))
       .join("\n\n");
-    steerInFlightRef.current = true;
     setBusyRunId(activeRun.id);
     const result = await restart({
       environmentId: props.environmentId,
@@ -256,7 +268,6 @@ export function QueuedRunsControl({
         },
       },
     });
-    steerInFlightRef.current = false;
     setBusyRunId(null);
     if (result._tag === "Success") {
       if (result.value.sequence !== 0) setRestartedIds(messageIds);
@@ -275,8 +286,7 @@ export function QueuedRunsControl({
     const startsOwnTurn = queued.some(
       (entry) => entry.run.id === queuedRunId && entry.startsOwnTurn,
     );
-    if (!canSendRun(startsOwnTurn) || steerInFlightRef.current) return;
-    steerInFlightRef.current = true;
+    if (!canSendRun(startsOwnTurn) || pendingRef.current.has(threadKey)) return;
     setBusyRunId(queuedRunId);
     const result = workflow?.canSendNow
       ? await resume({
@@ -289,7 +299,6 @@ export function QueuedRunsControl({
             input: { threadId: props.threadId, queuedRunId, targetRunId: activeRun.id },
           })
         : null;
-    steerInFlightRef.current = false;
     setBusyRunId(null);
     if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);

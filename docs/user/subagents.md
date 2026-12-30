@@ -1,15 +1,18 @@
 # Subagents and delegation
 
-T3 Code supports running parallel agents—either spawned natively by a provider or delegated through T3 Code's orchestration tools—so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
+For parallel edits, ask the agent to delegate each task in a separate Git worktree. **Uncommitted edits stay behind.** Without isolation, agents can edit the same files.
 
-## Two kinds of subagents
+- **Same machine**. The worktree starts at the parent thread's commit. Commit any required edits first.
+- **[Linked machine](./remote-access.md#link-another-environment)**. The worktree uses the target project's remote default branch when available. If it needs changes from your feature branch, give the agent a patch or a commit it can fetch.
 
-| Type                         | How it starts                                                                                                                                                        | Interactive?                                | Where approvals go                                       |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- |
-| **T3-delegated subagent**    | Agent calls `delegate_task` (supports choosing another provider/model, an isolated git worktree, or a [linked machine](./remote-access.md#link-another-environment)) | Yes—has its own composer                    | In the child thread (and surfaced via parent)            |
-| **Provider-native subagent** | Spawned internally by Claude, Codex, Grok Build, GitHub Copilot, Antigravity, fx, or Pi                                                                              | Read-only—message the parent thread instead | Bubbles up to the parent thread with the subagent's name |
+Use `@` to suggest another model. A delegated agent can't exceed the parent's [permissions](./permission-modes.md).
 
-> Tip: Type `@` and part of a model name (such as `@opus` or `@opus:opencode`) in your prompt to tell the agent which model to delegate to without changing the current thread's model.
+Expand the work duration or tap the mobile agent count. Open a delegated thread to send instructions or approve work. Provider-native agents are read-only here. Message their parent instead.
+
+Stopping the parent also stops delegated work. Finish or cancel it before archiving. Ask the parent to [watch PRs](./source-control.md#linked-pull-requests-and-watching).
+
+- **Subagent list and tabs**: On web and desktop, a thread's subagents are listed above the composer; click the summary to expand the list. Clicking a subagent opens it in a tab to the right of its parent, above the chat, like a browser tab. Close a tab with its **×** or a middle-click. A dot on a tab's icon shows the subagent is working, waiting, or needs you. Subagents never open in the side panel; side chats follow **Settings → Chat → Open side chats in**.
+- **Fewer status updates**: Turn on **Settings → Labs → Fold background updates** on each device to fold short subagent and pull request updates once a newer reply replaces them. Answers to your messages and longer updates stay in view.
 
 ## Route workers by difficulty
 
@@ -30,15 +33,3 @@ In chat, open the model picker to choose the lead. Use **Workers** in its footer
 For example, select Antigravity’s **Orchestrator (Neon)** as lead, choose **Fast**, and pin Helium for easy and medium work. Ask the lead to split two routine fixes between workers. Name a model with `@` to override a pin for a task.
 
 The mode applies to new chat turns. Existing workers keep their assignments. The lead decides when to delegate, estimates difficulty and requests a route. R3 selects an eligible model for each routed local delegation. Native swarms and linked-machine tasks use their own model selection. Presets use fixed preferences and do not track live prices or remaining quotas.
-
-## Follow and manage subagents
-
-- Expand the work duration and select a subagent to see its timeline. Use **Show more** to reveal the remaining agents in place and **Show less** to shorten the list. On mobile, tap the agent count beside the collapsed duration to open **Agents**.
-- **Subagent list and tabs**: On web and desktop, a thread's subagents are listed above the composer; click the summary to expand the list. Clicking a subagent opens it in a tab to the right of its parent, above the chat, like a browser tab. Close a tab with its **×** or a middle-click. A dot on a tab's icon shows the subagent is working, waiting, or needs you. Subagents never open in the side panel; side chats follow **Settings → Chat → Open side chats in**.
-- **Fewer status updates**: Turn on **Settings → Labs → Fold background updates** on each device to fold short subagent and pull request updates once a newer reply replaces them. Answers to your messages and longer updates stay in view.
-- **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
-- **Deleting**: On web and desktop, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.
-- **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
-- **Speed**: `service_tier` in Codex's `config.toml` does not turn on Fast or Ultrafast for a task on a different model than its parent. Those speeds need the agent to pick them, or you to save them with your default or fallback model.
-- **PR watching**: Subagents cannot watch pull requests—the parent thread watches PRs instead.
-- **Linked machines**: Delegating to a linked machine runs a regular thread on that host and wakes the parent when done; you can watch it live (read-only) without pairing directly ([Read a linked machine's threads](./remote-access.md#read-a-linked-machines-threads)).
