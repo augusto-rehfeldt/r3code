@@ -917,7 +917,6 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
         titleColor: card.muteTitle ? tone.muted : tone.foreground,
         titleDimmed: thread.titleRegeneration != null,
         searchQuery: context.titleQuery,
-        recede: card.recede,
         fade: card.fade,
         project:
           project === null
@@ -1135,7 +1134,6 @@ function defaultThreadCard(
           <Text
             fontSize={16}
             lineHeight={TITLE_LINE_HEIGHT}
-            fontWeight={card.recede ? "regular" : "medium"}
             color={card.muteTitle ? tone.muted : tone.foreground}
             numberOfLines={2}
             layout={CARD_TITLE_LAYOUT}
@@ -1853,7 +1851,6 @@ function ThreadListRowView(props: ThreadRowData) {
             <Text
               fontSize={16}
               lineHeight={TITLE_LINE_HEIGHT}
-              fontWeight={inFolder && !folderCard?.recede ? "medium" : "regular"}
               color={
                 tone.status ?? (inFolder && !folderCard?.muteTitle ? tone.foreground : tone.muted)
               }
