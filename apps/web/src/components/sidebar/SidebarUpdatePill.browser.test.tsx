@@ -9,6 +9,7 @@ import { render, stubGlobal } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
 import { SidebarChromeFooter } from "./SidebarChrome";
+import { LaunchUpdateNotice } from "./LaunchUpdateNotice";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
 
@@ -131,7 +132,7 @@ describe("SidebarUpdatePill update everything", () => {
         },
       ],
     });
-    const key = crypto.randomUUID();
+    const key = "provider-offer-initial";
     mocks.providerOffers = [key];
     await using screen = await render(<SidebarUpdatePill />);
     const cancel = page.getByRole("button", { name: "Cancel" });
@@ -147,7 +148,7 @@ describe("SidebarUpdatePill update everything", () => {
     mocks.notify();
     await expect.element(cancel).not.toBeInTheDocument();
     await expect.element(screen.getByRole("button", { name: "Update everything" })).toBeVisible();
-    mocks.providerOffers = [key, crypto.randomUUID()];
+    mocks.providerOffers = [key, "provider-offer-next"];
     mocks.notify();
     await expect.element(cancel).toBeVisible();
   });
@@ -210,6 +211,106 @@ describe("SidebarUpdatePill update everything", () => {
 
     await expect.element(page.getByRole("button", { name: "Cancel" })).toBeVisible();
     expect(checkForUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("staged Nightly restart", () => {
+  const version = "0.1.19-nightly.20261230.81";
+  it("asks inside R3 before invoking the legacy staged installer", async () => {
+    const installUpdate = vi.fn(async () => ({ accepted: false }));
+    using _bridge = stubGlobal("desktopBridge", {
+      installUpdate,
+      getLocalEnvironmentEnabled: () => false,
+      getLocalEnvironmentBootstraps: () => [],
+    });
+    setup({ ...nightlyUpdate([]), launchUpdateVersion: version });
+    await using screen = await render(<LaunchUpdateNotice />);
+    const row = screen.getByRole("button", { name: /Update ready/ });
+    const modal = page.getByRole("alertdialog");
+    const trigger = row.element();
+    await row.hover();
+    expect(getComputedStyle(row.element()).cursor).toBe("pointer");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await row.click();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(installUpdate).not.toHaveBeenCalled();
+    expect(modal.element().textContent).toContain("interrupt");
+    await modal.getByRole("button", { name: "Cancel" }).click();
+    expect(installUpdate).not.toHaveBeenCalled();
+    await row.click();
+    await modal.getByRole("button", { name: "Restart now" }).click();
+    expect(installUpdate).toHaveBeenCalledExactlyOnceWith(version);
+    await expect.element(screen.getByRole("alert")).toBeVisible();
+  });
+  it("opens a startup offer once and dismisses it without scheduling an install", async () => {
+    const restartAfterAgents = vi.fn();
+    using _bridge = stubGlobal("desktopBridge", {
+      restartAfterAgents,
+      getLocalEnvironmentEnabled: () => false,
+      getLocalEnvironmentBootstraps: () => [],
+    });
+    setup({ ...nightlyUpdate([]), launchUpdateVersion: version, launchUpdateAtStartup: true });
+    await using screen = await render(<LaunchUpdateNotice />);
+    const modal = page.getByRole("alertdialog");
+    await expect.element(modal).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(modal).not.toBeInTheDocument();
+    mocks.notify();
+    await expect.element(screen.getByRole("button", { name: /Update ready/ })).toBeEnabled();
+    expect(restartAfterAgents).not.toHaveBeenCalled();
+  });
+  it("offers an immediate restart even with active agents and never schedules a wait", async () => {
+    const restartStagedNow = vi.fn(async () => ({ accepted: false }));
+    const restartAfterAgents = vi.fn();
+    using _bridge = stubGlobal("desktopBridge", {
+      restartStagedNow,
+      restartAfterAgents,
+      getLocalEnvironmentEnabled: () => false,
+      getLocalEnvironmentBootstraps: () => [],
+    });
+    setup({ ...nightlyUpdate([]), launchUpdateVersion: version, launchWaitingForWork: true });
+    await using screen = await render(<LaunchUpdateNotice />);
+    await screen.getByRole("button", { name: /Update ready/ }).click();
+    const modal = page.getByRole("alertdialog");
+    await expect.element(modal).toBeVisible();
+    expect(modal.element().textContent).toContain("interrupt");
+    await modal.getByRole("button", { name: "Restart now" }).click();
+    expect(restartStagedNow).toHaveBeenCalledExactlyOnceWith(version);
+    expect(restartAfterAgents).not.toHaveBeenCalled();
+    await expect.element(screen.getByRole("alert")).toBeVisible();
+  });
+  it("confirms in R3, then waits inline without a second prompt", async () => {
+    const job = Promise.withResolvers<{ accepted: boolean }>();
+    const restartAfterAgents = vi.fn(() => job.promise);
+    const installUpdate = vi.fn();
+    using _bridge = stubGlobal("desktopBridge", {
+      restartAfterAgents,
+      installUpdate,
+      getLocalEnvironmentEnabled: () => false,
+      getLocalEnvironmentBootstraps: () => [],
+    });
+    setup({ ...nightlyUpdate([]), launchUpdateVersion: version });
+    await using screen = await render(<LaunchUpdateNotice />);
+    const row = screen.getByRole("button", { name: /Update ready to install/ });
+    await row.click();
+    const modal = page.getByRole("alertdialog");
+    await expect.element(modal).toBeVisible();
+    expect(modal.element().textContent).toContain(version);
+    expect(modal.element().textContent).toContain("24 hours");
+    expect(modal.element().textContent).toContain("1–2 minutes");
+    await modal.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(modal).not.toBeInTheDocument();
+    expect(restartAfterAgents).not.toHaveBeenCalled();
+    await row.click();
+    await modal.getByRole("button", { name: "Restart to update" }).click();
+    await expect.element(modal).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("status")).toBeVisible();
+    await expect.element(screen.getByRole("button")).toBeDisabled();
+    expect(restartAfterAgents).toHaveBeenCalledExactlyOnceWith(version);
+    expect(installUpdate).not.toHaveBeenCalled();
+    job.resolve({ accepted: false });
+    await expect.element(screen.getByRole("alert")).toBeVisible();
+    await expect.element(row).toBeEnabled();
   });
 });
 

@@ -247,6 +247,9 @@ export interface DesktopRuntimeInfo {
 
 export interface DesktopUpdateState {
   launchUpdateVersion?: string | undefined;
+  launchFailed?: boolean | undefined;
+  launchUpdateAtStartup?: boolean | undefined;
+  launchWaitingForWork?: boolean | undefined;
   /** In-app installation is enabled. Only status "disabled" rules out release checks too. */
   enabled: boolean;
   status: DesktopUpdateStatus;
@@ -298,6 +301,9 @@ export const DesktopUpdateReleaseNoteSchema = Schema.Struct({
 
 export const DesktopUpdateStateSchema = Schema.Struct({
   launchUpdateVersion: Schema.optional(Schema.String),
+  launchFailed: Schema.optional(Schema.Boolean),
+  launchUpdateAtStartup: Schema.optional(Schema.Boolean),
+  launchWaitingForWork: Schema.optional(Schema.Boolean),
   enabled: Schema.Boolean,
   status: DesktopUpdateStatusSchema,
   channel: DesktopUpdateChannelSchema,
@@ -1314,6 +1320,8 @@ export interface DesktopBridge {
   ) => Promise<DesktopUpdateState>;
   checkForUpdate: () => Promise<DesktopUpdateCheckResult>;
   downloadUpdate: () => Promise<DesktopUpdateActionResult>;
+  restartStagedNow?: (expectedVersion: string) => Promise<DesktopUpdateActionResult>;
+  restartAfterAgents?: (expectedVersion: string) => Promise<DesktopUpdateActionResult>;
   /**
    * With a version, installs only that downloaded build. While tasks run the install waits for
    * them (`state.installDeferred`), unless `force` interrupts them.

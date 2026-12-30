@@ -1,4 +1,5 @@
 import { expect, it } from "vite-plus/test";
+import { launchRestartArgs } from "./launchRestart.ts";
 import { launchOffer } from "./launchOffer.ts";
 const current = "0.1.19-nightly.20261229.74";
 const next = "0.1.19-nightly.20261229.75";
@@ -13,4 +14,16 @@ it("offers only a newer build staged for the installed version", () => {
 it("ignores incomplete or invalid launch tickets", () => {
   for (const raw of ["[", ticket(next, "bad"), ticket("../installer"), ticket("1.0.0")])
     expect(launchOffer(raw, current)).toBeUndefined();
+});
+
+it("passes approval only for an in-app confirmation of the exact staged build", () => {
+  expect(launchRestartArgs(ticket(next), current, next, true, true)).toEqual([
+    "--approved",
+    "--desktop",
+    "--now",
+  ]);
+  expect(launchRestartArgs(ticket(next), current, next, false, true)).toEqual([]);
+  expect(launchRestartArgs(ticket(next), current, next, true)).toEqual(["--approved", "--desktop"]);
+  expect(launchRestartArgs(ticket(next), current, next, false)).toEqual([]);
+  expect(launchRestartArgs(ticket(next), current, current, true)).toBeUndefined();
 });

@@ -17,10 +17,13 @@ writer are the host's `R3NightlyStage\Launch.py` and `E:\wsl-build-logs\local-ni
 The scheduled job waits up to three hours for build resources, runs focused tests,
 packages the app and both CLIs, verifies them and stages a ticket. It never publishes,
 restarts R3 or replaces a pending ticket. Source commits remain under refs/r3-sync/builds/.
-The sidebar passes only the expected version to local IPC. `Restart.py` lives beside
-`Launch.py`, asks for confirmation and waits for idle before closing the original
-window normally. The launcher's lock, checksum and post-install checks still apply.
-The existing shortcut remains available if the local helper is unavailable.
+Deploy `Launch.py` and `Restart.py` together to `%LOCALAPPDATA%\R3NightlyStage`.
+The staged installer uses a local installation lock and checks memory pressure before deferred shutdown. **Restart now** skips the memory and idle waits, but still requires a verified package and exclusive installation slot. Only builds need the shared heavy-work slot.
+The shortcut opens R3 directly, including when the single-instance lock routes it to
+an existing window. Confirm the staged version in the sidebar. Restart now can interrupt running agents. R3 requests normal Electron shutdown after the helper verifies the ticket,
+installer and process and obtains the installation slot. The hidden helper waits for
+that exact process to exit, installs, checks both archives and reopens the app.
+No request is made on normal exit. Older desktop shells require a refreshed managed frontend for in-app confirmation; unconfirmed requests fail closed. On those shells with close-to-tray enabled, the legacy helper uses the foreground R3 window’s Ctrl+Q shortcut via pywin32.
 
 ## Incremental updates
 

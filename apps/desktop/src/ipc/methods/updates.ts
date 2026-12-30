@@ -7,6 +7,11 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as Stream from "effect/Stream";
+import * as Ref from "effect/Ref";
+import * as DesktopState from "../../app/DesktopState.ts";
+import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as DesktopUpdates from "../../updates/DesktopUpdates.ts";
 import { requestLaunchRestart } from "../../updates/launchRestart.ts";
 import * as IpcChannels from "../channels.ts";
@@ -54,17 +59,56 @@ export const installUpdate = DesktopIpc.makeIpcMethod({
   payload: Schema.Union([
     Schema.UndefinedOr(Schema.String),
     Schema.Struct({ expectedVersion: Schema.String, force: Schema.Literal(true) }),
+    Schema.Struct({
+      expectedVersion: Schema.String,
+      confirmedLaunch: Schema.Literal(true),
+      immediate: Schema.optional(Schema.Literal(true)),
+    }),
   ]),
   result: DesktopUpdateActionResultSchema,
   handler: Effect.fn("desktop.ipc.updates.install")(function* (payload) {
     const updates = yield* DesktopUpdates.DesktopUpdates;
     if (payload === undefined) return yield* updates.install;
     const current = yield* updates.getState;
-    if (typeof payload === "string" && payload === current.launchUpdateVersion) {
-      const accepted = yield* Effect.promise(() =>
-        requestLaunchRestart(current.currentVersion, payload).catch(() => false),
+    const confirmed = typeof payload === "object" && "confirmedLaunch" in payload;
+    if (confirmed || (typeof payload === "string" && payload === current.launchUpdateVersion)) {
+      const version = typeof payload === "string" ? payload : payload.expectedVersion;
+      if (version !== current.launchUpdateVersion) {
+        return { accepted: false, completed: false, state: current };
+      }
+      const desktop = yield* DesktopState.DesktopState;
+      const refused = { accepted: false, completed: false, state: current };
+      const immediate = confirmed && payload.immediate === true;
+      if (yield* Ref.get(desktop.quitting)) return refused;
+      if (confirmed && !immediate) {
+        const idle = yield* SubscriptionRef.changes(desktop.activeWorkSources).pipe(
+          Stream.filter((sources) => sources.size === 0),
+          Stream.runHead,
+          Effect.as(true),
+          Effect.timeoutOrElse({ duration: "24 hours", orElse: () => Effect.succeed(false) }),
+        );
+        if (!idle || (yield* Ref.get(desktop.quitting))) return refused;
+      }
+      if (
+        (yield* updates.isInstallActive) ||
+        (yield* updates.getState).launchUpdateVersion !== version
+      )
+        return refused;
+      const ready = yield* Effect.promise(() =>
+        requestLaunchRestart(current.currentVersion, version, confirmed, immediate).catch(
+          () => undefined,
+        ),
       );
-      return { accepted, completed: false, state: current };
+      if (typeof ready !== "function") return { ...refused, accepted: ready === true };
+      const app = yield* ElectronApp.ElectronApp;
+      const quit =
+        !(yield* updates.isInstallActive) &&
+        !(yield* Ref.get(desktop.quitting)) &&
+        (yield* updates.getState).launchUpdateVersion === version &&
+        (immediate || (yield* SubscriptionRef.get(desktop.activeWorkSources)).size === 0);
+      ready(quit);
+      if (quit) yield* app.quit;
+      return { accepted: quit, completed: false, state: current };
     }
     const { accepted, completed, state } =
       typeof payload === "string"

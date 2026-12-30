@@ -34,3 +34,26 @@ it.effect("publishes late launcher offers without invoking the disabled updater"
     assert.equal(harness.downloadCount(), 0);
   }).pipe(Effect.provide(harness.layer));
 });
+
+it.effect("distinguishes a startup offer from a subsequent replacement", () => {
+  const current = "0.1.19-nightly.20261229.74";
+  const harness = makeHarness({
+    platform: "win32",
+    appVersion: current,
+    env: { T3CODE_DISABLE_AUTO_UPDATE: "true" },
+  });
+  return Effect.gen(function* () {
+    const updates = yield* DesktopUpdates.DesktopUpdates;
+    const key = "/R3NightlyStage/pending.json";
+    const sha = "a".repeat(64);
+    const stage = (version: string) =>
+      harness.files.set(key, JSON.stringify([current, version, sha, sha, sha]));
+    stage("0.1.19-nightly.20261229.75");
+    yield* updates.configure;
+    yield* TestClock.adjust("1 second");
+    assert.isTrue((yield* updates.getState).launchUpdateAtStartup);
+    stage("0.1.19-nightly.20261229.76");
+    yield* TestClock.adjust("15 seconds");
+    assert.isNotTrue((yield* updates.getState).launchUpdateAtStartup);
+  }).pipe(Effect.provide(harness.layer));
+});

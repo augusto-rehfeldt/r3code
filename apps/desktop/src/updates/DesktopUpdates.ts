@@ -526,20 +526,21 @@ export const make = Effect.gen(function* () {
   );
 
   // A deferred install lasts only while its version stays downloaded; the flag follows the ref.
-  const setStateLocked = (state: DesktopUpdateState) =>
-    Effect.gen(function* () {
-      const { installDeferred: _installDeferred, ...rest } = state;
-      let deferred = yield* Ref.get(deferredInstallRef);
-      if (Option.isSome(deferred) && deferred.value !== state.downloadedVersion) {
-        deferred = Option.none();
-        yield* Ref.set(deferredInstallRef, deferred);
-      }
-      const next: DesktopUpdateState = Option.isSome(deferred)
-        ? { ...rest, installDeferred: true }
-        : rest;
-      yield* Ref.set(updateStateRef, next);
-      yield* PubSub.publish(stateChanges, next);
-    });
+  const setStateLocked = Effect.fn("DesktopUpdates.setStateLocked")(function* (
+    state: DesktopUpdateState,
+  ) {
+    const { installDeferred: _installDeferred, ...rest } = state;
+    let deferred = yield* Ref.get(deferredInstallRef);
+    if (Option.isSome(deferred) && deferred.value !== state.downloadedVersion) {
+      deferred = Option.none();
+      yield* Ref.set(deferredInstallRef, deferred);
+    }
+    const next: DesktopUpdateState = Option.isSome(deferred)
+      ? { ...rest, installDeferred: true }
+      : rest;
+    yield* Ref.set(updateStateRef, next);
+    yield* PubSub.publish(stateChanges, next);
+  });
 
   const setState = (state: DesktopUpdateState): Effect.Effect<void> =>
     stateMutex.withPermits(1)(setStateLocked(state)).pipe(Effect.andThen(emitState));
@@ -1820,7 +1821,10 @@ export const make = Effect.gen(function* () {
           "..",
           "R3NightlyStage",
         );
+        let firstPoll = true;
         const pollLaunchTicket = Effect.gen(function* () {
+          const startup = firstPoll;
+          firstPoll = false;
           const raw = yield* fileSystem
             .readFileString(environment.path.join(dir, "pending.json"))
             .pipe(Effect.orElseSucceed(() => ""));
@@ -1836,12 +1840,37 @@ export const make = Effect.gen(function* () {
             Effect.gen(function* () {
               const current = yield* Ref.get(updateStateRef);
               if (current.launchUpdateVersion === ready) return false;
-              yield* setStateLocked({ ...current, launchUpdateVersion: ready });
+              yield* setStateLocked({
+                ...current,
+                launchUpdateVersion: ready,
+                launchUpdateAtStartup: ready && startup && !config.launchFailed ? true : undefined,
+                launchFailed: ready && startup && config.launchFailed ? true : undefined,
+                launchWaitingForWork: ready ? yield* hasActiveWork : undefined,
+              });
               return true;
             }),
           );
           if (changed) yield* emitState;
         });
+        yield* SubscriptionRef.changes(desktopState.activeWorkSources).pipe(
+          Stream.map((sources) => sources.size > 0),
+          Stream.changes,
+          Stream.runForEach((busy) =>
+            Effect.gen(function* () {
+              const changed = yield* stateMutex.withPermits(1)(
+                Effect.gen(function* () {
+                  const current = yield* Ref.get(updateStateRef);
+                  if (!current.launchUpdateVersion || current.launchWaitingForWork === busy)
+                    return false;
+                  yield* setStateLocked({ ...current, launchWaitingForWork: busy });
+                  return true;
+                }),
+              );
+              if (changed) yield* emitState;
+            }),
+          ),
+          Effect.forkScoped,
+        );
         yield* pollLaunchTicket.pipe(
           Effect.repeat(Schedule.spaced("15 seconds")),
           Effect.forkScoped,

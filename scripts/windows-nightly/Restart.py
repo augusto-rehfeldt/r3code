@@ -51,110 +51,190 @@ def check():
     return job
 
 
+def desktop_handoff(proc, job, *, immediate=False, approved_window=None):
+    # Only the app can initiate shutdown. EOF (including an app crash) is not consent.
+    if not immediate and active() != 0:
+        return False
+    files = (l.binary, l.app / "resources/app.asar", l.app / "resources/server.asar")
+    before = tuple(map(l.sha, files))
+    if approved_window is not None:
+        request_window_close(proc, approved_window)
+    else:
+        print("ready", flush=True)
+        if sys.stdin.readline() != "quit\n":
+            return False
+    installed = False
+    try:
+        try:
+            proc.wait(timeout=90)
+        except psutil.TimeoutExpired:
+            log("Shutdown timed out. Not installing or terminating any process.")
+            return False
+        for _ in range(60):
+            if not l.busy():
+                break
+            time.sleep(0.5)
+        if l.busy() or check() != job or (not immediate and active() != 0):
+            return False
+        try:
+            installed = l.install(job, None)
+        finally:
+            l.repair_links()
+        return installed
+    finally:
+        if not installed:
+            log("Update interrupted after shutdown. Retaining the staged ticket.")
+        if not l.busy():
+            try:
+                safe = installed or (
+                    l.installed() == job[0] and tuple(map(l.sha, files)) == before
+                )
+                if safe:
+                    l.open_app(update_failed=not installed)
+            except OSError:
+                safe = False
+                log(traceback.format_exc())
+            if not safe and approved_window is None:
+                l.note(
+                    "R3 could not safely reopen after the update. See " + str(logfile)
+                )
+
+
+def desktop_window(proc):
+    # Older shells have no quit IPC. Ask the originating Electron window to close;
+    # never terminate a process, or act on another window with the same title.
+    import ctypes
+    from ctypes import wintypes
+
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user.GetWindowThreadProcessId.argtypes = [
+        wintypes.HWND,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    user.IsWindowVisible.argtypes = [wintypes.HWND]
+    user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    windows = []
+
+    @callback
+    def collect(hwnd, _):
+        owner = wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == proc.pid and user.IsWindowVisible(hwnd):
+            name = ctypes.create_unicode_buffer(128)
+            user.GetClassNameW(hwnd, name, len(name))
+            if name.value == "Chrome_WidgetWin_1":
+                windows.append(hwnd)
+        return True
+
+    user.EnumWindows(collect, 0)
+    if len(windows) != 1 or not proc.is_running() or Path(proc.exe()) != l.binary:
+        return None
+    return windows[0]
+
+
+def confirmed_window(proc):
+    import ctypes
+    from ctypes import wintypes
+
+    hwnd = desktop_window(proc)
+    if not hwnd:
+        return None
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    title = ctypes.create_unicode_buffer(256)
+    user.GetWindowTextW(hwnd, title, len(title))
+    return hwnd if title.value == f"R3 Code · Restart Nightly {version}" else None
+
+
+def legacy_settings():
+    path = Path.home() / ".t3/userdata/client-settings.json"
+    return json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
+
+
+def quit_shortcut(proc, hwnd, mode):
+    # Older shells have no quit IPC. Their Ctrl+Q handler, unlike WM_CLOSE,
+    # exits the tray host. Never focus another window or type through a focus change.
+    import win32api
+    import win32gui
+    import win32process
+
+    def check_focus():
+        if (win32gui.GetForegroundWindow() != hwnd or
+                win32process.GetWindowThreadProcessId(hwnd)[1] != proc.pid or
+                not proc.is_running()):
+            raise RuntimeError("The approved R3 window lost focus")
+
+    check_focus()
+    if any(win32api.GetAsyncKeyState(key) & 0x8000 for key in (16, 17, 18, 81, 91, 92)):
+        raise RuntimeError("Release keyboard modifiers before restarting R3")
+    ctrl, q, up = 17, 81, 2
+    try:
+        win32api.keybd_event(ctrl, 29, 0, 0)
+        check_focus()
+        win32api.keybd_event(q, 16, 0, 0)
+        if mode == "double-click":
+            win32api.keybd_event(q, 16, up, 0)
+            time.sleep(0.12)
+            check_focus()
+            win32api.keybd_event(q, 16, 0, 0)
+        elif mode == "hold" or mode is True:
+            # QuitHold.ts requires a repeat after its 1200 ms threshold.
+            time.sleep(1.35)
+            check_focus()
+            win32api.keybd_event(q, 16, 0, 0)
+    finally:
+        win32api.keybd_event(q, 16, up, 0)
+        win32api.keybd_event(ctrl, 29, up, 0)
+
+
+def request_window_close(proc, hwnd):
+    import ctypes
+    from ctypes import wintypes
+
+    # Thread activity can restore the normal title while the installer is hashed.
+    # Revalidate the same window and process, not the transient confirmation title.
+    if not hwnd or desktop_window(proc) != hwnd:
+        raise RuntimeError("The approved desktop window changed during verification")
+    settings = legacy_settings()
+    if settings.get("keepRunningInTray"):
+        return quit_shortcut(proc, hwnd, settings.get("confirmQuit", "hold"))
+    post = ctypes.WinDLL("user32", use_last_error=True).PostMessageW
+    post.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    if not post(hwnd, 0x0010, 0, 0):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 def run():
-    job = check()
+    args = sys.argv[3:]
+    legacy = not args
+    if not legacy and args not in (
+        ["--approved", "--desktop"],
+        ["--approved", "--desktop", "--now"],
+    ):
+        raise ValueError("Unexpected restart request")
     proc = psutil.Process(pid)
     if Path(proc.exe()) != l.binary:
         raise ValueError("Unexpected process")
-    if sys.argv[3:] != ["--approved"]:
-        import ctypes
-
-        answer = ctypes.windll.user32.MessageBoxW(
-            None,
-            f"Install Nightly {version} and restart R3 once all active agents finish?\n\nSave your work first. This request expires after 24 hours.",
-            "Restart to update R3 Code",
-            0x124,
-        )
-        if answer != 6:
-            return log("Canceled")
-    log("Verified staged installer and expected files. Waiting for idle.")
-    until = time.monotonic() + 86400
-    quiet = 0
-    last = None
-    while time.monotonic() < until:
-        if (
-            not l.pending.exists()
-            or json.loads(l.pending.read_text()) != job
-            or l.installed() != job[0]
-        ):
-            return log("Update changed; stopped")
-        try:
-            n = active()
-        except sqlite3.Error:
-            n = -1
-        state = (n, l.lock.exists(), psutil.virtual_memory().percent >= 59)
-        if last != state:
-            log(f"active runs, slot busy, memory busy: {state}")
-            last = state
-        quiet = quiet + 1 if not any(state) else 0
-        time.sleep(2)
-        if quiet < 3:
-            continue
-        with (stage / "launch.lock").open("a+b") as handle:
-            handle.seek(0)
-            try:
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-            except OSError:
-                continue
-            with l.slot() as acquired:
-                if (
-                    not acquired
-                    or psutil.virtual_memory().percent >= 59
-                    or active() != 0
-                ):
-                    continue
-                if check() != job or active() != 0:
-                    continue
-                if proc.is_running():
-                    assert Path(proc.exe()) == l.binary
-                    command = (
-                        "$p=Get-Process -Id "
-                        + str(pid)
-                        + "; if ($p.MainWindowHandle -ne 0 -and $p.CloseMainWindow()){exit 0};exit 1"
-                    )
-                    log("Requesting normal window close")
-                    if subprocess.run(
-                        [
-                            "powershell.exe",
-                            "-NoProfile",
-                            "-NonInteractive",
-                            "-Command",
-                            command,
-                        ],
-                        check=False,
-                        creationflags=subprocess.CREATE_NO_WINDOW,
-                    ).returncode:
-                        return log("Could not request close. No processes killed.")
-                    proc.wait(timeout=90)
-                for _ in range(60):
-                    if not l.busy():
-                        break
-                    time.sleep(0.5)
-                if l.busy():
-                    return log("R3 still running. No processes killed.")
-                with l.progress_window(version) as window:
-                    try:
-                        for _ in range(90):
-                            if l.busy() or window.poll() is not None:
-                                return log("App reopened or progress closed; stopped")
-                            if psutil.virtual_memory().percent < 60 and l.install(
-                                job, window
-                            ):
-                                break
-                            time.sleep(2)
-                        else:
-                            raise RuntimeError("No free installation slot")
-                    finally:
-                        l.repair_links()
-                log("Installed and verified " + l.installed())
-                if not l.busy():
-                    l.open_app()
-                for _ in range(60):
-                    if l.busy():
-                        return log("R3 reopened successfully")
-                    time.sleep(1)
-                return log("Could not verify relaunch")
-    log("Idle deadline reached; staged update retained")
+    # The old shell passes no confirmation bit. Reject direct launches and
+    # old renderers that have not shown the embedded confirmation.
+    approved_window = confirmed_window(proc) if legacy and os.getppid() == pid else None
+    if legacy and not approved_window:
+        raise ValueError("Missing in-app confirmation")
+    immediate = legacy or "--now" in args
+    with (stage / "launch.lock").open("a+b") as handle:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        with l.slot(immediate=immediate) as acquired:
+            if not acquired:
+                raise RuntimeError("Installation slot unavailable")
+            job = check()
+            if not desktop_handoff(
+                proc, job, immediate=immediate, approved_window=approved_window
+            ):
+                raise RuntimeError(
+                    "Restart not completed; close extra R3 windows and retry"
+                )
 
 
 if __name__ == "__main__":
@@ -169,7 +249,6 @@ if __name__ == "__main__":
             sys.exit(1)
         try:
             run()
-        except Exception:  # noqa: BLE001 - report failures outside the desktop process
+        except Exception as error:  # noqa: BLE001 - report failures outside the desktop process
             log(traceback.format_exc())
-            l.note("R3 update could not finish. See " + str(logfile))
             sys.exit(1)
