@@ -97,7 +97,7 @@ import {
   piRecordNumber as recordNumber,
   piRecordString as recordString,
   type PiRpcConnection,
-  type PiRpcError,
+  PiRpcError,
   type PiRpcRecord,
 } from "./rpc.ts";
 import {
@@ -131,6 +131,15 @@ const PI_SUBAGENT_ASYNC_PREFIX = "PI_SUBAGENT_ASYNC_JSON:";
 const decodePiJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const encodePiJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const PI_SESSION_TIMEOUT_MS = 60_000;
+// Pi lists an extension's models only after its login check, which can outlast Pi's own startup.
+const PI_MODEL_WAIT_ATTEMPTS = 10;
+// The applied model while a change has no answer. No slug matches it, so the next turn sets its model.
+const PI_UNKNOWN_MODEL_SLUG = "";
+const isPiRpcError = Schema.is(PiRpcError);
+const isPiModelNotFound = (error: unknown): boolean =>
+  isPiRpcError(error) &&
+  error.operation === "set_model" &&
+  error.detail?.startsWith("Model not found") === true;
 // A compaction of a large session takes minutes; one still running after this is stuck.
 const PI_BACKGROUND_COMPACTION_TIMEOUT_MS = 20 * 60_000;
 const PI_PROMPT_SUGGESTION_TIMEOUT = "2 minutes";
@@ -736,6 +745,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         }),
       );
       let appliedModel: string | null = null;
+      // The newest turn start; an older one still waiting for its model must not send anything.
+      let latestStart = 0;
+      // Pi finishes a model change that it has begun, also when Stop ends the start that asked for it.
+      let modelChange: Fiber.Fiber<unknown, unknown> | null = null;
       let appliedThinking: string | null = null;
       // Pi reloads extensions (resetting the tier) on paths the adapter cannot see, so a chosen tier
       // is resent every turn; Standard sends a clear only when an earlier tier may still be set.
@@ -4012,6 +4025,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               );
             }
             lastNativeThreadId = resumeId ?? lastNativeThreadId;
+            if (modelChange !== null) yield* Fiber.await(modelChange);
             // Failed lifecycle operations can still change native sessions; invalidate bindings and defaults.
             threadState = null;
             appliedModel = null;
@@ -4163,7 +4177,55 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ),
       );
 
-      const applySelection = Effect.fnUntraced(function* (modelSelection: ModelSelection) {
+      const selectModel = Effect.fnUntraced(function* (
+        provider: string,
+        modelId: string,
+        start: number,
+      ) {
+        let attempt = 0;
+        while (true) {
+          if (start !== latestStart || closed || stopRequested)
+            return yield* protocolError("Pi turn ownership changed while it waited for its model");
+          if (modelChange !== null) {
+            yield* Fiber.await(modelChange);
+            modelChange = null;
+            continue;
+          }
+          const previous = { model: appliedModel, thinking: appliedThinking };
+          appliedModel = PI_UNKNOWN_MODEL_SLUG;
+          appliedThinking = null;
+          // set_model awaits extension model_select hooks, which can be as slow as session hooks.
+          const change = yield* request(
+            { type: "set_model", provider, modelId },
+            PI_SESSION_TIMEOUT_MS,
+          ).pipe(
+            Effect.forkIn(scope, { startImmediately: true }),
+            Effect.tap((fiber) => Effect.sync(() => (modelChange = fiber))),
+            Effect.uninterruptible,
+          );
+          const selected = yield* Effect.result(Fiber.join(change));
+          if (modelChange === change) modelChange = null;
+          if (start !== latestStart) continue;
+          if (selected._tag === "Success") return selected.success;
+          if (!isPiModelNotFound(selected.failure)) return yield* selected.failure;
+          // Pi rejects an unlisted model before it changes anything.
+          appliedModel = previous.model;
+          appliedThinking = previous.thinking;
+          if (attempt++ === PI_MODEL_WAIT_ATTEMPTS)
+            return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+              driver: PI_PROVIDER,
+              detail: `Pi does not list the model '${provider}/${modelId}'`,
+              reason: "model_unavailable",
+              cause: selected.failure,
+            });
+          yield* Effect.sleep("1 second");
+        }
+      });
+
+      const applySelection = Effect.fnUntraced(function* (
+        modelSelection: ModelSelection,
+        start: number,
+      ) {
         const thinking = getModelSelectionStringOptionValue(modelSelection, "thinking");
         // pi.setModel and /preset can change the model without an RPC event.
         // Confirm cached selections against Pi before skipping them.
@@ -4179,10 +4241,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         }
         if (modelSelection.model === PI_INHERIT_MODEL_SLUG) {
           if (appliedModel !== null && baselineModel !== null) {
-            // set_model awaits extension model_select hooks, which can be as slow as session hooks.
-            const restoredModel = yield* request(
-              { type: "set_model", ...baselineModel },
-              PI_SESSION_TIMEOUT_MS,
+            const restoredModel = yield* selectModel(
+              baselineModel.provider,
+              baselineModel.modelId,
+              start,
             );
             appliedThinking = null;
             contextWindow = rememberModelContextWindow(restoredModel);
@@ -4214,10 +4276,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               `Pi model '${modelSelection.model}' must use provider/model format`,
             );
           }
-          const selectedModel = yield* request(
-            { type: "set_model", provider: parsed.provider, modelId: parsed.modelId },
-            PI_SESSION_TIMEOUT_MS,
-          );
+          const selectedModel = yield* selectModel(parsed.provider, parsed.modelId, start);
           // Pi resets thinking to the target model's configured default on set_model.
           appliedThinking = null;
           contextWindow = rememberModelContextWindow(selectedModel);
@@ -4427,7 +4486,8 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             const continuation =
               turnInput.message.createdBy === "agent" &&
               turnInput.message.creationSource === "provider";
-            if (!continuation) yield* applySelection(turnInput.modelSelection);
+            const start = ++latestStart;
+            if (!continuation) yield* applySelection(turnInput.modelSelection, start);
             yield* syncBackgroundCompaction(continuation);
             if (turnInput.appThread.title !== appliedSessionName) {
               yield* request({
@@ -4531,6 +4591,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               const pendingAck = yield* Effect.gen(function* () {
                 if (
                   threadState !== state ||
+                  start !== latestStart ||
                   registrationInProgress ||
                   state.activeTurn !== null ||
                   closed ||

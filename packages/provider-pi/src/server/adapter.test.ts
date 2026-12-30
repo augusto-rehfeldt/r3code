@@ -28,6 +28,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { PROMPT_SUGGESTION_INSTRUCTION } from "@t3tools/provider-core/server/promptSuggestion";
+import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { handoffBudget } from "@t3tools/provider-core/server/handoffBudget";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -1253,6 +1254,146 @@ describe("PiAdapter", () => {
       assert.equal((yield* Fiber.join(starting))._tag, "Success");
       assert.equal((yield* fake.takeRequest("prompt"))["message"], "Hello pi");
     }),
+  );
+
+  // Until its login check ends, a new Pi process does not list an extension's models.
+  piTest(
+    "starts the turn when Pi lists the model shortly after it starts",
+    Effect.gen(function* () {
+      let missing = 3;
+      const fake = yield* makeFakePi({
+        override: (req, res) =>
+          Effect.succeed(
+            req["type"] === "set_model" && missing-- > 0
+              ? { ...res, success: false, error: "Model not found: claude-code/claude-opus" }
+              : res,
+          ),
+      });
+      const { thread } = yield* openPi({ fake });
+      const starting = yield* thread
+        .startTurn("Hello pi", { modelSelection: sel("claude-code/claude-opus") })
+        .pipe(Effect.exit, Effect.forkChild);
+      yield* fake.takeRequest("set_model");
+      yield* TestClock.adjust(Duration.seconds(5));
+      assert.equal((yield* Fiber.join(starting))._tag, "Success");
+      assert.lengthOf(fake.requestsOf("set_model"), 4);
+      assert.equal((yield* fake.takeRequest("prompt"))["message"], "Hello pi");
+    }),
+  );
+
+  // Stop interrupts the start; a newer start replaces it.
+  piEach(
+    ["stop", "newer start"] as const,
+    "sends nothing for a start that is waiting for its model (%s)",
+    (reason) =>
+      Effect.gen(function* () {
+        let listed = false;
+        const fake = yield* makeFakePi({
+          override: (req, res) =>
+            Effect.succeed(
+              req["type"] === "set_model" && req["modelId"] === "claude-opus" && !listed
+                ? { ...res, success: false, error: "Model not found: claude-code/claude-opus" }
+                : res,
+            ),
+        });
+        const { thread } = yield* openPi({ fake });
+        const waiting = yield* thread
+          .startTurn("Old", { modelSelection: sel("claude-code/claude-opus") })
+          .pipe(Effect.exit, Effect.forkChild);
+        yield* fake.takeRequest("set_model");
+        yield* TestClock.adjust(Duration.seconds(2));
+        if (reason === "stop") yield* Fiber.interrupt(waiting);
+        else {
+          const newer = yield* thread.startTurn("New", {
+            modelSelection: sel("anthropic/claude-sonnet"),
+            runOrdinal: 2,
+          });
+          yield* fake.takeRequest("prompt");
+          yield* fake.emit(pi.promptAck());
+          yield* fake.emitTurnEnd("Done");
+          yield* newer.awaitTerminal();
+        }
+        const before = fake.requestsOf("set_model").length;
+        listed = true;
+        yield* TestClock.adjust(Duration.seconds(15));
+        if (reason !== "stop") assert.equal((yield* Fiber.join(waiting))._tag, "Failure");
+        assert.lengthOf(fake.requestsOf("set_model"), before);
+        assert.notInclude(
+          fake.requestsOf("prompt").map((request) => request["message"]),
+          "Old",
+        );
+      }),
+  );
+
+  // Pi finishes a model change that it has begun, also when Stop ends the start that asked for it.
+  piEach(
+    ["default", "anthropic/claude-sonnet"] as const,
+    "a turn after a stopped model change runs on its own model (%s)",
+    (model) =>
+      Effect.gen(function* () {
+        const { fake, thread } = yield* openPi({
+          setup: (f) =>
+            f.queueState({
+              model: { provider: "xai", id: "grok-4.6" },
+              thinkingLevel: "medium",
+              sessionFile: FAKE_SESSION_FILE,
+              sessionId: "abc",
+            }),
+        });
+        fake.deferNextLifecycle("set_model");
+        const stopped = yield* thread
+          .startTurn("Old", { modelSelection: sel("claude-code/claude-opus") })
+          .pipe(Effect.exit, Effect.forkChild);
+        const change = yield* fake.takeRequest("set_model");
+        yield* Fiber.interrupt(stopped);
+
+        const next = yield* thread
+          .startTurn("New", { modelSelection: sel(model), runOrdinal: 2 })
+          .pipe(Effect.exit, Effect.forkChild);
+        yield* TestClock.adjust(Duration.seconds(1));
+        assert.lengthOf(fake.requestsOf("prompt"), 0);
+        fake.changeNatively({ model: "claude-code/claude-opus", thinking: "low" });
+        yield* fake.emit({
+          type: "response",
+          id: change["id"],
+          command: "set_model",
+          success: true,
+          data: { provider: "claude-code", id: "claude-opus" },
+        });
+        assert.equal((yield* Fiber.join(next))._tag, "Success");
+        yield* fake.takeRequest("prompt");
+        assert.deepEqual(fake.promptModels, [model === "default" ? "xai/grok-4.6" : model]);
+        if (model === "default") assert.deepEqual(fake.promptThinkingLevels, ["medium"]);
+      }),
+  );
+
+  piEach(
+    [
+      ["Model not found: claude-code/claude-gone", 11],
+      ["No API key for claude-code", 1],
+    ] as const,
+    "fails the turn when Pi keeps rejecting the model (%s)",
+    ([error, attempts]) =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi({
+          override: (req, res) =>
+            Effect.succeed(req["type"] === "set_model" ? { ...res, success: false, error } : res),
+        });
+        const { thread } = yield* openPi({ fake });
+        const starting = yield* thread
+          .startTurn("Hello pi", { modelSelection: sel("claude-code/claude-gone") })
+          .pipe(Effect.exit, Effect.forkChild);
+        yield* fake.takeRequest("set_model");
+        yield* TestClock.adjust(Duration.seconds(10));
+        const exit = yield* Fiber.join(starting);
+        assert.equal(exit._tag, "Failure");
+        if (exit._tag === "Failure") {
+          const { message } = makeProviderFailure({ cause: Cause.squash(exit.cause) });
+          assert.equal(message.includes("model is not available"), attempts > 1);
+        }
+        assert.lengthOf(fake.requestsOf("set_model"), attempts);
+        assert.lengthOf(fake.requestsOf("prompt"), 0);
+      }),
   );
 
   piEach(

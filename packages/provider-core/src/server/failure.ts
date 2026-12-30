@@ -113,6 +113,7 @@ const ACP_MCP_SERVERS_REFUSAL =
 const PROVIDER_FAILURE_REASONS: Record<ProviderAdapterFailureReason, string> = {
   previous_turn_active: "the previous turn is still running",
   attachment_unreadable: "an attachment could not be read",
+  model_unavailable: "the selected model is not available",
 };
 
 /**
