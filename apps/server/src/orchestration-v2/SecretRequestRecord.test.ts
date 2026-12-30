@@ -510,6 +510,49 @@ it.effect(
       assert.equal((yield* seeded.readCard(restartCard))?.secretStatus, "cancelled");
       assert.deepEqual(yield* pending, []);
 
+      const one = yield* seedRunningTurn("pick-one-steer", true);
+      const ids = ["first", "second", "third"].map((name) => MessageId.make(name));
+      for (const id of ids) {
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`pick:${id}`),
+          threadId: one.threadId,
+          messageId: id,
+          text: id,
+          attachments: [],
+          createdBy: "user",
+          creationSource: "web",
+          dispatchMode: { type: "steer_active", targetRunId: one.runId },
+        });
+      }
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("pick:restart"),
+        threadId: one.threadId,
+        messageId: MessageId.make("picked"),
+        text: "second",
+        attachments: [],
+        createdBy: "user",
+        creationSource: "web",
+        dispatchMode: {
+          type: "restart_active",
+          targetRunId: one.runId,
+          pendingSteerIds: ids,
+          selectedSteerId: ids[1]!,
+        },
+      });
+      const after = yield* orchestrator.getThreadProjection(one.threadId);
+      assert.deepEqual(
+        after.runs.filter((run) => run.status === "queued").map((run) => run.userMessageId),
+        [ids[0], ids[2]],
+      );
+      assert.deepEqual(
+        after.turnItems.flatMap((item) =>
+          item.type === "user_message" && item.inputIntent === "queued_turn" ? [item.text] : [],
+        ),
+        ["first", "third"],
+      );
+
       // `run.interrupt` (Stop or interrupt-then-queue restart) also dismisses pending cards.
       const interrupted = yield* seedRunningTurn("secret-interrupt-dismiss");
       const interruptCard = TurnItemId.make("turn-item:secret:interrupt");

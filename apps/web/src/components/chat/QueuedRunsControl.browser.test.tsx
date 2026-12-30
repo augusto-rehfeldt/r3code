@@ -385,7 +385,29 @@ it("interrupts only the active turn for a confirmed pending steer and sends once
       attachments: [],
     })),
   ];
+  await screen.rerender(
+    <QueuedRunsControl key="pick" {...baseProps} pendingSteers={batch} canPickSteer />,
+  );
+  const rows = screen.container.querySelectorAll("[data-user-message-intent]");
+  expect(rows).toHaveLength(3);
+  await page
+    .getByRole("button", { name: /Interrupt.*Send now/ })
+    .nth(1)
+    .click();
+  expect(state.commandCalls).toBe(1);
+  expect(state.lastInput).toMatchObject({
+    input: {
+      restartSteer: {
+        runId,
+        messageIds: batch.map((item) => item.id),
+        selectedSteerId: "pending-2",
+      },
+      message: { text: "More 2", attachments: [] },
+    },
+  });
+  state.commandCalls = 0;
   await screen.rerender(<QueuedRunsControl {...baseProps} pendingSteers={batch} />);
+  await expect.element(action).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Next page" }).click();
   const sendAll = page.getByRole("button", { name: /Interrupt.*Send all.*4/ });
   await expect.element(sendAll).toBeVisible();

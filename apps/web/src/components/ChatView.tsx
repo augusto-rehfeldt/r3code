@@ -4017,6 +4017,7 @@ export default function ChatView(props: ChatViewProps) {
           ref={queuedRunsControlRef}
           key={routeThreadKey}
           pendingSteers={pendingSteers}
+          canPickSteer={serverConfig?.environment.capabilities.selectiveSteerRestart === true}
           canOperateThread={canOperateThread}
           steerShortcut={steerShortcut}
           editShortcutLabel={shortcutLabelForCommand(keybindings, "thread.editQueuedMessage", {

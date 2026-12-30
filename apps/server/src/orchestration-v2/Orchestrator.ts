@@ -9859,6 +9859,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const now = yield* DateTime.now;
         const emitEvent = emit(events, command);
         for (const item of unread) {
+          if (
+            dispatchMode.selectedSteerId &&
+            item.type === "user_message" &&
+            item.messageId !== dispatchMode.selectedSteerId
+          )
+            continue;
           yield* emitEvent({
             type: "turn-item.updated",
             threadId: command.threadId,
@@ -20527,6 +20533,60 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 text: guestSend.text,
                 context: { version: 1 as const, records: [], guest: guestSend.guest },
               };
+        const mode = dispatched.dispatchMode;
+        if (mode.type === "restart_active" && mode.selectedSteerId) {
+          // Queue the other messages in the same transaction, before interrupting their host.
+          const ids = mode.pendingSteerIds ?? [];
+          const remaining = ids.filter((id) => id !== mode.selectedSteerId);
+          const reject = () =>
+            new OrchestratorDispatchError({
+              commandId: command.commandId,
+              commandType: command.type,
+              cause: "The selected steer is no longer pending.",
+            });
+          if (!ids.includes(mode.selectedSteerId) || remaining.length === 0) return yield* reject();
+          const { messages } = yield* projectionStore
+            .getThreadRecords(command.threadId, ["messages"], { messageIds: remaining })
+            .pipe(mapDispatchError(command));
+          for (const id of remaining) {
+            const message = messages.find((entry) => entry.id === id);
+            if (
+              !message ||
+              message.runId !== mode.targetRunId ||
+              message.createdBy !== "user" ||
+              message.context?.guest ||
+              message.scheduledTaskId ||
+              message.senderThreadId
+            )
+              return yield* reject();
+            yield* dispatchMessage(
+              {
+                type: "message.dispatch",
+                commandId: command.commandId,
+                threadId: command.threadId,
+                messageId: id,
+                text: message.text,
+                attachments: message.attachments,
+                ...(message.context ? { context: message.context } : {}),
+                createdBy: message.createdBy,
+                creationSource: message.creationSource,
+                dispatchMode: { type: "queue_after_active" },
+                steerFollowUpOfRunId: mode.targetRunId,
+              },
+              events,
+              effects,
+            );
+            if (
+              !(yield* Ref.get(events)).some(
+                (event) =>
+                  event.type === "run.created" &&
+                  event.payload.userMessageId === id &&
+                  event.payload.status === "queued",
+              )
+            )
+              return yield* reject();
+          }
+        }
         cancelUnsettledEffects = yield* dispatchMessage(dispatched, events, effects);
         yield* recordSubagentFollowup(dispatched, events).pipe(mapDispatchError(command));
         break;

@@ -237,7 +237,11 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly sourceProposedPlan?: { readonly threadId: ThreadId; readonly planId: PlanId };
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
   /** Pin an unread steer to its original run instead of interrupting a newer turn. */
-  readonly restartSteer?: { readonly runId: RunId; readonly messageIds: ReadonlyArray<MessageId> };
+  readonly restartSteer?: {
+    readonly runId: RunId;
+    readonly messageIds: ReadonlyArray<MessageId>;
+    readonly selectedSteerId?: MessageId;
+  };
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
@@ -1089,6 +1093,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
           type: "restart_active",
           targetRunId: steer.runId,
           pendingSteerIds: steer.messageIds,
+          ...(steer.selectedSteerId ? { selectedSteerId: steer.selectedSteerId } : {}),
         } as const)
       : requestedMode === "queue"
         ? ({ type: "queue_after_active" } as const)

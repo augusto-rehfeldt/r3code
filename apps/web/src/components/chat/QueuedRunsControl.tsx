@@ -93,6 +93,7 @@ export function QueuedRunsControl({
 }: {
   readonly ref?: Ref<QueuedRunsControlHandle>;
   readonly canOperateThread: boolean;
+  readonly canPickSteer?: boolean;
   readonly steerShortcut?: KeybindingShortcut | null;
   readonly editShortcutLabel?: string | null;
   readonly environmentId: EnvironmentId;
@@ -210,15 +211,16 @@ export function QueuedRunsControl({
     );
   const alreadySent = steers.some((message) => restartedIds.includes(message.id));
 
-  const restartWithSteers = async () => {
+  const restartWithSteers = async (selected?: ChatMessage) => {
     if (!restartable || !projection || !activeRun || steerInFlightRef.current || alreadySent)
       return;
     const messageIds = steers.map((message) => message.id);
-    const contexts = steers.flatMap((message) => message.context ?? []);
+    const batch = selected ? [selected] : steers;
+    const contexts = batch.flatMap((message) => message.context ?? []);
     const context = contexts.at(-1);
     const records = contexts.flatMap((value) => value.records);
-    const attachments = steers.flatMap((message) => message.attachments ?? []);
-    const text = steers
+    const attachments = batch.flatMap((message) => message.attachments ?? []);
+    const text = batch
       .map((message) => message.text)
       .filter((value) => !isAttachmentOnlyBootstrapPrompt(value))
       .join("\n\n");
@@ -231,11 +233,15 @@ export function QueuedRunsControl({
         runtimeMode: projection.thread.runtimeMode,
         interactionMode: projection.thread.interactionMode,
         dispatchMode: "restart",
-        restartSteer: { runId: activeRun.id, messageIds },
+        restartSteer: {
+          runId: activeRun.id,
+          messageIds,
+          ...(selected ? { selectedSteerId: selected.id } : {}),
+        },
         message: {
           messageId: newMessageId(),
           role: "user",
-          text: text || steers[0]!.text,
+          text: text || batch[0]!.text,
           attachments: [...new Map(attachments.map((file) => [file.id, file])).values()],
           ...(context
             ? {
@@ -623,63 +629,80 @@ export function QueuedRunsControl({
           ) : null}
         </div>
       ) : null}
-      {visibleSteers.map((message) => (
-        <div
-          key={message.id}
-          className="group/queued flex flex-col items-start rounded-lg border-s-2 border-info/60 bg-info/5 px-2 py-1.5"
-        >
-          <div className="flex w-full flex-wrap items-center justify-between gap-x-2 px-1">
-            <span
-              className="text-xs font-medium text-info-foreground"
-              data-user-message-intent={message.inputIntent}
-            >
-              {gt`Steer · waiting to be read`}
-            </span>
-            {restartable && message === visibleSteers[0] ? (
+      {visibleSteers.length > 0 ? (
+        <section className="rounded-lg border-s-2 border-info/55 bg-info/5 px-2 py-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 ps-1 text-xs font-medium text-info-foreground">
+            <span>{gt`Steer · waiting to be read`}</span>
+            {restartable && steers.length > 1 ? (
               <Button
                 size="xs"
-                variant="outline"
+                variant="ghost"
                 disabled={busyRunId !== null || alreadySent}
                 onClick={() => void restartWithSteers()}
+                aria-label={`${gt`Interrupt`} · ${gt`Send all`} (${steers.length})`}
               >
-                <ArrowUpIcon />
-                <T>Interrupt</T> ·{" "}
-                {steers.length > 1 ? (
-                  <>
-                    <T>Send all</T> ({steers.length})
-                  </>
-                ) : (
-                  <T>Send now</T>
-                )}
+                <ArrowUpIcon /> <T>Send all</T> ({steers.length})
               </Button>
             ) : null}
           </div>
-          <QueuedMessage
-            environmentId={props.environmentId}
-            message={message}
-            previewText={
-              isAttachmentOnlyBootstrapPrompt(message.text)
-                ? ""
-                : composerFileLinksToPlainText(
-                    replaceComposerContextReferences(message.text, (reference) => reference.label),
-                  )
-            }
-            thumbnails={thumbnails(message.attachments)}
-            isEditing={false}
-            timestampFormat={props.timestampFormat}
-            onOpenThread={props.onOpenThread}
-            onImageExpand={props.onImageExpand}
-          >
-            {(message.attachments ?? [])
-              .filter((attachment) => !isImageAttachment(attachment))
-              .map((attachment) => (
-                <span key={attachment.id} className="truncate">
-                  {attachment.name}
-                </span>
-              ))}
-          </QueuedMessage>
-        </div>
-      ))}
+          <div className="divide-y divide-border/60">
+            {visibleSteers.map((message, index) => (
+              <div
+                key={message.id}
+                data-user-message-intent={message.inputIntent}
+                className="group/queued flex min-w-0 flex-col py-0.5"
+              >
+                <QueuedMessage
+                  environmentId={props.environmentId}
+                  message={message}
+                  compact={steers.length > 1}
+                  previewText={
+                    isAttachmentOnlyBootstrapPrompt(message.text)
+                      ? ""
+                      : composerFileLinksToPlainText(
+                          replaceComposerContextReferences(
+                            message.text,
+                            (reference) => reference.label,
+                          ),
+                        )
+                  }
+                  thumbnails={thumbnails(message.attachments)}
+                  isEditing={false}
+                  timestampFormat={props.timestampFormat}
+                  onOpenThread={props.onOpenThread}
+                  onImageExpand={props.onImageExpand}
+                >
+                  {(message.attachments ?? [])
+                    .filter((attachment) => !isImageAttachment(attachment))
+                    .map((attachment) => (
+                      <span key={attachment.id} className="truncate">
+                        {attachment.name}
+                      </span>
+                    ))}
+                  {restartable && (steers.length === 1 || props.canPickSteer) ? (
+                    <SharedTooltipTrigger
+                      label={`${gt`Interrupt`} · ${gt`Send now`}`}
+                      render={
+                        <Button
+                          size="icon-xs"
+                          variant="outline"
+                          aria-label={`${gt`Interrupt`} · ${gt`Send now`} (${pageStart + index + 1})`}
+                          disabled={busyRunId !== null || alreadySent}
+                          onClick={() =>
+                            void restartWithSteers(steers.length > 1 ? message : undefined)
+                          }
+                        />
+                      }
+                    >
+                      <ArrowUpIcon />
+                    </SharedTooltipTrigger>
+                  ) : null}
+                </QueuedMessage>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {items.length > 0 ? queue : null}
     </div>
   );
@@ -794,6 +817,7 @@ function QueuedMessageText(props: {
 function QueuedMessage(props: {
   readonly environmentId: EnvironmentId;
   readonly message: QueuedRunMessage | ChatMessage | undefined;
+  readonly compact?: boolean;
   readonly previewText: string;
   readonly thumbnails: ReadonlyArray<ChatImageAttachment>;
   readonly isEditing: boolean;
@@ -852,7 +876,7 @@ function QueuedMessage(props: {
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-col rounded-lg text-sm",
-            collapsed ? "basis-72" : "basis-full",
+            collapsed ? (props.compact ? "basis-40" : "basis-72") : "basis-full",
             props.isEditing
               ? "bg-muted text-foreground"
               : attribution === "guest"
@@ -924,7 +948,7 @@ function QueuedMessage(props: {
           ) : null}
         </div>
         <div className="ms-auto flex flex-wrap items-center justify-end gap-0.5 text-xs text-muted-foreground">
-          {props.message ? (
+          {props.message && !props.compact ? (
             <span className="me-1 flex items-center gap-2 px-1">
               {scheduledTaskId ? (
                 <InlineButton
