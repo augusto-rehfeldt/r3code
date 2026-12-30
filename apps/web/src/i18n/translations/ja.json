@@ -13306,8 +13306,6 @@
   "2b1d004c15e76aa4": "使用済み",
   "67fcf7c0cfe9aba4": "使用量の上限を取得できません",
   "0adb9a476f7109e4": "コマンド",
-  "1b7c524fccf06537": "対応待ち",
-  "622a159ad0eabdcb": "実行中",
   "84b1b2ece5c17a2f": "Command Code のプランとクレジット",
   "1f4d2ae880926104": ["次の確認 ", { "t": "ScheduledRelativeLabel", "i": 1 }],
   "eee57f650eb1adb9": ["RAM が ", ["percent"], "% 未満になるまで待機"],

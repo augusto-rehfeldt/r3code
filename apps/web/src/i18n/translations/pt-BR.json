@@ -13184,8 +13184,6 @@
   "2b1d004c15e76aa4": "Usado",
   "67fcf7c0cfe9aba4": "Limites de uso indisponíveis",
   "0adb9a476f7109e4": "Comandos",
-  "1b7c524fccf06537": "Precisa de você",
-  "622a159ad0eabdcb": "Executando",
   "84b1b2ece5c17a2f": "Plano e créditos do Command Code",
   "1f4d2ae880926104": ["próxima verificação ", { "t": "ScheduledRelativeLabel", "i": 1 }],
   "eee57f650eb1adb9": ["Aguarda a RAM ficar abaixo de ", ["percent"], "%"],

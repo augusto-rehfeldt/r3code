@@ -14097,8 +14097,6 @@
   "2b1d004c15e76aa4": "Zużyte",
   "67fcf7c0cfe9aba4": "Limity użycia niedostępne",
   "0adb9a476f7109e4": "Polecenia",
-  "1b7c524fccf06537": "Czeka na ciebie",
-  "622a159ad0eabdcb": "Uruchomione",
   "84b1b2ece5c17a2f": "Plan i środki z Command Code",
   "1f4d2ae880926104": ["następne sprawdzenie ", { "t": "ScheduledRelativeLabel", "i": 1 }],
   "eee57f650eb1adb9": ["Czeka, aż RAM spadnie poniżej ", ["percent"], "%"],

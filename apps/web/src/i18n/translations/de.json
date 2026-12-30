@@ -13478,8 +13478,6 @@
   "2b1d004c15e76aa4": "Verbraucht",
   "67fcf7c0cfe9aba4": "Nutzungslimits nicht verfügbar",
   "0adb9a476f7109e4": "Befehle",
-  "1b7c524fccf06537": "Braucht dich",
-  "622a159ad0eabdcb": "Läuft",
   "84b1b2ece5c17a2f": "Tarif und Guthaben von Command Code",
   "1f4d2ae880926104": ["nächste Prüfung ", { "t": "ScheduledRelativeLabel", "i": 1 }],
   "eee57f650eb1adb9": ["Wartet, bis der RAM unter ", ["percent"], "% fällt"],

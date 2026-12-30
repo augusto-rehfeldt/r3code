@@ -12464,8 +12464,6 @@
   "2b1d004c15e76aa4": "사용",
   "67fcf7c0cfe9aba4": "사용량 한도를 확인할 수 없음",
   "0adb9a476f7109e4": "명령",
-  "1b7c524fccf06537": "조치 필요",
-  "622a159ad0eabdcb": "실행 중",
   "84b1b2ece5c17a2f": "Command Code 요금제 및 크레딧",
   "1f4d2ae880926104": ["다음 확인 ", { "t": "ScheduledRelativeLabel", "i": 1 }],
   "eee57f650eb1adb9": ["RAM이 ", ["percent"], "% 미만이 될 때까지 대기"],

@@ -12964,8 +12964,6 @@
   "2b1d004c15e76aa4": "Använt",
   "67fcf7c0cfe9aba4": "Användningsgränser är inte tillgängliga",
   "0adb9a476f7109e4": "Kommandon",
-  "1b7c524fccf06537": "Behöver dig",
-  "622a159ad0eabdcb": "Körs",
   "84b1b2ece5c17a2f": "Plan och krediter från Command Code",
   "1f4d2ae880926104": ["nästa kontroll ", { "t": "ScheduledRelativeLabel", "i": 1 }],
   "eee57f650eb1adb9": ["Väntar på att RAM sjunker under ", ["percent"], "%"],

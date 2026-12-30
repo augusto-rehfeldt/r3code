@@ -12251,8 +12251,6 @@
   "2b1d004c15e76aa4": "已用",
   "67fcf7c0cfe9aba4": "无法获取用量限制",
   "0adb9a476f7109e4": "命令",
-  "1b7c524fccf06537": "需要你",
-  "622a159ad0eabdcb": "运行中",
   "84b1b2ece5c17a2f": "Command Code 的套餐和额度",
   "1f4d2ae880926104": ["下次检查 ", { "t": "ScheduledRelativeLabel", "i": 1 }],
   "eee57f650eb1adb9": ["等待内存降至 ", ["percent"], "% 以下"],

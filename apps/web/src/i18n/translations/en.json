@@ -12690,8 +12690,6 @@
   "2b1d004c15e76aa4": "Used",
   "67fcf7c0cfe9aba4": "Usage limits unavailable",
   "0adb9a476f7109e4": "Commands",
-  "1b7c524fccf06537": "Needs you",
-  "622a159ad0eabdcb": "Running",
   "84b1b2ece5c17a2f": "Plan and credits from Command Code",
   "1f4d2ae880926104": ["next check ", { "t": "ScheduledRelativeLabel", "i": 1 }],
   "eee57f650eb1adb9": ["Waits for RAM below ", ["percent"], "%"],
