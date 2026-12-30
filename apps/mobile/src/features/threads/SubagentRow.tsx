@@ -224,7 +224,12 @@ export function SubagentProviderMark(props: {
   ) : driver === undefined ? (
     <SymbolView name="robot" size={props.size - 1} tintColorClassName="accent-icon-muted" />
   ) : (
-    <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={props.size} />
+    <ProviderIcon
+      displayName={provider ? resolveProviderInstanceDisplayName(provider) : undefined}
+      provider={driver}
+      iconUrl={provider?.iconUrl}
+      size={props.size}
+    />
   );
 }
 

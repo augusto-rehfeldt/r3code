@@ -147,14 +147,18 @@ export function SettingsProviderAccountsRouteScreen() {
             </EnvironmentMatrix>
           </>
         )}
-        {!projectSelected && selectedTargets.map((environment) => (
-          <WorkerRoutingSection
-            key={environment.environmentId}
-            environment={environment}
-            providers={online.find((target) => target.environmentId === environment.environmentId)?.providers ?? []}
-            showEnvironment={selectedTargets.length > 1}
-          />
-        ))}
+        {!projectSelected &&
+          selectedTargets.map((environment) => (
+            <WorkerRoutingSection
+              key={environment.environmentId}
+              environment={environment}
+              providers={
+                online.find((target) => target.environmentId === environment.environmentId)
+                  ?.providers ?? []
+              }
+              showEnvironment={selectedTargets.length > 1}
+            />
+          ))}
         <UsageSourcesSection
           environments={environments}
           online={online}
@@ -194,7 +198,12 @@ export function SettingsProviderAccountsRouteScreen() {
 function ProviderAccountIcon({ row }: { readonly row: ProviderAccountRow }) {
   return (
     <View>
-      <ProviderIcon provider={row.driver} iconUrl={row.iconUrl} size={22} />
+      <ProviderIcon
+        displayName={row.cells[0]?.name}
+        provider={row.driver}
+        iconUrl={row.iconUrl}
+        size={22}
+      />
       {row.accentColor === undefined ? null : (
         <View
           className="absolute -right-1 -bottom-1 size-2.5 rounded-full"

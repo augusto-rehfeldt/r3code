@@ -162,7 +162,12 @@ export function providerInstanceTabMetrics(iconSize: number) {
   } as const;
 }
 
+export function isOhMyPi(driver: string | null | undefined, name: string | undefined) {
+  return driver === "pi" && /^(?:oh[ _-]*my[ _-]*pi|omp)$/i.test(name?.trim() ?? "");
+}
+
 interface ProviderInstanceBadgeEntry {
+  readonly displayName?: string | undefined;
   readonly driverKind: ProviderDriverKind;
   readonly acpRegistryAgentId?: string | undefined;
   readonly enabled: boolean;
@@ -171,6 +176,12 @@ interface ProviderInstanceBadgeEntry {
 /** Instances whose logos look alike, so only their badges tell them apart. */
 function isBadgeSibling(entry: ProviderInstanceBadgeEntry, candidate: ProviderInstanceBadgeEntry) {
   if (candidate.driverKind !== entry.driverKind) return false;
+  if (
+    entry.driverKind === "pi" &&
+    isOhMyPi(entry.driverKind, entry.displayName) !==
+      isOhMyPi(candidate.driverKind, candidate.displayName)
+  )
+    return false;
   // Historical threads still need to distinguish accounts that are all disabled.
   if (entry.enabled && !candidate.enabled) return false;
   return (

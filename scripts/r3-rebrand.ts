@@ -93,7 +93,7 @@ function rewrite(path: string, change: (text: string) => string): boolean {
 // R3_MOBILE_UPDATE_URL and _CERTIFICATE enable R3's own updates (scripts/r3-android-update.mjs).
 function isolateMobileApp(): boolean {
   const updateUrl = process.env.R3_MOBILE_UPDATE_URL;
-  const androidBuild = Number(process.env.R3_ANDROID_VERSION_CODE ?? 2);
+  const androidBuild = Number(process.env.R3_ANDROID_VERSION_CODE ?? 3);
   if (!Number.isInteger(androidBuild) || androidBuild < 1 || androidBuild > 2100000000) {
     throw new Error("Invalid R3_ANDROID_VERSION_CODE");
   }

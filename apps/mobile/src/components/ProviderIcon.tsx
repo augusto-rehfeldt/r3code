@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { Defs, LinearGradient, Path, Stop, Svg } from "react-native-svg";
 import { View } from "react-native";
 import {
+  isOhMyPi,
   normalizeProviderAccentColor,
   providerAccentForegroundColor,
   providerInstanceInitials,
@@ -21,6 +22,7 @@ import {
 } from "@t3tools/client-runtime/provider-clients";
 
 type ProviderIconProps = {
+  readonly displayName?: string | undefined;
   readonly provider: string | null | undefined;
   readonly iconUrl?: string | null | undefined;
   readonly size?: number;
@@ -106,6 +108,21 @@ export function ProviderIcon(props: ProviderIconProps) {
     );
   }
 
+  // Standalone mark from https://omp.sh/favicon.svg, without the favicon tile.
+  if (isOhMyPi(props.provider, props.displayName)) {
+    return (
+      <Svg width={size} height={size} viewBox="10 12.5 45 45">
+        <Defs>
+          <LinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <Stop offset={0} stopColor="#f84fcc" />
+            <Stop offset={0.5} stopColor="#9362f4" />
+            <Stop offset={1} stopColor="#00dbe4" />
+          </LinearGradient>
+        </Defs>
+        <Path fill={`url(#${gradientId})`} d="M10 14h45v9h-9v33h-9V23h-9v22h-9V23h-9z" />
+      </Svg>
+    );
+  }
   const packageIcon =
     props.provider === "openrouter"
       ? openRouterIcon
@@ -222,7 +239,12 @@ export function ProviderInstanceIcon(props: {
   ) : null;
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-      <ProviderIcon iconUrl={props.iconUrl} provider={props.provider} size={size} />
+      <ProviderIcon
+        displayName={props.displayName}
+        iconUrl={props.iconUrl}
+        provider={props.provider}
+        size={size}
+      />
       {corner && badge ? (
         // An absolute view is capped at the logo width, so a wider anchor holds the tab.
         <View

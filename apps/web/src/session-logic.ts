@@ -320,6 +320,26 @@ const PERSISTENT_RESOURCE_V2_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"
   "link_request",
 ]);
 
+export function selectPendingSteers(
+  entries: ReadonlyArray<TimelineEntry>,
+  optimistic: ReadonlyArray<ChatMessage>,
+) {
+  const pending: ChatMessage[] = [];
+  for (const entry of entries) {
+    if (entry.kind !== "message" || entry.message.role !== "user") continue;
+    const { message, projectedItem } = entry;
+    if (message.inputIntent !== "steer" && message.inputIntent !== "promoted_queued_to_steer")
+      continue;
+    if (
+      projectedItem
+        ? projectedItem.item.status === "pending"
+        : optimistic.some((item) => item.id === message.id)
+    )
+      pending.push(message);
+  }
+  return pending;
+}
+
 export function timelineEntryIsPersistentResourceCard(entry: TimelineEntry): boolean {
   return (
     entry.kind === "event" && PERSISTENT_RESOURCE_V2_ITEM_TYPES.has(entry.projectedItem.item.type)

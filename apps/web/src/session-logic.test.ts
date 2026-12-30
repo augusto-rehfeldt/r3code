@@ -36,6 +36,7 @@ import {
   findLatestTaskList,
   isLatestRunSettled,
   selectMessageImageResources,
+  selectPendingSteers,
   type TimelineEntry,
   workEntryDisplayIndicatesToolFailure,
   workEntryIndicatesToolSuccess,
@@ -671,21 +672,43 @@ describe("V2 session presentation", () => {
       "steer",
       "promoted_queued_to_steer",
     ] as const) {
-      expect(
-        deriveTimelineEntriesFromVisibleTurnItems({
-          visibleTurnItems: [
-            {
-              position: 0,
-              visibility: "local",
-              sourceThreadId: projection.thread.id,
-              sourceItemId: dispatchedItem.id,
-              item: { ...dispatchedItem, inputIntent, status: "pending" },
-            },
-          ],
-          optimisticMessages: [],
-        }),
-      ).toHaveLength(inputIntent === "queued_turn" ? 0 : 1);
+      const pending = deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [
+          {
+            position: 0,
+            visibility: "local",
+            sourceThreadId: projection.thread.id,
+            sourceItemId: dispatchedItem.id,
+            item: { ...dispatchedItem, inputIntent, status: "pending" },
+          },
+        ],
+        optimisticMessages: [],
+      });
+      expect(pending).toHaveLength(inputIntent === "queued_turn" ? 0 : 1);
+      expect(selectPendingSteers(pending, []).map((message) => message.id)).toEqual(
+        inputIntent === "steer" || inputIntent === "promoted_queued_to_steer" ? [messageId] : [],
+      );
     }
+    const steering = { ...optimisticMessage, inputIntent: "steer" as const };
+    const optimistic = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [],
+      optimisticMessages: [steering],
+    });
+    expect(selectPendingSteers(optimistic, [steering])).toEqual([steering]);
+    const acknowledged = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [
+        {
+          position: 0,
+          visibility: "local",
+          sourceThreadId: projection.thread.id,
+          sourceItemId: dispatchedItem.id,
+          item: { ...dispatchedItem, inputIntent: "steer" },
+        },
+      ],
+      optimisticMessages: [steering],
+    });
+    expect(selectPendingSteers(acknowledged, [steering])).toEqual([]);
+    expect(acknowledged.map((entry) => entry.id)).toEqual([messageId]);
     const promotedEntries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [
         {

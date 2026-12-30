@@ -1,6 +1,7 @@
 import { type CSSProperties, memo } from "react";
 
 import {
+  isOhMyPi,
   normalizeProviderAccentColor,
   providerAccentForegroundColor,
   providerInstanceGlyphs,
@@ -19,6 +20,8 @@ import {
   OpenRouterIcon,
 } from "../Icons";
 
+// Official app mark from https://omp.sh/favicon.svg, bundled for offline desktops.
+import ohMyPiIcon from "~/assets/oh-my-pi.svg";
 import { cn } from "~/lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
@@ -184,7 +187,14 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       style={accentStyle}
       data-provider-accent-color={accentColor}
     >
-      {isAcpRegistry ? (
+      {isOhMyPi(props.driverKind, props.displayName) ? (
+        <img
+          src={ohMyPiIcon}
+          alt=""
+          draggable={false}
+          className={cn("size-5 shrink-0", iconClassName)}
+        />
+      ) : isAcpRegistry ? (
         <AcpRegistryAgentIcon
           className={cn("size-5 rounded-none bg-transparent", iconClassName)}
           fallbackClassName="size-full"

@@ -5,6 +5,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
+import { shouldShowInstanceBadge } from "./state/providerInstanceDisplay.ts";
 
 import {
   buildProviderInstanceOverridePatch,
@@ -203,4 +204,20 @@ describe("planProviderInstanceUpdate", () => {
 
     expect(patch).toEqual({});
   });
+});
+
+it("keeps Pi and Oh My Pi unbadged unless an account shares the same mark", () => {
+  const entries = ["Pi", "Oh My Pi", "OMP"].map((displayName) => ({
+    displayName,
+    driverKind: ProviderDriverKind.make("pi"),
+    enabled: true,
+  }));
+  expect(entries.map((entry) => shouldShowInstanceBadge(entry, entries))).toEqual([
+    false,
+    true,
+    true,
+  ]);
+  expect(
+    entries.slice(0, 2).map((entry) => shouldShowInstanceBadge(entry, entries.slice(0, 2))),
+  ).toEqual([false, false]);
 });

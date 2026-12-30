@@ -38,6 +38,7 @@ export function resolveThreadProviderInstance(
       { ...entry, enabled: snapshot.enabled, acpRegistryAgentId: snapshot.acpRegistryAgentId },
       providers.map((provider) => ({
         driverKind: provider.driver,
+        displayName: resolveProviderInstanceDisplayName(provider),
         enabled: provider.enabled,
         acpRegistryAgentId: provider.acpRegistryAgentId,
       })),

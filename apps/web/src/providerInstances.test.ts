@@ -9,6 +9,7 @@ import {
   resolveDefaultProviderModelSelection,
   resolveProviderInstanceInitials,
   resolveSelectableProviderInstance,
+  shouldShowInstanceBadge,
 } from "./providerInstances";
 
 function provider(input: {
@@ -124,6 +125,23 @@ describe("isProviderInstancePickerReady", () => {
     expect(ready(failed)).toBe(false);
     expect(ready({ ...failed, status: "warning", auth: { status: "unknown" } })).toBe(false);
   });
+});
+
+it("distinguishes Pi and Oh My Pi by logo, but keeps badges for matching accounts", () => {
+  const pi = ProviderDriverKind.make("pi");
+  const entries = deriveProviderInstanceEntries([
+    provider({ provider: pi, instanceId: "pi", displayName: "Pi" }),
+    provider({ provider: pi, instanceId: "oh-my-pi", displayName: "Oh My Pi" }),
+    provider({ provider: pi, instanceId: "work", displayName: "Work" }),
+    provider({ provider: pi, instanceId: "omp", displayName: "OMP" }),
+  ]);
+  const badges = (count: number) => {
+    const visible = entries.slice(0, count);
+    return visible.map((entry) => shouldShowInstanceBadge(entry, visible.values()));
+  };
+  expect(badges(2)).toEqual([false, false]);
+  expect(badges(3)).toEqual([true, false, true]);
+  expect(badges(4)).toEqual([true, true, true, true]);
 });
 
 describe("applyProviderInstanceSettings", () => {

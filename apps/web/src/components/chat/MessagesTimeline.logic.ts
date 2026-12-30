@@ -49,6 +49,7 @@ import {
   contextCompactionTokenCounts,
   latestRunningWork,
   workEntriesViewedImages,
+  workEntryViewedImagePath,
   type ToolGroupSummaryKind,
   type ViewedImage,
   liveThoughtLine,
@@ -802,6 +803,13 @@ function expandedWorkGroupRow(
     groupedEntries,
     isExpandedToolGroup: true,
   };
+}
+
+// An image gallery belongs to its consecutive reads, not the group's latest command.
+function isImageRead(entry: WorkLogEntry) {
+  return entry.toolLifecycleStatus === "inProgress"
+    ? workEntriesViewedImages([entry]).length > 0
+    : workEntryViewedImagePath(entry) !== null;
 }
 
 function viewedImagesRows(
@@ -2305,6 +2313,8 @@ export function deriveMessagesTimelineRows(
       } else if ((entry.attempt?.id ?? null) !== tailAttemptId) {
         break;
       }
+      const following = activeToolEntries.at(-1);
+      if (following && isImageRead(following.entry) !== isImageRead(entry.entry)) break;
       activeToolEntries.push(entry);
     }
   }
@@ -2667,6 +2677,7 @@ export function deriveMessagesTimelineRows(
           if (
             !nextEntry ||
             nextEntry.kind !== "work" ||
+            isImageRead(nextEntry.entry) !== isImageRead(timelineEntry.entry) ||
             standaloneTrailingWorkEntryIds.has(nextEntry.id) ||
             isHiddenDeferredTurnAnchor(nextEntry.entry) ||
             nextEntry.entry.sourceActivityKind === "context-compaction" ||

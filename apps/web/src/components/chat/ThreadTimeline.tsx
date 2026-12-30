@@ -1,3 +1,4 @@
+import type { ChatMessage } from "../../types";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { type ComponentProps, useLayoutEffect } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
@@ -23,6 +24,7 @@ export function ThreadTimeline({
   threadDetailRef,
   entriesInput,
   draftEntries,
+  pendingSteers,
   activeThreadKey,
   syncing,
   detailLoading,
@@ -30,6 +32,7 @@ export function ThreadTimeline({
 }: Omit<ComponentProps<typeof MessagesTimeline>, "timelineEntries"> & {
   /** Null until the thread's detail may load; see resolveThreadDetailRef. */
   threadDetailRef: ScopedThreadRef | null;
+  pendingSteers: ReadonlyArray<ChatMessage>;
   /** Without the nodes: every tool call replaces them, so the timeline reads them itself. */
   entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems" | "nodes">;
   /** A local draft's optimistic rows; null for a server thread. */
@@ -64,9 +67,16 @@ export function ThreadTimeline({
     }
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
+  const pendingIds = new Set(pendingSteers.map((message) => message.id));
+  const history =
+    pendingIds.size === 0
+      ? displayedEntries
+      : displayedEntries.filter(
+          (entry) => entry.kind !== "message" || !pendingIds.has(entry.message.id),
+        );
   return (
     <FileLinkOpenerContext value={openFileLinkFromChat}>
-      <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+      <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={history} />
     </FileLinkOpenerContext>
   );
 }

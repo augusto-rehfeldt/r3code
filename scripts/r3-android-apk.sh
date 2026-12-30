@@ -52,7 +52,7 @@ else
 fi
 if [[ -n "${R3_ANDROID_KEYSTORE:-}" && -n "${R3_MOBILE_UPDATE_URL:-}" ]]; then
   version="$("${apksigner%/*}/aapt" dump badging "$out" | sed -n "1s/.*versionCode='\([0-9]*\)'.*/\1/p")"
-  [[ "$version" == "${R3_ANDROID_VERSION_CODE:-2}" ]] || exit 1
+  [[ "$version" == "${R3_ANDROID_VERSION_CODE:-3}" ]] || exit 1
   printf '%s\n' "$version" > "${out%.apk}.version"
 fi
 echo "wrote $out"

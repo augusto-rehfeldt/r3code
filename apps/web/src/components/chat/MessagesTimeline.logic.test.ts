@@ -1145,7 +1145,7 @@ describe("deriveMessagesTimelineRows", () => {
           runId,
           status: settled ? "completed" : "running",
           startedAt: DateTime.formatIso(at(0)),
-          completedAt: settled ? DateTime.formatIso(at(5)) : null,
+          completedAt: settled ? DateTime.formatIso(at(7)) : null,
         },
         runningRunId: settled ? null : runId,
         isWorking: !settled,
@@ -1236,16 +1236,24 @@ describe("deriveMessagesTimelineRows", () => {
         read("read-missing", 3, "/repo/docs/missing.png", "failed"),
         read("read-sidebar-again", 4, "/repo/docs/sidebar.png"),
         read("read-topbar", 5, "/repo/docs/topbar.png"),
+        {
+          ...base("tasklist", 6),
+          type: "command_execution" as const,
+          input: "tasklist",
+          output: "",
+          status: settled ? ("completed" as const) : ("running" as const),
+          completedAt: settled ? at(7) : null,
+        },
         settled
           ? {
-              ...base("answer", 6),
+              ...base("answer", 7),
               type: "assistant_message" as const,
               messageId: MessageId.make("answer"),
               text: "Here are both layouts",
               streaming: false,
             }
           : {
-              ...base("ask-again", 6),
+              ...base("ask-again", 7),
               status: "waiting" as const,
               completedAt: null,
               type: "user_input_request" as const,
@@ -1278,6 +1286,14 @@ describe("deriveMessagesTimelineRows", () => {
         turnDiffSummaries: [],
         supportsConversationRollback: false,
       });
+      const command = rows.findIndex(
+        (row) =>
+          (row.kind === "work-live" || row.kind === "work") &&
+          row.groupedEntries.some((entry) => entry.projectedItem?.item.id === "tasklist"),
+      );
+      if (!settled || expandedRunIds) {
+        expect(command).toBeGreaterThan(rows.findLastIndex((row) => row.kind === "viewed-images"));
+      }
       return rows.flatMap((row, index) =>
         row.kind === "viewed-images"
           ? [{ after: rows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }]
@@ -1286,10 +1302,15 @@ describe("deriveMessagesTimelineRows", () => {
     };
     const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
 
-    expect(viewedImages(false)).toEqual([{ after: "work-live", paths }]);
+    // A non-image action separates the two reads of sidebar.png.
+    const galleries = [
+      { after: "work", paths: [paths[0]] },
+      { after: "work-toggle", paths },
+    ];
+    expect(viewedImages(false)).toEqual(galleries);
     // A settled turn's fold keeps hiding its work, images included, until it is opened.
     expect(viewedImages(true)).toEqual([]);
-    expect(viewedImages(true, new Set([runId]))).toEqual([{ after: "work-toggle", paths }]);
+    expect(viewedImages(true, new Set([runId]))).toEqual(galleries);
   });
 
   it("reuses one activity row for initial thinking and the latest tool", () => {

@@ -80,6 +80,7 @@ export function ModelRowContent(
               />
             ) : (
               <ProviderIcon
+                displayName={badge?.displayName}
                 iconUrl={props.option.providerIconUrl}
                 provider={props.option.providerDriver}
                 size={20}

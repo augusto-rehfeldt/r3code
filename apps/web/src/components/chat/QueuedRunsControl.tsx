@@ -1,3 +1,4 @@
+import { selectMessageImageResources } from "../../session-logic";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -79,17 +80,6 @@ export interface QueuedRunsControlHandle {
 
 type ThreadQueueProjection = Parameters<typeof deriveThreadQueueWorkflowState>[0];
 
-function queuedImageResources(projection: ThreadQueueProjection | undefined) {
-  if (!projection) return [];
-  return deriveThreadQueueWorkflowState(projection).queuedRuns.flatMap(({ attachments }) =>
-    attachments.flatMap((attachment) =>
-      isImageAttachment(attachment)
-        ? [{ _tag: "attachment" as const, attachmentId: attachment.id }]
-        : [],
-    ),
-  );
-}
-
 export function QueuedRunsControl({
   ref,
   ...props
@@ -100,6 +90,7 @@ export function QueuedRunsControl({
   readonly editShortcutLabel?: string | null;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly pendingSteers?: ReadonlyArray<ChatMessage>;
   readonly optimisticMessages: ReadonlyArray<
     Pick<ChatMessage, "id" | "inputIntent" | "text" | "attachments">
   >;
@@ -133,14 +124,15 @@ export function QueuedRunsControl({
   const steerInFlightRef = useRef(false);
   // Run-only acknowledgements can resurrect pending rows after cancellation or startup.
   const acknowledgedMessageIds = new Set((projection?.messages ?? []).map((message) => message.id));
-  const queuedImageAttachmentResources = queuedImageResources(projection);
-  const queuedImageAttachmentUrls = useAssetUrls(
-    props.environmentId,
-    queuedImageAttachmentResources,
-  );
   const workflow = projection ? deriveThreadQueueWorkflowState(projection, messages) : null;
   const queued = workflow?.queuedRuns ?? [];
   const activeRun = workflow?.activeRun ?? null;
+  const steers = props.pendingSteers ?? [];
+  const resources = [
+    ...steers.flatMap((message) => selectMessageImageResources(message.attachments)),
+    ...queued.flatMap((item) => selectMessageImageResources(item.attachments)),
+  ];
+  const urls = useAssetUrls(props.environmentId, resources);
   const canSendRun = (startsOwnTurn: boolean, stopBlocksPromotion = false) =>
     !props.workspaceMissing &&
     (workflow?.canSendNow === true ||
@@ -148,11 +140,16 @@ export function QueuedRunsControl({
         !stopBlocksPromotion &&
         (!startsOwnTurn || workflow.promoteSkipsCompaction === true)));
   const queuedImageUrlById = new Map(
-    queuedImageAttachmentUrls.flatMap((url, index) => {
-      const resource = queuedImageAttachmentResources[index];
+    urls.flatMap((url, index) => {
+      const resource = resources[index];
       return url && resource ? [[resource.attachmentId, url] as const] : [];
     }),
   );
+  const thumbnails = (attachments: ChatMessage["attachments"]) =>
+    (attachments ?? []).filter(isImageAttachment).map<ChatImageAttachment>((attachment) => {
+      const previewUrl = attachment.previewUrl ?? queuedImageUrlById.get(attachment.id);
+      return { ...attachment, type: "image", ...(previewUrl ? { previewUrl } : {}) };
+    });
   const optimisticQueued = props.optimisticMessages.filter(
     (message) => message.inputIntent === "queued_turn" && !acknowledgedMessageIds.has(message.id),
   );
@@ -169,14 +166,7 @@ export function QueuedRunsControl({
       // A guest's message keeps the guest's words; the owner can cancel it, not rewrite it.
       editable: context?.guest === undefined,
       attachments,
-      thumbnails: attachments.filter(isImageAttachment).map<ChatImageAttachment>((attachment) => {
-        const previewUrl = queuedImageUrlById.get(attachment.id);
-        return {
-          ...attachment,
-          type: "image",
-          ...(previewUrl ? { previewUrl } : {}),
-        };
-      }),
+      thumbnails: thumbnails(attachments),
       pending: false,
     })),
     ...optimisticQueued.map((message) => ({
@@ -269,7 +259,7 @@ export function QueuedRunsControl({
     },
   }));
 
-  if (items.length === 0) return null;
+  if (items.length === 0 && steers.length === 0) return null;
 
   const remove = async (runId: RunId) => {
     setBusyRunId(runId);
@@ -301,7 +291,7 @@ export function QueuedRunsControl({
     }
   };
 
-  return (
+  const queue = (
     <section
       aria-label={gt`${plural(
         { count: items.length },
@@ -311,10 +301,9 @@ export function QueuedRunsControl({
         },
       )}`}
       data-thread-queue="true"
-      // Anchors the sr-only live region; unanchored, it escapes the timeline scroller and makes the chat column scroll.
-      className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2 pb-4"
+      className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2"
     >
-      <span className="sr-only" aria-live="polite">
+      <span className="text-xs font-medium text-muted-foreground" aria-live="polite">
         {gt`${plural(
           { count: items.length },
           {
@@ -323,7 +312,7 @@ export function QueuedRunsControl({
           },
         )}`}
       </span>
-      <ol className="flex flex-col items-end gap-3" id={queueListId}>
+      <ol className="flex flex-col items-end gap-1.5" id={queueListId}>
         {visibleItems.map((item, position) => {
           const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
             ? ""
@@ -335,7 +324,10 @@ export function QueuedRunsControl({
           const lastCollapsedRow = collapsible && !showAll && position === visibleItems.length - 1;
           const isEditing = item.runId !== null && item.runId === props.editingRunId;
           // The server decides on the agent's text, and a goal command can stop the turn.
-          const sentText = { text: item.message?.text ?? item.text, attachments: item.attachments };
+          const sentText = {
+            text: item.message?.text ?? item.text,
+            attachments: item.attachments,
+          };
           const movesCommandFirst = isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
           return (
             <li
@@ -344,8 +336,11 @@ export function QueuedRunsControl({
               aria-posinset={position + 1}
               aria-setsize={items.length}
               aria-current={isEditing ? "true" : undefined}
-              className="group/queued flex w-full flex-col items-end gap-1"
+              className="group/queued relative flex w-full flex-col items-end gap-0.5 ps-6"
             >
+              <span className="absolute start-0 top-0.5 flex size-5 items-center justify-center rounded-full bg-muted text-2xs tabular-nums text-muted-foreground">
+                {position + 1}
+              </span>
               <QueuedMessage
                 environmentId={props.environmentId}
                 message={item.message}
@@ -556,6 +551,52 @@ export function QueuedRunsControl({
       ) : null}
     </section>
   );
+
+  return (
+    <div
+      data-pending-tray
+      className="mb-1.5 max-h-[min(26dvh,14rem)] space-y-2 overflow-y-auto overscroll-contain scrollbar-gutter-both rounded-xl border border-border/70 bg-background px-3 py-2"
+    >
+      {steers.map((message) => (
+        <div
+          key={message.id}
+          className="group/queued flex flex-col items-start gap-1 border-s-2 border-info/60 ps-2"
+        >
+          <span
+            className="text-xs text-muted-foreground"
+            data-user-message-intent={message.inputIntent}
+          >
+            {gt`Steer · waiting to be read`}
+          </span>
+          <QueuedMessage
+            environmentId={props.environmentId}
+            message={message}
+            previewText={
+              isAttachmentOnlyBootstrapPrompt(message.text)
+                ? ""
+                : composerFileLinksToPlainText(
+                    replaceComposerContextReferences(message.text, (reference) => reference.label),
+                  )
+            }
+            thumbnails={thumbnails(message.attachments)}
+            isEditing={false}
+            timestampFormat={props.timestampFormat}
+            onOpenThread={props.onOpenThread}
+            onImageExpand={props.onImageExpand}
+          >
+            {(message.attachments ?? [])
+              .filter((attachment) => !isImageAttachment(attachment))
+              .map((attachment) => (
+                <span key={attachment.id} className="truncate">
+                  {attachment.name}
+                </span>
+              ))}
+          </QueuedMessage>
+        </div>
+      ))}
+      {items.length > 0 ? queue : null}
+    </div>
+  );
 }
 
 type QueuedRunMessage = NonNullable<ThreadQueueProjection["messages"][number]>;
@@ -600,10 +641,9 @@ function QueuedMessageText(props: {
   );
 }
 
-/** A queued turn wears its sent form's attribution; only the dashed edge and controls differ. */
 function QueuedMessage(props: {
   readonly environmentId: EnvironmentId;
-  readonly message: QueuedRunMessage | undefined;
+  readonly message: QueuedRunMessage | ChatMessage | undefined;
   readonly previewText: string;
   readonly thumbnails: ReadonlyArray<ChatImageAttachment>;
   readonly isEditing: boolean;
@@ -656,17 +696,15 @@ function QueuedMessage(props: {
       {presentation?.guestName === undefined ? null : (
         <GuestMessageName name={presentation.guestName} />
       )}
-      {/* Dashed and unfilled: a turn that has not been sent yet. */}
       <div
         className={cn(
-          "flex min-w-0 max-w-[80%] flex-col rounded-2xl border border-dashed text-sm",
+          "flex min-w-0 w-full flex-col rounded-lg text-sm",
           props.isEditing
-            ? "border-primary/60 text-foreground"
+            ? "bg-muted text-foreground"
             : attribution === "guest"
-              ? "border-guest/50 text-muted-foreground"
-              : "border-muted-foreground/40 text-muted-foreground",
-          fold === null && "px-3 py-2",
-          fold !== null && expanded && "w-full",
+              ? "border-s-2 border-guest/50 text-muted-foreground"
+              : "text-foreground",
+          fold === null && "px-1 py-0.5",
         )}
       >
         {fold ? (
@@ -728,7 +766,7 @@ function QueuedMessage(props: {
       </div>
       <div className="flex items-center gap-0.5 pe-1 text-xs text-muted-foreground">
         {props.message ? (
-          <span className="me-1 flex items-center gap-2 px-1 opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
+          <span className="me-1 flex items-center gap-2 px-1">
             {scheduledTaskId ? (
               <InlineButton
                 tone="muted"
@@ -743,7 +781,11 @@ function QueuedMessage(props: {
               </InlineButton>
             ) : null}
             <TimelineRowTimestamp
-              createdAt={DateTime.formatIso(props.message.createdAt)}
+              createdAt={
+                typeof props.message.createdAt === "string"
+                  ? props.message.createdAt
+                  : DateTime.formatIso(props.message.createdAt)
+              }
               timestampFormat={props.timestampFormat}
               alwaysVisible
             />

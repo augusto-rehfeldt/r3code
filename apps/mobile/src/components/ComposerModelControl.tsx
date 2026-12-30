@@ -80,6 +80,7 @@ export function ComposerModelControl(props: {
           />
         ) : (
           <ProviderIcon
+            displayName={badge?.displayName}
             iconUrl={props.modelOption?.providerIconUrl}
             provider={props.modelOption?.providerDriver}
             size={size}

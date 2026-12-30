@@ -215,13 +215,35 @@ it("keeps the send shortcut without sending while editing the first queued messa
     ],
   };
   const ref = createRef<QueuedRunsControlHandle>();
-  await using screen = await renderQueue({ ref, editingRunId: firstRunId });
+  await using screen = await renderQueue({
+    ref,
+    editingRunId: firstRunId,
+    pendingSteers: [
+      {
+        id: "pending" as never,
+        role: "user",
+        text: "Check this first",
+        attachments: [
+          { type: "image", id: "stored", name: "stored.png", mimeType: "image/png", sizeBytes: 42 },
+        ],
+        inputIntent: "steer",
+        runId: null,
+        createdAt: "2026-12-30T00:00:00Z",
+        updatedAt: "2026-12-30T00:00:00Z",
+        streaming: false,
+      },
+    ],
+  });
+  await expect.element(page.getByText("Steer · waiting to be read")).toBeVisible();
+  await expect.element(page.getByText("Check this first")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Preview stored.png" })).toBeEnabled();
 
   await expect.element(page.getByText("First follow up", { exact: true })).toBeVisible();
   expect(ref.current?.steerNext(false)).toBe(true);
   expect(state.commandCalls).toBe(0);
 
   await screen.rerender(<QueuedRunsControl {...baseProps} ref={ref} editingRunId={secondRunId} />);
+  await expect.element(page.getByText("Check this first")).not.toBeInTheDocument();
   await act(async () => {
     expect(ref.current?.steerNext(false)).toBe(true);
   });
