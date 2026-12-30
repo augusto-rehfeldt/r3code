@@ -441,3 +441,56 @@ it("interrupts only the active turn for a confirmed pending steer and sends once
     },
   });
 });
+
+// ChatView keys the control by thread, so leaving a thread and coming back mounts a new one.
+it("keeps a thread's send in flight across thread switches without blocking the others", async () => {
+  setup();
+  const runId = RunId.make("run:active");
+  state.workflow = { activeRun: { id: runId, status: "running" }, queuedRuns: [] };
+  const steer = {
+    id: "pending" as never,
+    role: "user",
+    text: "Please change direction",
+    attachments: [],
+    inputIntent: "steer",
+    runId,
+    createdAt: "2026-12-30T00:00:00Z",
+    updatedAt: "2026-12-30T00:00:00Z",
+    streaming: false,
+  } as const;
+  const control = (thread: string) => (
+    <QueuedRunsControl
+      {...baseProps}
+      key={thread}
+      threadId={thread as never}
+      pendingSteers={[steer]}
+    />
+  );
+  const action = page.getByRole("button", { name: /Interrupt.*Send now/ });
+  const sendA = Promise.withResolvers<unknown>();
+  const sendB = Promise.withResolvers<unknown>();
+  const interrupted = { _tag: "Success", value: { sequence: 0 } };
+
+  state.commandResult = sendA.promise;
+  await using screen = await renderUi(control("thread:a"));
+  await action.click();
+  await expect.element(action).toBeDisabled();
+
+  state.commandResult = sendB.promise;
+  await screen.rerender(control("thread:b"));
+  await expect.element(action).toBeEnabled();
+  await action.click();
+  await expect.element(action).toBeDisabled();
+  expect(state.commandCalls).toBe(2);
+
+  await screen.rerender(control("thread:a"));
+  await expect.element(action).toBeDisabled();
+  await act(async () => sendA.resolve(interrupted));
+  await expect.element(action).toBeEnabled();
+
+  await screen.rerender(control("thread:b"));
+  await expect.element(action).toBeDisabled();
+  await act(async () => sendB.resolve(interrupted));
+  await expect.element(action).toBeEnabled();
+  expect(state.commandCalls).toBe(2);
+});

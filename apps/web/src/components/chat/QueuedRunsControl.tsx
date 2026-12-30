@@ -43,7 +43,13 @@ import {
 import * as DateTime from "effect/DateTime";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  useImperativeHandle,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { threadEnvironment } from "../../state/threads";
@@ -86,6 +92,27 @@ export interface QueuedRunsControlHandle {
 }
 
 type ThreadQueueProjection = Parameters<typeof deriveThreadQueueWorkflowState>[0];
+
+// Commands in flight by thread. They outlive the control, which is remounted for each thread.
+const pendingRuns = new Map<string, RunId>();
+const pendingRunListeners = new Set<() => void>();
+const subscribePendingRuns = (listener: () => void) => {
+  pendingRunListeners.add(listener);
+  return () => void pendingRunListeners.delete(listener);
+};
+
+/** Runs one queue command per thread at a time; does nothing while another is in flight. */
+async function runPending<A>(threadKey: string, runId: RunId, command: () => Promise<A>) {
+  if (pendingRuns.has(threadKey)) return undefined;
+  pendingRuns.set(threadKey, runId);
+  for (const listener of pendingRunListeners) listener();
+  try {
+    return await command();
+  } finally {
+    pendingRuns.delete(threadKey);
+    for (const listener of pendingRunListeners) listener();
+  }
+}
 
 export function QueuedRunsControl({
   ref,
@@ -130,14 +157,10 @@ export function QueuedRunsControl({
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun);
   const [page, setPage] = useState(0);
   const threadKey = scopedThreadKey(props);
-  const pendingRef = useRef(new Map<string, RunId>());
-  const [pending, setPending] = useState<ReadonlyMap<string, RunId>>(() => new Map());
-  const busyRunId = pending.get(threadKey) ?? null;
-  const setBusyRunId = (runId: RunId | null) => {
-    if (runId === null) pendingRef.current.delete(threadKey);
-    else pendingRef.current.set(threadKey, runId);
-    setPending(new Map(pendingRef.current));
-  };
+  const busyRunId = useSyncExternalStore(
+    subscribePendingRuns,
+    () => pendingRuns.get(threadKey) ?? null,
+  );
   // Run-only acknowledgements can resurrect pending rows after cancellation or startup.
   const acknowledgedMessageIds = new Set((projection?.messages ?? []).map((message) => message.id));
   const workflow = projection ? deriveThreadQueueWorkflowState(projection, messages) : null;
@@ -219,14 +242,7 @@ export function QueuedRunsControl({
   const alreadySent = steers.some((message) => restartedIds.includes(message.id));
 
   const restartWithSteers = async (selected?: ChatMessage) => {
-    if (
-      !restartable ||
-      !projection ||
-      !activeRun ||
-      pendingRef.current.has(threadKey) ||
-      alreadySent
-    )
-      return;
+    if (!restartable || !projection || !activeRun || alreadySent) return;
     const messageIds = steers.map((message) => message.id);
     const batch = selected ? [selected] : steers;
     const contexts = batch.flatMap((message) => message.context ?? []);
@@ -237,38 +253,39 @@ export function QueuedRunsControl({
       .map((message) => message.text)
       .filter((value) => !isAttachmentOnlyBootstrapPrompt(value))
       .join("\n\n");
-    setBusyRunId(activeRun.id);
-    const result = await restart({
-      environmentId: props.environmentId,
-      input: {
-        threadId: props.threadId,
-        runtimeMode: projection.thread.runtimeMode,
-        interactionMode: projection.thread.interactionMode,
-        dispatchMode: "restart",
-        restartSteer: {
-          runId: activeRun.id,
-          messageIds,
-          ...(selected ? { selectedSteerId: selected.id } : {}),
+    const result = await runPending(threadKey, activeRun.id, () =>
+      restart({
+        environmentId: props.environmentId,
+        input: {
+          threadId: props.threadId,
+          runtimeMode: projection.thread.runtimeMode,
+          interactionMode: projection.thread.interactionMode,
+          dispatchMode: "restart",
+          restartSteer: {
+            runId: activeRun.id,
+            messageIds,
+            ...(selected ? { selectedSteerId: selected.id } : {}),
+          },
+          message: {
+            messageId: newMessageId(),
+            role: "user",
+            text: text || batch[0]!.text,
+            attachments: [...new Map(attachments.map((file) => [file.id, file])).values()],
+            ...(context
+              ? {
+                  context: {
+                    ...context,
+                    records: [
+                      ...new Map(records.map((record) => [record.contextId, record])).values(),
+                    ],
+                  },
+                }
+              : {}),
+          },
         },
-        message: {
-          messageId: newMessageId(),
-          role: "user",
-          text: text || batch[0]!.text,
-          attachments: [...new Map(attachments.map((file) => [file.id, file])).values()],
-          ...(context
-            ? {
-                context: {
-                  ...context,
-                  records: [
-                    ...new Map(records.map((record) => [record.contextId, record])).values(),
-                  ],
-                },
-              }
-            : {}),
-        },
-      },
-    });
-    setBusyRunId(null);
+      }),
+    );
+    if (!result) return;
     if (result._tag === "Success") {
       if (result.value.sequence !== 0) setRestartedIds(messageIds);
     } else if (!isAtomCommandInterrupted(result)) {
@@ -286,20 +303,20 @@ export function QueuedRunsControl({
     const startsOwnTurn = queued.some(
       (entry) => entry.run.id === queuedRunId && entry.startsOwnTurn,
     );
-    if (!canSendRun(startsOwnTurn) || pendingRef.current.has(threadKey)) return;
-    setBusyRunId(queuedRunId);
-    const result = workflow?.canSendNow
-      ? await resume({
-          environmentId: props.environmentId,
-          input: { threadId: props.threadId, runId: queuedRunId },
-        })
-      : activeRun !== null
-        ? await promote({
+    if (!canSendRun(startsOwnTurn)) return;
+    const result = await runPending(threadKey, queuedRunId, async () =>
+      workflow?.canSendNow
+        ? await resume({
             environmentId: props.environmentId,
-            input: { threadId: props.threadId, queuedRunId, targetRunId: activeRun.id },
+            input: { threadId: props.threadId, runId: queuedRunId },
           })
-        : null;
-    setBusyRunId(null);
+        : activeRun !== null
+          ? await promote({
+              environmentId: props.environmentId,
+              input: { threadId: props.threadId, queuedRunId, targetRunId: activeRun.id },
+            })
+          : null,
+    );
     if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
@@ -357,12 +374,12 @@ export function QueuedRunsControl({
   if (items.length === 0 && steers.length === 0) return null;
 
   const remove = async (runId: RunId) => {
-    setBusyRunId(runId);
-    await cancel({
-      environmentId: props.environmentId,
-      input: { threadId: props.threadId, runId },
-    });
-    setBusyRunId(null);
+    await runPending(threadKey, runId, () =>
+      cancel({
+        environmentId: props.environmentId,
+        input: { threadId: props.threadId, runId },
+      }),
+    );
   };
 
   const pageCount = Math.ceil((steers.length + items.length) / TRAY_PAGE_ROWS);
@@ -376,13 +393,13 @@ export function QueuedRunsControl({
   const move = async (runId: RunId, beforeRunId: RunId | null, toIndex: number) => {
     // Follow the moved message onto its new page.
     setPage(Math.floor((steers.length + toIndex) / TRAY_PAGE_ROWS));
-    setBusyRunId(runId);
-    const result = await reorder({
-      environmentId: props.environmentId,
-      input: { threadId: props.threadId, runId, beforeRunId },
-    });
-    setBusyRunId(null);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    const result = await runPending(threadKey, runId, () =>
+      reorder({
+        environmentId: props.environmentId,
+        input: { threadId: props.threadId, runId, beforeRunId },
+      }),
+    );
+    if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
         title:
