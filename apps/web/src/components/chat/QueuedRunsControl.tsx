@@ -784,6 +784,7 @@ function QueuedMessageText(props: {
   readonly collapsible: boolean;
 }) {
   const { text } = props;
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const [clipped, setClipped] = useState(false);
   const expanded = !props.collapsible || open;
@@ -844,7 +845,7 @@ function QueuedMessageText(props: {
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => setOpen(!open)}
         >
-          {open ? <T>Show less</T> : <T>Show more</T>}
+          {open ? gt`Show less` : gt`Show more`}
         </Button>
       ) : null}
       {pageCount > 1 ? (

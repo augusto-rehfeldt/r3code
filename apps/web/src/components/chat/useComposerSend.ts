@@ -586,7 +586,12 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const behindPrevious = isServerThread && (isSendBusy || !!pendingDispatchRef.current);
-    if ((isSendBusy && !isServerThread) || sendInFlightRef.current) {
+    // A failed bootstrap would otherwise dispatch the follow-up in the original checkout.
+    if (
+      (isSendBusy && !isServerThread) ||
+      sendInFlightRef.current ||
+      pendingDispatchRef.current?.preparingWorktree
+    ) {
       if (directAnnotation) {
         notifyDirectAnnotationAttached();
       } else if (
@@ -1638,12 +1643,12 @@ export function useComposerSend(input: ComposerSendInput) {
     // Once the editor owns a fresh draft, serialize only the network work, not typing or Send.
     if (isServerThread) {
       const previous = pendingDispatchRef.current;
-      pendingDispatchRef.current = completion;
+      pendingDispatchRef.current = { completion, preparingWorktree: prepareWorktree };
       sendInFlightRef.current = false;
       if (previous) {
         // The upload can fail before the preceding dispatch settles. It is handled below.
         void turnAttachmentsPromise.catch(() => undefined);
-        await previous;
+        await previous.completion;
       }
     }
     if (failure === null && isServerThread) {
@@ -2063,7 +2068,8 @@ export function useComposerSend(input: ComposerSendInput) {
     try {
       await submit(completion, ...args);
     } finally {
-      if (pendingDispatchRef.current === completion) pendingDispatchRef.current = undefined;
+      if (pendingDispatchRef.current?.completion === completion)
+        pendingDispatchRef.current = undefined;
       finish();
     }
   };

@@ -73,7 +73,11 @@ const draftSendStateByRouteKey = new Map<
   string,
   {
     readonly sendInFlight: { current: boolean };
-    readonly pendingDispatch: { current: Promise<void> | undefined };
+    readonly pendingDispatch: {
+      current:
+        | { readonly completion: Promise<void>; readonly preparingWorktree: boolean }
+        | undefined;
+    };
     readonly uncertainSubmissions: { current: Map<string, ThreadId> };
   }
 >();

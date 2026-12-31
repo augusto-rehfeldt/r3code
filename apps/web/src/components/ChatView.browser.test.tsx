@@ -1,4 +1,5 @@
 import { armFreshSession } from "./chat/freshSessionArms";
+import { draftSendState } from "./chat/chatViewSend";
 import { recordServerClock } from "@t3tools/client-runtime/clock";
 import {
   scopeProjectRef,
@@ -2220,4 +2221,28 @@ it("accepts follow-ups while the previous send is awaiting acknowledgement", asy
   // The first failed; only its immediate successor should retry the fresh session.
   expect(messages().map((message) => !!message.freshContext)).toEqual([true, true, false]);
   await expect.element(editor).toHaveTextContent("Unsent draft");
+});
+
+it("keeps the follow-up draft while an earlier send is creating a worktree", async () => {
+  const thread = threadWithHistory("pending-worktree", 0);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  const key = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, thread.id));
+  const { pendingDispatch } = draftSendState(key);
+  const setup = Promise.withResolvers<void>();
+  pendingDispatch.current = { completion: setup.promise, preparingWorktree: true };
+  try {
+    await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+    const editor = page.getByTestId("composer-editor");
+    await userEvent.click(editor);
+    await userEvent.keyboard("Follow up{Enter}");
+    await expect.element(page.getByText("Still sending your previous message.")).toBeVisible();
+    setup.resolve();
+    await expect.element(editor).toHaveTextContent("Follow up");
+    expect(dispatchedCommands().filter((command) => command.type === "message.dispatch")).toEqual(
+      [],
+    );
+  } finally {
+    pendingDispatch.current = undefined;
+    setup.resolve();
+  }
 });
