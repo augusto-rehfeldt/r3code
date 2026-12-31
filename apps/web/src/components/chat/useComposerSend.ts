@@ -2065,13 +2065,11 @@ export function useComposerSend(input: ComposerSendInput) {
     const completion = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    try {
-      await submit(completion, ...args);
-    } finally {
+    await submit(completion, ...args).finally(() => {
       if (pendingDispatchRef.current?.completion === completion)
         pendingDispatchRef.current = undefined;
       finish();
-    }
+    });
   };
   const onSendLatest = useStableCallback(onSend);
   const notSentToastId = `chat-send-draft-not-sent:${draftId}`;

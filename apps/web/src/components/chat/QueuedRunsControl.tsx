@@ -664,8 +664,9 @@ export function QueuedRunsControl({
                 variant="ghost"
                 disabled={busyRunId !== null || alreadySent}
                 onClick={() => void restartWithSteers()}
+                aria-label={`${gt`Interrupt`} · ${gt`Send all`} (${steers.length})`}
               >
-                {`${gt`Interrupt`} · ${gt`Send all`} (${steers.length})`}
+                {gt`Interrupt`} · <T>Send all</T> ({steers.length})
               </Button>
             ) : null}
           </div>
