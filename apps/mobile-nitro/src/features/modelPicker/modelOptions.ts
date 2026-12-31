@@ -1,3 +1,4 @@
+import { mobileModelLabel } from "@t3tools/client-runtime/pi-model-label";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import {
   createProviderInstanceBadgeResolver,
@@ -17,6 +18,9 @@ import { getProviderOptionDescriptors } from "@t3tools/shared/model";
 export type ModelOption = {
   readonly key: string;
   readonly label: string;
+  readonly catalogName?: string;
+  readonly subProvider?: string;
+  readonly subtitle?: string;
   readonly shortName: string;
   readonly providerKey: string;
   readonly providerLabel: string;
@@ -160,12 +164,12 @@ function computeModelOptions(
       const key = `${provider.instanceId}:${model.slug}`;
       options.set(key, {
         key,
-        label: model.name,
         shortName:
           resolveModelShortName(
             model,
             isProviderDriverKind(provider.driver) ? provider.driver : null,
           ) ?? model.name,
+        ...mobileModelLabel(provider.driver, model.name, model.subProvider),
         providerKey: provider.instanceId,
         providerLabel,
         providerIconUrl: provider.iconUrl ?? null,

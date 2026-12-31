@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./pi-model-label": "./src/piModelLabel.ts",
     "./thread-message-jump": "./src/threadMessageJump.ts",
     "./html-render-citation": "./src/htmlRenderCitation.ts",
     "./access-matrix": "./src/accessMatrix.ts",
@@ -360,6 +361,7 @@
     "@t3tools/contracts": "workspace:*",
     "@t3tools/issue-tracker-linear": "workspace:*",
     "@t3tools/provider-acp-registry": "workspace:*",
+    "@t3tools/provider-command-code": "workspace:*",
     "@t3tools/provider-copilot": "workspace:*",
     "@t3tools/provider-core": "workspace:*",
     "@t3tools/provider-cursor": "workspace:*",
@@ -395,8 +397,7 @@
     "jszip": "3.10.1",
     "lucide": "0.564.0",
     "three": "0.180.0",
-    "unbash": "^5.0.0",
-    "@t3tools/provider-command-code": "workspace:*"
+    "unbash": "^5.0.0"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

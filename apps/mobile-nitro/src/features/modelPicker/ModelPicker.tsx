@@ -459,6 +459,11 @@ function ModelRowView(props: MainRowMap["model"]) {
                 </View>
               ) : null}
             </View>
+            {props.option.catalogName ? (
+              <Text fontSize={13} color={theme.muted}>
+                {props.option.subtitle}
+              </Text>
+            ) : null}
             {props.option.notice ? (
               <Text fontSize={13} color={theme.muted}>
                 {props.option.notice}
@@ -856,7 +861,8 @@ function ModelPickerContent() {
     ? rankModelPickerSearch(filtered, query, (option) => ({
         driverKind: option.driver,
         providerDisplayName: option.providerLabel,
-        name: option.label,
+        name: option.catalogName ?? option.label,
+        ...(option.subProvider ? { subProvider: option.subProvider } : {}),
         slug: option.selection.model,
         shortName: option.shortName,
         isFavorite: favoriteKeys.has(option.key),
@@ -982,6 +988,7 @@ function ModelPickerContent() {
           model: (left, right) =>
             left.data.option.key === right.data.option.key &&
             left.data.option.label === right.data.option.label &&
+            left.data.option.subtitle === right.data.option.subtitle &&
             left.data.option.providerLabel === right.data.option.providerLabel &&
             left.data.option.providerIconUrl === right.data.option.providerIconUrl &&
             isSameBadge(left.data.option.providerBadge, right.data.option.providerBadge) &&

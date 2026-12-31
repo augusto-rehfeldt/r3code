@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { tokenPassConfig } from "@t3tools/shared/vercelTokenPass";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -18,6 +19,34 @@ import {
 } from "./modelOptions";
 
 describe("mobile model options", () => {
+  it("preserves the fx instance and Gateway slugs for every Token Pass model", () => {
+    const instanceId = ProviderInstanceId.make("fx_vercel_fx");
+    const models = tokenPassConfig.models.map(({ id, name }) => ({
+      slug: `gateway:${id}`,
+      name,
+      subProvider: "Vercel AI Gateway",
+      isCustom: false,
+    }));
+    const provider = {
+      instanceId,
+      driver: "fx",
+      displayName: "Vercel fx",
+      enabled: true,
+      installed: true,
+      auth: { status: "authenticated" },
+      models,
+    };
+    const config = { providers: [provider] } as unknown as ServerConfig;
+    const options = buildModelOptions(config, null, undefined, null);
+    expect(options.map((option) => option.selection)).toEqual(
+      models.map(({ slug }) => ({ instanceId, model: slug })),
+    );
+    for (const option of options) {
+      expect(option.providerLabel).toBe("Vercel fx");
+      expect(option.subtitle).toBe("Vercel AI Gateway");
+    }
+  });
+
   it("reuses options for the same config and rebuilds them for a pushed one", () => {
     const provider = {
       instanceId: "codex",
@@ -498,5 +527,29 @@ describe("synchronized mobile model visibility", () => {
         detail: "Example Corp's policy does not allow the Claude provider. Choose another model.",
       });
     });
+  });
+});
+
+it("formats Pi tiers without changing catalog search or selection", () => {
+  const name = "Codex [Pro Lite] · GPT-6.3 Astra";
+  const config = {
+    providers: [
+      {
+        instanceId: "pi",
+        driver: "pi",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        models: [{ slug: "astra", name, subProvider: "openai-codex", isCustom: false }],
+      },
+    ],
+  } as unknown as ServerConfig;
+  expect(buildModelOptions(config, null, undefined, null)[0]).toMatchObject({
+    label: "GPT-6.3 Astra",
+    shortName: "GPT-6.3 Astra",
+    subtitle: "Codex [Pro Lite]",
+    catalogName: name,
+    subProvider: "openai-codex",
+    selection: { instanceId: "pi", model: "astra" },
   });
 });

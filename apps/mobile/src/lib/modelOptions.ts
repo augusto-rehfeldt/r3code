@@ -1,3 +1,4 @@
+import { mobileModelLabel } from "@t3tools/client-runtime/pi-model-label";
 import {
   createProviderInstanceBadgeResolver,
   type ProviderInstanceBadge,
@@ -30,6 +31,8 @@ export type ModelOption = {
   /** The catalog slug. `selection.model` can be a saved alias of it; hide and favorite by slug. */
   readonly slug: string;
   readonly label: string;
+  readonly catalogName?: string;
+  readonly subProvider?: string;
   readonly shortName?: string;
   readonly subtitle: string;
   readonly providerKey: string;
@@ -435,9 +438,8 @@ function computeModelOptions(
       options.set(key, {
         key,
         slug: model.slug,
-        label: model.name,
         ...(shortName ? { shortName } : {}),
-        subtitle: model.subProvider ?? "",
+        ...mobileModelLabel(provider.driver, model.name, model.subProvider),
         providerKey: provider.instanceId,
         providerLabel,
         providerDriver: provider.driver,
@@ -503,9 +505,12 @@ function computeModelOptions(
       options.set(key, {
         key,
         slug,
-        label: model?.name ?? fallbackModelSelection.model,
         ...(shortName ? { shortName } : {}),
-        subtitle: model?.subProvider ?? "",
+        ...mobileModelLabel(
+          providerDriver,
+          model?.name ?? fallbackModelSelection.model,
+          model?.subProvider,
+        ),
         providerKey: fallbackModelSelection.instanceId,
         providerLabel,
         providerDriver,

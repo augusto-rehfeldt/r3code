@@ -284,9 +284,9 @@ export function buildComposerModelItems(
     ),
     query,
     (option) => ({
-      name: option.label,
+      name: option.catalogName ?? option.label,
       slug: option.slug,
-      ...(option.subtitle ? { subProvider: option.subtitle } : {}),
+      ...(option.subtitle ? { subProvider: option.subProvider ?? option.subtitle } : {}),
       driverKind: option.providerDriver,
       providerDisplayName: option.providerLabel,
     }),

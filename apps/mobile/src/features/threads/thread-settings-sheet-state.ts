@@ -22,10 +22,10 @@ export function searchCatalogModels(
     (option) => ({
       driverKind: option.providerDriver,
       providerDisplayName: option.providerLabel,
-      name: option.label,
+      name: option.catalogName ?? option.label,
       slug: option.selection.model,
       shortName: option.shortName ?? "",
-      subProvider: option.subtitle,
+      subProvider: option.subProvider ?? option.subtitle,
       isFavorite: favoriteKeys.has(option.key),
     }),
   ).filter(isCatalogModelVisible);

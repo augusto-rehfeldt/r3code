@@ -861,7 +861,7 @@ function subProviderCatalogItems(
   const { ungrouped, groups } = groupModelsBySubProvider(
     models,
     group.subProviders,
-    (option) => option.subtitle,
+    (option) => option.subProvider ?? option.subtitle,
   );
   return [
     ...modelItems(ungrouped),
@@ -886,7 +886,11 @@ function subProviderCatalogItems(
         // The heading names the backend, so rows drop it.
         ...(collapsed
           ? []
-          : modelItems(backendModels.map((option) => ({ ...option, subtitle: "" })))),
+          : modelItems(
+              backendModels.map((option) =>
+                option.catalogName ? option : { ...option, subtitle: "" },
+              ),
+            )),
       ];
     }),
   ];

@@ -24,6 +24,7 @@ import {
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
 } from "./usageLimits.ts";
+import { collectExternalUsageLinks as dashboardLinks } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
 
@@ -1518,6 +1519,22 @@ describe("external usage links", () => {
         },
       ],
     ]);
+
+  it("offers plan dashboards only for selected environments and missing live pools", () => {
+    const selected = managed({ status: "authenticated" });
+    expect(dashboardLinks(new Map(), undefined, [])).toEqual([]);
+    const links = dashboardLinks(selected, undefined, []);
+    expect(links.map((link) => link.label)).toContain("Vercel Token Pass");
+    expect(links.map((link) => link.url)).toContain("https://commandcode.ai/usage");
+    const pool = {
+      driver: ProviderDriverKind.make("vercel-token-pass"),
+      accounts: [],
+      windows: [],
+    };
+    expect(dashboardLinks(selected, undefined, [pool]).map((link) => link.label)).not.toContain(
+      "Vercel Token Pass",
+    );
+  });
 
   it.each([
     ["authenticated", 1, 0],

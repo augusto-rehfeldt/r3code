@@ -92,3 +92,27 @@ describe("buildModelOptions", () => {
     ]);
   });
 });
+
+it("formats Pi tiers without changing catalog search or selection", () => {
+  const name = "Codex [Pro Lite] · GPT-6.3 Astra";
+  const config = {
+    providers: [
+      {
+        instanceId: "pi",
+        driver: "pi",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        models: [{ slug: "astra", name, subProvider: "openai-codex", isCustom: false }],
+      },
+    ],
+  } as unknown as ServerConfig;
+  expect(buildModelOptions(config, null, null)[0]).toMatchObject({
+    label: "GPT-6.3 Astra",
+    shortName: "GPT-6.3 Astra",
+    subtitle: "Codex [Pro Lite]",
+    catalogName: name,
+    subProvider: "openai-codex",
+    selection: { instanceId: "pi", model: "astra" },
+  });
+});
