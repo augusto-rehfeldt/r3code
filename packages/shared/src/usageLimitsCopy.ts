@@ -1,3 +1,5 @@
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { tokenPassProvider } from "./vercelTokenPass.ts";
 import type {
   ProviderConsumeResetCreditInput,
   ServerProviderResetCredits,
@@ -51,11 +53,37 @@ export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M
   };
 }
 
+// Token Pass has a separate allowance from AI Gateway credits. Never show the gateway balance here.
+export const planDashboards = [
+  {
+    driver: ProviderDriverKind.make("commandCode"),
+    label: "Command Code",
+    url: "https://commandcode.ai/usage",
+  },
+  {
+    driver: ProviderDriverKind.make(tokenPassProvider),
+    label: "Vercel Token Pass",
+    url: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Ftoken-pass&title=Go+to+Token+Pass",
+  },
+] as const;
+
 /** @public */
-export function collectExternalUsageLinks(presentations: LimitPresentations, resolve: M = mSource) {
-  return collectExternalUsageLinksWith(presentations, (provider, environment) =>
+export function collectExternalUsageLinks(
+  presentations: LimitPresentations,
+  resolve: M = mSource,
+  pools?: readonly LimitPool[],
+) {
+  const links = collectExternalUsageLinksWith(presentations, (provider, environment) =>
     resolve(msg`${{ provider }} on ${{ environment }}`),
   );
+  if (pools && presentations.size > 0) {
+    for (const dashboard of planDashboards) {
+      if (pools.some((pool) => pool.driver === dashboard.driver)) continue;
+      if (links.some((link) => link.driver === dashboard.driver)) continue;
+      links.push({ ...dashboard, accounts: [], message: undefined });
+    }
+  }
+  return links;
 }
 
 const limitNoticeCopy = (resolve: M) => ({

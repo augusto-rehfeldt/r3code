@@ -1,3 +1,6 @@
+import { tokenPassProvider } from "@t3tools/shared/vercelTokenPass";
+import { TokenPassConnection, useTokenPassPools } from "./TokenPassUsage";
+import { Popover, PopoverTrigger, PopoverPopup } from "../ui/popover";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type LimitPool,
@@ -9,20 +12,24 @@ import {
   providersWithLimits,
 } from "@t3tools/shared/usageLimits";
 import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
-import { formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { Schema } from "effect";
-import { Atom } from "effect/reactivity";
+import { formatResetsIn, limitsNotice, planDashboards } from "@t3tools/shared/usageLimitsCopy";
+import * as Schema from "effect/Schema";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
 import {
   CalendarDaysIcon,
   CalendarRangeIcon,
   CheckIcon,
   Clock3Icon,
+  ExternalLinkIcon,
   GaugeIcon,
+  KeyRoundIcon,
   type LucideIcon,
   PercentIcon,
 } from "lucide-react";
 import { useState, type WheelEvent } from "react";
+import { ensureLocalApi } from "../../localApi";
+import { Button } from "../ui/button";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { environmentPresentations } from "../../state/presentation";
@@ -77,7 +84,11 @@ const WINDOW_ICONS: Record<LimitPoolWindow["kind"], LucideIcon> = {
 };
 
 function providerLabel(driver: LimitPool["driver"]): string {
-  return providerClients.get(driver)?.label ?? String(driver);
+  return (
+    providerClients.get(driver)?.label ??
+    planDashboards.find((entry) => entry.driver === driver)?.label ??
+    String(driver)
+  );
 }
 
 function poolPlans(pool: LimitPool): string {
@@ -203,13 +214,49 @@ function PoolWindows({
   const available = displayLimitWindows(pool);
   const windows = selectUsageWindows(available, kinds);
   if (available.length === 0) {
-    const unavailable = (
+    const dashboard = planDashboards.find((entry) => entry.driver === pool.driver);
+    const unavailable = dashboard ? (
+      <Button
+        variant="ghost-muted"
+        size="xs"
+        onClick={() => void ensureLocalApi().shell.openExternal(dashboard.url)}
+      >
+        {gt`Manage usage`}
+        <ExternalLinkIcon className="size-3.5" aria-hidden />
+      </Button>
+    ) : (
       <span className="inline-flex items-center gap-1.5 rounded-md bg-foreground/[0.045] px-2 py-1">
         <GaugeIcon className="size-3.5" aria-hidden />
         {gt`Unavailable`}
       </span>
     );
     const notice = limits ? limitsNotice(limits, m) : null;
+    if (pool.driver === tokenPassProvider) {
+      return (
+        <>
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={`${providerLabel(pool.driver)} · ${gt`API key`}`}
+                />
+              }
+            >
+              <KeyRoundIcon className="size-3.5" aria-hidden />
+            </PopoverTrigger>
+            <PopoverPopup side="top" align="end">
+              <div className="flex flex-col gap-2 p-2 text-xs">
+                <strong>{providerLabel(pool.driver)}</strong>
+                <TokenPassConnection />
+              </div>
+            </PopoverPopup>
+          </Popover>
+          {unavailable}
+        </>
+      );
+    }
     return notice ? (
       <Tooltip>
         <TooltipTrigger render={unavailable} />
@@ -238,7 +285,7 @@ function scrollPillsWithWheel(event: WheelEvent<HTMLDivElement>) {
 }
 
 export function UsageBarControls({
-  pools,
+  pools: incoming,
   notices = NO_NOTICES,
 }: {
   readonly pools: readonly LimitPool[];
@@ -260,6 +307,13 @@ export function UsageBarControls({
     Schema.Boolean,
   );
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const reported = useTokenPassPools(incoming);
+  const pools: readonly LimitPool[] = [
+    ...reported,
+    ...planDashboards
+      .filter(({ driver }) => !reported.some((pool) => pool.driver === driver))
+      .map(({ driver }) => ({ driver, accounts: [], windows: [] })),
+  ];
   const chosen = drivers
     .flatMap((driver) => pools.filter((pool) => pool.driver === driver))
     .slice(0, MAX_PROVIDERS);
@@ -305,6 +359,7 @@ export function UsageBarControls({
                   return (
                     <SelectItem
                       key={entry.driver}
+                      aria-label={label}
                       value={entry.driver}
                       disabled={!isSelected && selected.length >= MAX_PROVIDERS}
                     >
@@ -367,6 +422,7 @@ export function UsageBarControls({
             <span aria-hidden className="h-4 w-px shrink-0 bg-border/70" />
             <ToggleGroup
               aria-label={gt`Usage windows`}
+              size="compact"
               className="shrink-0"
               variant="segmented"
               multiple
@@ -376,11 +432,24 @@ export function UsageBarControls({
               }
             >
               <Toggle value="session">{gt({ context: "five-hour usage limit" })`5h`}</Toggle>
-              <Toggle value="weekly">{gt({ context: "weekly usage limit" })`Weekly`}</Toggle>
-              <Toggle value="monthly">{gt({ context: "monthly usage limit" })`Monthly`}</Toggle>
+              <Toggle
+                value="weekly"
+                aria-label={gt({ context: "weekly usage limit" })`Weekly`}
+                title={gt({ context: "weekly usage limit" })`Weekly`}
+              >
+                1w
+              </Toggle>
+              <Toggle
+                value="monthly"
+                aria-label={gt({ context: "monthly usage limit" })`Monthly`}
+                title={gt({ context: "monthly usage limit" })`Monthly`}
+              >
+                1mo
+              </Toggle>
             </ToggleGroup>
             <ToggleGroup
               aria-label={gt`Usage percentage`}
+              size="compact"
               className="shrink-0"
               variant="segmented"
               value={[showUsed ? "used" : "left"]}

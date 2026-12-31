@@ -121,6 +121,9 @@ it("switches providers with icons, shows Antigravity, and filters and inverts us
   await expect.element(screen.getByText("90%")).toBeVisible();
 
   const windows = screen.getByRole("group", { name: "Usage windows" });
+  const percentages = screen.getByRole("group", { name: "Usage percentage" });
+  expect(windows.element().getBoundingClientRect().width).toBeLessThan(115);
+  expect(percentages.element().getBoundingClientRect().width).toBeLessThan(85);
   await windows.getByRole("button", { name: "Weekly" }).click();
   await expect.element(screen.getByText("Claude & GPT weekly")).not.toBeInTheDocument();
   await expect.element(screen.getByText("45%")).not.toBeInTheDocument();
@@ -239,4 +242,24 @@ it("keeps a provider without limits selectable and says why on hover", async () 
   const unavailable = screen.getByRole("group", { name: "Kiro" }).getByText("Unavailable");
   await unavailable.hover();
   await expect.element(page.getByText("This account has no subscription limits.")).toBeVisible();
+});
+
+it("offers both plan dashboards without duplicating live Command Code limits", async () => {
+  localStorage.clear();
+  await page.viewport(1440, 900);
+  const live = account("commandCode", [
+    { kind: "monthly", label: "Monthly", id: "monthly_credits", usedPercent: 31 },
+  ]);
+  await using screen = await render(<UsageBarControls pools={collectLimitPools([live], NOW)} />);
+  await expect.element(screen.getByText("69%")).toBeVisible();
+  await screen.getByRole("combobox", { name: "Usage provider" }).click();
+  expect(page.getByRole("option", { name: "Command Code" }).all()).toHaveLength(1);
+  const vercel = page.getByRole("option", { name: "Vercel Token Pass" });
+  expect(vercel.element().querySelector("svg polygon")).not.toBeNull();
+  await vercel.click();
+  await userEvent.keyboard("{Escape}");
+  const selected = screen.getByRole("group", { name: "Vercel Token Pass" }).element();
+  expect(selected.querySelector("svg polygon")).not.toBeNull();
+  expect(selected.textContent).not.toContain("VT");
+  await expect.element(screen.getByRole("button", { name: "Manage usage" })).toBeVisible();
 });

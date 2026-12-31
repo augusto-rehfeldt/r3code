@@ -1,3 +1,5 @@
+import { tokenPassProvider } from "@t3tools/shared/vercelTokenPass";
+import { TokenPassConnection, useTokenPassPools } from "./TokenPassUsage";
 import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
@@ -811,7 +813,10 @@ function PoolSection({
   readonly links: readonly ExternalUsageLink[];
 }) {
   const color = barColor(pool.driver);
-  const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
+  const label =
+    pool.driver === tokenPassProvider
+      ? "Vercel Token Pass"
+      : (providerClients.get(pool.driver)?.label ?? String(pool.driver));
   const windows = displayLimitWindows(pool);
   const m = useMessages();
   return (
@@ -827,6 +832,7 @@ function PoolSection({
           />
           {label}
         </h2>
+        {pool.driver === tokenPassProvider ? <TokenPassConnection /> : null}
         {links.map((link) => (
           <ExternalUsageInfo key={`${link.driver}:${link.url}`} link={link} />
         ))}
@@ -861,10 +867,10 @@ export function UsageLimitsPooled({
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
-  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const pools = useTokenPassPools(collectLimitPools(collectLimitAccounts(presentations), now));
   const quotaSources = collectHttpQuotaSources(presentations);
   const notices = collectLimitNotices(presentations, m);
-  const externalLinks = collectExternalUsageLinks(presentations, m);
+  const externalLinks = collectExternalUsageLinks(presentations, m, pools);
   const unplacedLinks = externalLinks.filter(
     (link) => !pools.some((pool) => pool.driver === link.driver),
   );
@@ -939,6 +945,12 @@ export function UsageLimitsPooled({
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {link.url === CHATGPT_USAGE_URL ? (
               <OpenAI className="size-5 shrink-0" aria-hidden="true" />
+            ) : link.driver === tokenPassProvider ? (
+              <ProviderInstanceIcon
+                driverKind={link.driver}
+                displayName={link.label}
+                className="size-5"
+              />
             ) : null}
             <div className="min-w-0 space-y-1">
               <h2 className="text-sm font-medium">{link.label}</h2>
@@ -950,6 +962,7 @@ export function UsageLimitsPooled({
               </p>
             </div>
           </div>
+          {link.driver === tokenPassProvider ? <TokenPassConnection /> : null}
           <ManageUsageButton link={link} />
         </section>
       ))}

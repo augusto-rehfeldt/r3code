@@ -9,6 +9,7 @@ import {
   providerInstanceTabMetrics,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 
+import { tokenPassProvider } from "@t3tools/shared/vercelTokenPass";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
   AnthropicIcon,
@@ -32,6 +33,11 @@ import {
 } from "../settings/AcpRegistryIcon";
 
 const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
+  [ProviderDriverKind.make(tokenPassProvider)]: (props) => (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <polygon points="12,2 24,23 0,23" />
+    </svg>
+  ),
   [ProviderDriverKind.make("codex")]: OpenAI,
   [ProviderDriverKind.make("claudeAgent")]: ClaudeAI,
   [ProviderDriverKind.make("antigravity")]: AntigravityIcon,

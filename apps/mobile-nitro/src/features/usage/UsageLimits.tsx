@@ -632,7 +632,7 @@ export function useUsageLimitBlocks(props: {
     const pools = collectLimitPools(collectLimitAccounts(selected), now);
     const quotaSources = collectHttpQuotaSources(selected);
     const notices = collectLimitNotices(selected, m);
-    const externalLinks = collectExternalUsageLinks(selected, m);
+    const externalLinks = collectExternalUsageLinks(selected, m, pools);
     const blocks: { readonly key: string; readonly node: ReactNode; readonly signature: string }[] =
       [];
     if (

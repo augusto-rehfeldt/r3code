@@ -13,6 +13,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { EnvironmentPresentation } from "../connection/presentation.ts";
+import { createTokenPassUsage, tokenPassWindows } from "./tokenPassUsage.ts";
 import { refreshUsage, refreshUsageLimits } from "./usage.ts";
 
 const input = {
@@ -153,4 +154,74 @@ describe("limits refresh cooldown", () => {
     expect(newCheck).toHaveBeenCalledTimes(1);
     expect(otherManual).not.toHaveBeenCalled();
   });
+});
+
+it("does not invent a monthly grant, five-hour limit, or use Gateway balance", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  expect(tokenPassWindows({ balance: "12", total_used: "5" }, now)).toEqual([]);
+  expect(
+    tokenPassWindows({ token_pass: { remaining: "1", window: { limit: "1", used: "" } } }, now),
+  ).toEqual([]);
+  expect(
+    tokenPassWindows(
+      {
+        token_pass: {
+          granted: "5",
+          remaining: "0",
+          resets_at: "2027-01-01T00:00:00Z",
+          window: { limit: "1", used: 1, resets_at: "2026-12-30T00:00:00Z" },
+        },
+      },
+      now,
+    ),
+  ).toMatchObject([{ kind: "monthly", usedPercent: 100, resetsAt: "2027-01-01T00:00:00.000Z" }]);
+});
+
+it("refreshes the pass once a minute, then stops on key removal even with a late response", async () => {
+  vi.useFakeTimers();
+  const session = createTokenPassUsage();
+  const late = Promise.withResolvers<Response>();
+  const payload = { token_pass: { granted: 10, remaining: 3 } };
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(payload))
+    .mockResolvedValueOnce(Response.json({ token_pass: { granted: 10, remaining: 1 } }))
+    .mockReturnValueOnce(late.promise);
+  try {
+    await session.connect("fixture");
+    expect(session.getSnapshot().pool?.windows[0]?.remainingPercent).toBe(30);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(session.getSnapshot().pool?.windows[0]?.remainingPercent).toBe(10);
+    const refreshing = session.refresh();
+    session.clear();
+    late.resolve(Response.json(payload));
+    await refreshing;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(session.getSnapshot()).toEqual({ status: "idle" });
+  } finally {
+    session.clear();
+    fetcher.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it("loads local Pi quotas without sending a key and stops on disconnect", async () => {
+  const session = createTokenPassUsage();
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({ token_pass: { granted: "10", remaining: "7" } }));
+  try {
+    expect(session).toHaveProperty("connectLocal");
+    await session.connectLocal();
+    expect(request.mock.calls[0]?.[0]).toBe("http://127.0.0.1:49732/token-pass");
+    expect(request.mock.calls[0]?.[1]?.headers).toEqual({ "X-R3-Quota": "token-pass" });
+    expect(session.getSnapshot().pool?.windows[0]?.remainingPercent).toBe(70);
+    session.clear();
+    await session.refresh();
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    session.clear();
+    request.mockRestore();
+  }
 });
