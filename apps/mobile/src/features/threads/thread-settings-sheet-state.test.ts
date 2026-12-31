@@ -16,6 +16,7 @@ import {
   canCommitPendingModel,
   favoriteCatalogModels,
   pendingModelAfterPress,
+  providerSectionIsCollapsed,
 } from "./thread-settings-sheet-state";
 
 function modelOption(
@@ -75,6 +76,16 @@ afterEach(() => {
 });
 
 describe("thread settings sheet state", () => {
+  it("opens the fx Gateway before selection and respects a manual collapse", () => {
+    const gateway = { ...modelOption("gateway:zai/glm-5.4"), providerDriver: "fx" };
+    const section = { models: [gateway], isApplied: () => false, hasExpansionOverride: false };
+    expect(providerSectionIsCollapsed(section)).toBe(false);
+    expect(providerSectionIsCollapsed({ ...section, hasExpansionOverride: true })).toBe(true);
+    const other = { ...section, models: [{ ...gateway, slug: "codex:gpt-6" }] };
+    expect(providerSectionIsCollapsed(other)).toBe(true);
+    expect(providerSectionIsCollapsed({ ...other, isApplied: () => true })).toBe(false);
+  });
+
   it("excludes a retired selection from the visible favorites", () => {
     const retired = { ...modelOption("old"), isRetired: true };
     expect(

@@ -76,8 +76,14 @@ export function canCommitPendingModel(
 }
 
 export function providerSectionIsCollapsed(input: {
-  readonly defaultExpanded: boolean;
+  readonly models: ReadonlyArray<ModelOption>;
+  readonly isApplied: (model: ModelOption) => boolean;
   readonly hasExpansionOverride: boolean;
 }): boolean {
-  return input.defaultExpanded ? input.hasExpansionOverride : !input.hasExpansionOverride;
+  const defaultExpanded = input.models.some(
+    (model) =>
+      input.isApplied(model) ||
+      (model.providerDriver === "fx" && model.slug.startsWith("gateway:")),
+  );
+  return defaultExpanded ? input.hasExpansionOverride : !input.hasExpansionOverride;
 }

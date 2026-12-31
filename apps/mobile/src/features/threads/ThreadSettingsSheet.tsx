@@ -847,7 +847,7 @@ function modelItems(models: ReadonlyArray<ModelOption>, showProvider = false) {
 
 /**
  * A provider whose models run on several backends, such as fx, lists each
- * backend under its own collapsible heading; the thread's backend opens.
+ * backend under its own collapsible heading; the thread's backend and fx Gateway open.
  * Search and Favorites stay flat.
  */
 function subProviderCatalogItems(
@@ -870,7 +870,8 @@ function subProviderCatalogItems(
       const collapsed =
         subProvider.unavailableReason !== undefined ||
         providerSectionIsCollapsed({
-          defaultExpanded: backendModels.some(session.isApplied),
+          models: backendModels,
+          isApplied: session.isApplied,
           hasExpansionOverride: session.providerExpansionOverrides.has(expansionKey),
         });
       return [
