@@ -354,7 +354,7 @@ import {
   type ThreadFeedRow,
 } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
-import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
+import { resolveThreadFeedFixedItemSize, workLogChildThreadId } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
@@ -5313,7 +5313,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       case "thinking":
         return WORK_GROUP_TOGGLE_HEIGHT;
       case "activity-group":
-        if (entry.activities[0]?.projectedItem.item.type === "subagent") {
+        if (
+          entry.activities[0]?.projectedItem.item.type === "subagent" ||
+          entry.activities.some((row) => workLogChildThreadId(row) !== undefined)
+        ) {
           return undefined;
         }
         if (isContextCompactionActivityGroup(entry) || isContextHandoffActivityGroup(entry)) {

@@ -1,3 +1,4 @@
+import { armFreshSession } from "./chat/freshSessionArms";
 import { recordServerClock } from "@t3tools/client-runtime/clock";
 import {
   scopeProjectRef,
@@ -2189,4 +2190,34 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
   await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Revenue");
   // regression: #67468
   await expect.element(page.getByPlaceholder("Add an optional comment...")).toBeVisible();
+});
+
+it("accepts follow-ups while the previous send is awaiting acknowledgement", async () => {
+  const thread = threadWithHistory("pending-follow-ups", 1);
+  using _environment = installFakeEnvironment([thread], {
+    acceptCommands: true,
+    holdCommand: (command) => command.type === "message.dispatch" && command.text === "First",
+  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  const messages = () =>
+    dispatchedCommands().filter((command) => command.type === "message.dispatch");
+  act(() => armFreshSession(scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, thread.id))));
+  await userEvent.keyboard("First{Enter}");
+  await vi.waitFor(() => expect(messages()).toHaveLength(1));
+  await userEvent.keyboard("Second{Enter}");
+  await expect.element(editor).not.toHaveTextContent("Second");
+  await userEvent.keyboard("Third{Enter}");
+  await expect.element(editor).not.toHaveTextContent("Third");
+  expect(messages()).toHaveLength(1);
+  await userEvent.keyboard("Unsent draft");
+  await rejectPendingCommand("First refused");
+  await vi.waitFor(() =>
+    expect(messages().map((message) => message.text)).toEqual(["First", "Second", "Third"]),
+  );
+  // The first failed; only its immediate successor should retry the fresh session.
+  expect(messages().map((message) => !!message.freshContext)).toEqual([true, true, false]);
+  await expect.element(editor).toHaveTextContent("Unsent draft");
 });

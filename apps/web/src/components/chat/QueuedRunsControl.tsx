@@ -34,9 +34,7 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   Clock3Icon,
-  Maximize2Icon,
   MessagesSquareIcon,
-  Minimize2Icon,
   PencilIcon,
   XIcon,
 } from "lucide-react";
@@ -73,6 +71,7 @@ import { GuestMessageName } from "./guestMessageStyle";
 import { ModelMentionChip } from "./ModelMentionChip";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
+import { observeResize } from "~/lib/observeResize";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 
 export interface EditQueuedRunRequest {
@@ -665,9 +664,8 @@ export function QueuedRunsControl({
                 variant="ghost"
                 disabled={busyRunId !== null || alreadySent}
                 onClick={() => void restartWithSteers()}
-                aria-label={`${gt`Interrupt`} · ${gt`Send all`} (${steers.length})`}
               >
-                <ArrowUpIcon /> <T>Send all</T> ({steers.length})
+                {`${gt`Interrupt`} · ${gt`Send all`} (${steers.length})`}
               </Button>
             ) : null}
           </div>
@@ -706,22 +704,17 @@ export function QueuedRunsControl({
                       </span>
                     ))}
                   {restartable && (steers.length === 1 || props.canPickSteer) ? (
-                    <SharedTooltipTrigger
-                      label={`${gt`Interrupt`} · ${gt`Send now`}`}
-                      render={
-                        <Button
-                          size="icon-xs"
-                          variant="outline"
-                          aria-label={`${gt`Interrupt`} · ${gt`Send now`} (${pageStart + index + 1})`}
-                          disabled={busyRunId !== null || alreadySent}
-                          onClick={() =>
-                            void restartWithSteers(steers.length > 1 ? message : undefined)
-                          }
-                        />
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      aria-label={`${gt`Interrupt`} · ${gt`Send now`} (${pageStart + index + 1})`}
+                      disabled={busyRunId !== null || alreadySent}
+                      onClick={() =>
+                        void restartWithSteers(steers.length > 1 ? message : undefined)
                       }
                     >
-                      <ArrowUpIcon />
-                    </SharedTooltipTrigger>
+                      {gt`Send now`}
+                    </Button>
                   ) : null}
                 </QueuedMessage>
               </div>
@@ -788,9 +781,12 @@ function Pager(props: {
 function QueuedMessageText(props: {
   readonly text: string;
   readonly environmentId: EnvironmentId;
-  readonly expanded: boolean;
+  readonly collapsible: boolean;
 }) {
   const { text } = props;
+  const [open, setOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const expanded = !props.collapsible || open;
   const chips: Array<{ start: number; end: number; node: ReactNode }> = [];
   for (const { citation, start, end } of collectAssistantCitations(text)) {
     chips.push({ start, end, node: <AssistantCitationChip key={start} citation={citation} /> });
@@ -812,7 +808,7 @@ function QueuedMessageText(props: {
   }
   const [page, setPage] = useState(0);
   const sorted = chips.toSorted((left, right) => left.start - right.start);
-  const bounds = props.expanded ? textPageBounds(text, sorted) : [0, text.length];
+  const bounds = expanded ? textPageBounds(text, sorted) : [0, text.length];
   const pageCount = bounds.length - 1;
   const currentPage = Math.min(page, pageCount - 1);
   const pageEnd = bounds[currentPage + 1]!;
@@ -828,11 +824,29 @@ function QueuedMessageText(props: {
   return (
     <div className="min-w-0 flex-1">
       <p
-        className={cn("whitespace-pre-wrap wrap-anywhere", !props.expanded && "line-clamp-4")}
+        key={text}
+        ref={(node) => {
+          if (!node || expanded) return;
+          const measure = () => setClipped(node.scrollHeight > node.clientHeight);
+          measure();
+          return observeResize(node, measure);
+        }}
+        className={cn("whitespace-pre-wrap wrap-anywhere", !expanded && "line-clamp-4")}
         dir={markdownProseDirection(prose)}
       >
         {parts}
       </p>
+      {props.collapsible && (open || clipped) ? (
+        <Button
+          size="xs"
+          variant="ghost-muted"
+          aria-expanded={open}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <T>Show less</T> : <T>Show more</T>}
+        </Button>
+      ) : null}
       {pageCount > 1 ? (
         <Pager page={currentPage} pageCount={pageCount} onPageChange={setPage} />
       ) : null}
@@ -967,7 +981,7 @@ function QueuedMessage(props: {
                 <QueuedMessageText
                   text={props.previewText}
                   environmentId={props.environmentId}
-                  expanded={!collapsed}
+                  collapsible={collapsed}
                 />
               ) : null}
             </div>
@@ -999,18 +1013,6 @@ function QueuedMessage(props: {
                 alwaysVisible
               />
             </span>
-          ) : null}
-          {fold === null && props.previewText ? (
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={expanded ? gt`Show less` : gt`Show more`}
-              aria-expanded={expanded}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
-            </Button>
           ) : null}
           {props.children}
         </div>

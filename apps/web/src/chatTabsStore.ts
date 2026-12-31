@@ -12,18 +12,17 @@ import { resolveStorage } from "./lib/storage";
  */
 interface ChatTabsState {
   readonly tabsByHostKey: Readonly<Record<string, ReadonlyArray<ThreadId>>>;
-  /** Whether the subagent list above the composer is open. One setting for every thread. */
-  readonly subagentStripExpanded: boolean;
+  readonly expandedStrips: Readonly<Record<string, true>>;
   readonly openTab: (host: ScopedThreadRef, threadId: ThreadId) => void;
   readonly closeTab: (host: ScopedThreadRef, threadId: ThreadId) => void;
-  readonly setSubagentStripExpanded: (expanded: boolean) => void;
+  readonly setSubagentStripExpanded: (threadKey: string, expanded: boolean) => void;
 }
 
 export const useChatTabsStore = create<ChatTabsState>()(
   persist(
     (set) => ({
       tabsByHostKey: {},
-      subagentStripExpanded: false,
+      expandedStrips: {},
       openTab: (host, threadId) =>
         set((state) => {
           if (host.threadId === threadId) return state;
@@ -41,7 +40,14 @@ export const useChatTabsStore = create<ChatTabsState>()(
           const { [key]: _closed, ...others } = state.tabsByHostKey;
           return { tabsByHostKey: rest.length > 0 ? { ...others, [key]: rest } : others };
         }),
-      setSubagentStripExpanded: (expanded) => set({ subagentStripExpanded: expanded }),
+      setSubagentStripExpanded: (threadKey, expanded) =>
+        set((state) => {
+          if ((state.expandedStrips[threadKey] === true) === expanded) return state;
+          const expandedStrips = { ...state.expandedStrips };
+          if (expanded) expandedStrips[threadKey] = true;
+          else delete expandedStrips[threadKey];
+          return { expandedStrips };
+        }),
     }),
     {
       name: "t3code:chat-tabs",
@@ -51,7 +57,7 @@ export const useChatTabsStore = create<ChatTabsState>()(
       ),
       partialize: (state) => ({
         tabsByHostKey: state.tabsByHostKey,
-        subagentStripExpanded: state.subagentStripExpanded,
+        expandedStrips: state.expandedStrips,
       }),
     },
   ),

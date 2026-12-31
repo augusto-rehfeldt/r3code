@@ -971,7 +971,7 @@ function ThreadSubagentsStripGate({
     hasSubagentsInProjection ||
     (shell?.runningSubagentCount ?? 0) > 0 ||
     (shell?.pendingBackgroundTasks.some((task) => task.kind === "subagent") ?? false);
-  if (!hasSubagents) return <SubagentsStrip rows={[]} work={work} />;
+  if (!hasSubagents) return <SubagentsStrip threadRef={threadRef} rows={[]} work={work} />;
   return <EnabledThreadSubagentsPanel threadRef={threadRef} variant="strip" work={work} />;
 }
 
@@ -1158,7 +1158,7 @@ function EnabledThreadSubagentsPanel({
 
   if (overview.rows.length === 0) {
     if (variant === "strip") {
-      return <SubagentsStrip rows={[]} work={work} />;
+      return <SubagentsStrip threadRef={threadRef} rows={[]} work={work} />;
     }
     const loadingEmpty =
       familyReadState === "pending" ||
@@ -1202,7 +1202,7 @@ function EnabledThreadSubagentsPanel({
 
   const stripRows = overview.rows.filter((row) => row.active);
   if (variant === "strip" && stripRows.length === 0) {
-    return <SubagentsStrip rows={[]} work={work} />;
+    return <SubagentsStrip threadRef={threadRef} rows={[]} work={work} />;
   }
   const statuses = overview.statuses;
   const count = overview.totalCount;
@@ -1267,7 +1267,7 @@ function EnabledThreadSubagentsPanel({
         }}
       >
         {variant === "strip" ? (
-          <SubagentsStrip rows={stripRows} work={work} />
+          <SubagentsStrip threadRef={threadRef} rows={stripRows} work={work} />
         ) : (
           <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
             <ScrollArea scrollFade className="min-h-0 flex-1">
@@ -1326,13 +1326,15 @@ function EnabledThreadSubagentsPanel({
  * so the summary lines up with the row titles.
  */
 function SubagentsStrip(props: {
+  readonly threadRef: ScopedThreadRef;
   readonly rows: ReadonlyArray<ThreadSubagentOverviewRow>;
   readonly work: BackgroundWorkDetailsProps | undefined;
 }) {
   const gt = useGT();
   const panelId = useId();
-  const expanded = useChatTabsStore((state) => state.subagentStripExpanded);
-  const toggle = () => useChatTabsStore.getState().setSubagentStripExpanded(!expanded);
+  const threadKey = scopedThreadKey(props.threadRef);
+  const expanded = useChatTabsStore((state) => state.expandedStrips[threadKey] === true);
+  const toggle = () => useChatTabsStore.getState().setSubagentStripExpanded(threadKey, !expanded);
   const known = new Set(
     props.rows.flatMap((row) => [
       row.childThreadId,

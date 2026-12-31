@@ -1790,7 +1790,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (activeThread != null) {
+  if (activeThread != null && activeThreadKey !== null) {
     const hasSubagents =
       activeThread.pendingBackgroundTasks.some((task) => task.kind === "subagent") ||
       (activeThread.runningSubagentCount ?? 0) > 0 ||
@@ -1803,7 +1803,7 @@ function OpenCommandPaletteDialog(props: {
       disabled: !hasSubagents,
       icon: <BotIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        useChatTabsStore.getState().setSubagentStripExpanded(true);
+        useChatTabsStore.getState().setSubagentStripExpanded(activeThreadKey, true);
       },
     });
   }

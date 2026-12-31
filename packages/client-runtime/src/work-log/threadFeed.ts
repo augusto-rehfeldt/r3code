@@ -2475,7 +2475,7 @@ function isAgentGroup(entry: ThreadFeedEntry): entry is ThreadFeedActivityGroup 
 }
 
 function mobileAgentRows(
-  agents: ThreadFeedActivity[],
+  agents: ReadonlyArray<ThreadFeedActivity>,
   expanded: boolean,
   display: ThreadFeedDisplay,
   groupId: string,
@@ -2485,7 +2485,6 @@ function mobileAgentRows(
   const visible = new Set<ThreadFeedActivity>();
   const running: ThreadFeedActivity[] = [];
   const settled: ThreadFeedActivity[] = [];
-  const active = countLiveSubagentTurnItems(agents.map(({ projectedItem }) => projectedItem.item));
   for (const activity of agents) {
     const { item } = activity.projectedItem;
     if (item.type !== "subagent") continue;
@@ -2504,7 +2503,6 @@ function mobileAgentRows(
       (live ? running : settled).push(activity);
     }
   }
-  // Select across the fold, then render at the original launch positions.
   const routine = [...running, ...settled];
   const showAll = expandedGroups.has(groupId);
   for (const activity of showAll ? routine : routine.slice(0, 2)) visible.add(activity);
@@ -2520,8 +2518,7 @@ function mobileAgentRows(
           ).label,
         }
       : undefined;
-  const last = toggle && agents.findLast((activity) => visible.has(activity));
-  return { counts: { active, total: agents.length }, visible, toggle, last };
+  return { visible, toggle };
 }
 
 export function deriveThreadFeedPresentation(
@@ -2724,7 +2721,10 @@ export function deriveThreadFeedPresentation(
     !compactionCommandRunIds.has(liveRunId)
       ? liveRunFoldRow(liveRunId, activeWorkStartedAt, resolve)
       : null;
-  const agentsByRun = new Map<RunId, ReturnType<typeof mobileAgentRows>>();
+  const agentsByRun = new Map<
+    RunId,
+    { expanded: boolean; counts: { active: number; total: number } }
+  >();
   const agentRunByEntry = new Map<string, RunId>();
   if (display.hasSubagents) {
     const foldIds = new Set<RunId>();
@@ -2744,17 +2744,13 @@ export function deriveThreadFeedPresentation(
       }
     }
     for (const [runId, agents] of byFold) {
-      agentsByRun.set(
-        runId,
-        mobileAgentRows(
-          agents,
-          !zen && (!foldIds.has(runId) || expandedRunIds.has(runId)),
-          display,
-          `agents:${runId}`,
-          expandedWorkGroupIds,
-          resolve,
-        ),
+      const active = countLiveSubagentTurnItems(
+        agents.map(({ projectedItem }) => projectedItem.item),
       );
+      agentsByRun.set(runId, {
+        expanded: !zen && (!foldIds.has(runId) || expandedRunIds.has(runId)),
+        counts: { active, total: agents.length },
+      });
     }
   }
   const liveAgents = liveFold && agentsByRun.get(liveFold.runId);
@@ -2844,11 +2840,18 @@ export function deriveThreadFeedPresentation(
     }
     const agentRun = agentRunByEntry.get(entry.id);
     if (agentRun !== undefined && entry.type === "activity-group") {
-      const agents = agentsByRun.get(agentRun)!;
-      const activities = entry.activities.filter((activity) => agents.visible.has(activity));
+      const { visible, toggle } = mobileAgentRows(
+        entry.activities,
+        agentsByRun.get(agentRun)!.expanded,
+        display,
+        `agents:${entry.id}`,
+        expandedWorkGroupIds,
+        resolve,
+      );
+      const activities = entry.activities.filter((activity) => visible.has(activity));
       if (activities.length) {
-        if (agents.toggle && activities.at(-1) === agents.last) {
-          result.push({ ...entry, activities, agentToggle: agents.toggle });
+        if (toggle) {
+          result.push({ ...entry, activities, agentToggle: toggle });
         } else {
           result.push(
             activities.length === entry.activities.length ? entry : { ...entry, activities },

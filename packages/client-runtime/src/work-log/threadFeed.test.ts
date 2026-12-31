@@ -2042,6 +2042,50 @@ describe("buildThreadFeed", () => {
     });
   });
 
+  it("keeps the agent disclosure local to each launch batch", () => {
+    const child = (ordinal: number): OrchestrationV2TurnItem => ({
+      ...base(`child-${ordinal}`, `2026-06-20T00:00:0${ordinal}.000Z`, ordinal),
+      status: "running",
+      completedAt: null,
+      type: "subagent",
+      subagentId: NodeId.make(`agent-${ordinal}`),
+      origin: "app_owned",
+      driver: ProviderDriverKind.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      childThreadId: null,
+      prompt: "Review",
+      result: null,
+    });
+    const startedAt = "2026-06-20T00:00:01.000Z";
+    const feed = buildThreadFeed([
+      projected(userMessage(), 0),
+      ...[2, 3, 4].map((i) => projected(child(i), i - 1)),
+      projected({ ...assistantMessage(), ordinal: 5 }, 4),
+      ...[6, 7, 8, 9].map((i) => projected(child(i), i - 1)),
+    ]);
+    const groups = (open?: string) =>
+      deriveThreadFeedPresentation(
+        feed,
+        { runId, status: "running", startedAt, completedAt: null },
+        new Set([runId]),
+        new Set(open ? [open] : []),
+        startedAt,
+        false,
+        undefined,
+        { hasSubagents: true, toolCallVisibility: "showAll", revealedMessageId: null },
+      ).flatMap((entry) =>
+        entry.type === "activity-group" && entry.agentToggle
+          ? [{ size: entry.activities.length, ...entry.agentToggle }]
+          : [],
+      );
+    const closed = groups();
+    expect(closed).toMatchObject([
+      { size: 2, count: 1 },
+      { size: 2, count: 2 },
+    ]);
+    expect(groups(closed[1]!.groupId)).toMatchObject([{ size: 2 }, { size: 4 }]);
+  });
+
   // regression: #40551 a finished status after the children is the parent parking, not new work
   it("keeps waiting on running subagents after the parent's finished status", () => {
     const child = (

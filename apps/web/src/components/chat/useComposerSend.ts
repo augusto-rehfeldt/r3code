@@ -305,7 +305,6 @@ interface ComposerSendInput {
   readonly beginWorktreeSetup: ReturnType<typeof useWorktreeSetup>["begin"];
   readonly captureDraftHeroComposerRect: () => void;
   readonly setDockedDraftHeroThreadKey: Dispatch<SetStateAction<string | null>>;
-  readonly setSetupQueueSendThreadKey: Dispatch<SetStateAction<string | null>>;
   readonly setOptimisticUserMessages: Dispatch<SetStateAction<ChatMessage[]>>;
   /** Takes ownership of, and later releases, an optimistic message's blob previews. */
   readonly optimisticBlobPreviews: {
@@ -406,7 +405,6 @@ export function useComposerSend(input: ComposerSendInput) {
     beginWorktreeSetup,
     captureDraftHeroComposerRect,
     setDockedDraftHeroThreadKey,
-    setSetupQueueSendThreadKey,
     setOptimisticUserMessages,
     optimisticBlobPreviews,
     setFeedbackSubmissionsByThreadKey,
@@ -455,7 +453,8 @@ export function useComposerSend(input: ComposerSendInput) {
     resetLocalDispatch,
     setThreadError,
   });
-  const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
+  const { sendInFlight: sendInFlightRef, pendingDispatch: pendingDispatchRef } =
+    draftSendState(routeThreadKey);
   const composerSendGenerationRef = useRef(0);
   const environmentUnavailableSendToastSlotRef = useRef(0);
   // A send awaits uploads before it declines, so it reads the approvals pending by then.
@@ -479,7 +478,8 @@ export function useComposerSend(input: ComposerSendInput) {
     composer.resetCursorState({ prompt, ...cursorState });
     return true;
   };
-  const onSend = async (
+  const submit = async (
+    completion: Promise<void>,
     e?: { preventDefault: () => void },
     dispatchMode: ComposerDispatchMode = "auto",
     submissionIntent: ComposerSubmissionIntent = "foreground",
@@ -585,7 +585,8 @@ export function useComposerSend(input: ComposerSendInput) {
       notifyDirectAnnotationAttached();
       return;
     }
-    if ((isSendBusy && !sendQueuesBehindSetup) || sendInFlightRef.current) {
+    const behindPrevious = isServerThread && (isSendBusy || !!pendingDispatchRef.current);
+    if ((isSendBusy && !isServerThread) || sendInFlightRef.current) {
       if (directAnnotation) {
         notifyDirectAnnotationAttached();
       } else if (
@@ -1156,7 +1157,7 @@ export function useComposerSend(input: ComposerSendInput) {
       shouldQueueBehindActiveRun,
     } = planComposerTurn({
       messageText: messageTextForSend,
-      sendQueuesBehindSetup,
+      sendQueuesBehindSetup: sendQueuesBehindSetup || behindPrevious,
       isServerThread,
       activeMessageCount,
       sendEnvMode,
@@ -1526,9 +1527,7 @@ export function useComposerSend(input: ComposerSendInput) {
         return;
       }
     }
-    if (sendQueuesBehindSetup) {
-      setSetupQueueSendThreadKey(activeThreadKey);
-    } else if (isCurrentRouteThread()) {
+    if (!sendQueuesBehindSetup && !behindPrevious && isCurrentRouteThread()) {
       beginLocalDispatch({
         providerInstanceId: ctxSelectedModelSelection.instanceId,
         preparingWorktree: multipleModelSelections !== null || prepareWorktree,
@@ -1636,6 +1635,17 @@ export function useComposerSend(input: ComposerSendInput) {
 
     let failure: AtomCommandResult<unknown, unknown> | null = null;
 
+    // Once the editor owns a fresh draft, serialize only the network work, not typing or Send.
+    if (isServerThread) {
+      const previous = pendingDispatchRef.current;
+      pendingDispatchRef.current = completion;
+      sendInFlightRef.current = false;
+      if (previous) {
+        // The upload can fail before the preceding dispatch settles. It is handled below.
+        void turnAttachmentsPromise.catch(() => undefined);
+        await previous;
+      }
+    }
     if (failure === null && isServerThread) {
       const settingsResult = await persistThreadSettingsForNextTurn({
         threadId: threadIdForSend,
@@ -1770,7 +1780,9 @@ export function useComposerSend(input: ComposerSendInput) {
           runtimeMode,
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
-          ...(freshArm === undefined ? {} : { freshContext: true }),
+          ...(freshArm !== undefined && readFreshSessionArm(routeThreadKey) === freshArm
+            ? { freshContext: true }
+            : {}),
           ...(bootstrap ? { bootstrap } : {}),
           createdAt: messageCreatedAt,
           waitForSession: true,
@@ -2032,16 +2044,29 @@ export function useComposerSend(input: ComposerSendInput) {
       }
     }
     markMessageSent();
-    sendInFlightRef.current = false;
-    setSetupQueueSendThreadKey((current) => (current === activeThreadKey ? null : current));
+    if (!isServerThread) sendInFlightRef.current = false;
     if (!turnStartSucceeded) {
       setDockedDraftHeroThreadKey((currentThreadKey) =>
         currentThreadKey === activeThreadKey ? null : currentThreadKey,
       );
-      if (!sendQueuesBehindSetup && isCurrentRouteThread()) resetLocalDispatch();
+      if (!sendQueuesBehindSetup && !behindPrevious && isCurrentRouteThread()) resetLocalDispatch();
     }
   };
 
+  const onSend = async (
+    ...args: Parameters<typeof submit> extends [unknown, ...infer Rest] ? Rest : never
+  ) => {
+    let finish!: () => void;
+    const completion = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    try {
+      await submit(completion, ...args);
+    } finally {
+      if (pendingDispatchRef.current === completion) pendingDispatchRef.current = undefined;
+      finish();
+    }
+  };
   const onSendLatest = useStableCallback(onSend);
   const notSentToastId = `chat-send-draft-not-sent:${draftId}`;
   // Auto balance can move a draft to another machine, and so to another key, while it stays open.

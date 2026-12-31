@@ -1,5 +1,15 @@
 import { THREAD_WORK_ROW_MIN_HEIGHT } from "../../lib/layout";
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
+import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
+import type {
+  ThreadFeedActivity,
+  ThreadFeedEntry,
+} from "@t3tools/client-runtime/work-log/thread-feed";
+
+// Linked task notices wrap even when collapsed. Both lists must measure them.
+export function workLogChildThreadId(row: ThreadFeedActivity) {
+  const { item } = row.projectedItem;
+  return item.type === "notification" ? notificationChildThreadId(item.source) : undefined;
+}
 
 // Content-driven rows must be measured by LegendList: returning a fixed size
 // makes the list skip native measurement entirely.

@@ -2783,6 +2783,43 @@ describe("linked timeline resources", () => {
   });
   const common = { isWorking: false, turnDiffSummaries: [], supportsConversationRollback: false };
 
+  it("expands exactly the advertised agents in each batch of a run", () => {
+    const batch = (name: string, size: number) =>
+      Array.from({ length: size }, (_, index) => {
+        const entry = event(`${name}-${index}`, "subagent");
+        return {
+          ...entry,
+          projectedItem: {
+            item: { ...entry.projectedItem.item, providerTurnId: name, status: "running" },
+          } as OrchestrationV2ProjectedTurnItem,
+        };
+      });
+    const timelineEntries = [...batch("early", 7), ...batch("late", 4)];
+    const groups = (expanded?: string) =>
+      deriveMessagesTimelineRows({
+        ...common,
+        isWorking: true,
+        runningRunId: runId,
+        timelineEntries,
+        expandedWorkGroupIds: new Set(expanded ? [expanded] : []),
+      }).flatMap((row) =>
+        row.kind === "event" ? [{ size: row.subagents?.length, ...row.agentDisclosure }] : [],
+      );
+    const collapsed = groups();
+    expect(collapsed).toMatchObject([
+      { size: 3, count: 4, expanded: false },
+      { size: 3, count: 1, expanded: false },
+    ]);
+    expect(groups(collapsed[0]!.groupId)).toMatchObject([
+      { size: 7, expanded: true },
+      { size: 3, expanded: false },
+    ]);
+    expect(groups(collapsed[1]!.groupId)).toMatchObject([
+      { size: 3, expanded: false },
+      { size: 4, expanded: true },
+    ]);
+  });
+
   it.each([
     { status: "completed", envelope: "direct", role: "general" },
     { status: "completed", envelope: "structured", role: "general" },

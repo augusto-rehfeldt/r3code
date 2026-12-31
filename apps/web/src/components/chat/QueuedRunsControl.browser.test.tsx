@@ -390,6 +390,8 @@ it("interrupts only the active turn for a confirmed pending steer and sends once
   );
   const rows = screen.container.querySelectorAll("[data-user-message-intent]");
   expect(rows).toHaveLength(3);
+  await expect.element(page.getByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  expect(action.first().element().textContent).toBe("Send now");
   await page
     .getByRole("button", { name: /Interrupt.*Send now/ })
     .nth(1)

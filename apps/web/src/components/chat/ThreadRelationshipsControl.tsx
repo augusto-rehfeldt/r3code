@@ -581,9 +581,10 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const parentProjection = useQuietThreadProjection(parentRef)?.projection;
   const navigate = useNavigate();
   const view = useOwnerWindow();
-  const subagentsOpen = useChatTabsStore((state) => state.subagentStripExpanded);
+  const threadScopeKey = scopedThreadKey(ref);
+  const subagentsOpen = useChatTabsStore((state) => state.expandedStrips[threadScopeKey] === true);
   const toggleSubagents = () =>
-    useChatTabsStore.getState().setSubagentStripExpanded(!subagentsOpen);
+    useChatTabsStore.getState().setSubagentStripExpanded(threadScopeKey, !subagentsOpen);
   const onToggleSubagents = useStableCallback(toggleSubagents);
   const trigger = useSideThreadTrigger();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack);
@@ -598,7 +599,6 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const detachErrorToastId = useRef<string | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   const [expandedPreviousKey, setExpandedPreviousKey] = useState<string | null>(null);
-  const threadScopeKey = scopedThreadKey(ref);
   const previousExpanded = expandedPreviousKey === threadScopeKey;
   // Derive graphs after hooks to preserve their compiler cache.
   const providers = providersByEnvironment.get(props.environmentId);

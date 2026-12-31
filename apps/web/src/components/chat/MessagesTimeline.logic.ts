@@ -2205,23 +2205,20 @@ export function deriveMessagesTimelineRows(
     ? lastResponseBoundaryIndex(timelineEntries) + 1
     : timelineEntries.length;
 
-  const agentDisclosures = new Map<string, AgentDisclosure>();
+  const collapsibleAgents = new Set<OrchestrationV2ProjectedTurnItem>();
   const agentsByRun = new Map<RunId, TurnAgents>();
   let workingAgents: Extract<MessagesTimelineRow, { kind: "working" }>["agents"];
   for (const [runId, group] of turnGroups?.groupsByRunId ?? []) {
     const active =
       input.isWorking &&
       (runId === unsettledRunId || (runlessWorkActive && turnGroups?.runlessKey === runId));
-    const agentIds: string[] = [];
-    const running: string[] = [];
-    const settled: string[] = [];
+    const groupId = `collapsed-work:${runId}`;
+    const collapsed = active && input.expandedWorkGroupIds?.has(groupId);
     const items: Array<OrchestrationV2ProjectedTurnItem["item"]> = [];
     for (const entry of group.entries) {
       if (entry.kind !== "event" || entry.projectedItem.item.type !== "subagent") continue;
       const item = entry.projectedItem.item;
-      agentIds.push(entry.id);
       items.push(item);
-      const isLive = isLiveSubagentTurnItem(item);
       if (
         item.status === "failed" ||
         item.status === "waiting" ||
@@ -2231,30 +2228,13 @@ export function deriveMessagesTimelineRows(
         collapsedSupersededEntryIds.delete(entry.id);
         continue;
       }
-      if (!collapsedEntryIds.has(entry.id) && !collapsedSupersededEntryIds.has(entry.id)) {
-        (isLive ? running : settled).push(entry.id);
-      }
+      if (collapsed) collapsedEntryIds.add(entry.id);
+      else collapsibleAgents.add(entry.projectedItem);
     }
-    if (agentIds.length === 0) continue;
-    const groupId = `collapsed-work:${runId}`;
-    const collapsed = active && input.expandedWorkGroupIds?.has(groupId);
+    if (items.length === 0) continue;
     const agents = { running: countLiveSubagentTurnItems(items) };
     if (active) workingAgents = { ...agents, groupId, expanded: !collapsed };
     else agentsByRun.set(runId, agents);
-    const count = running.length + settled.length - INLINE_AGENT_LIMIT;
-    const listId = `agents:${runId}`;
-    const expanded = input.expandedWorkGroupIds?.has(listId) ?? false;
-    if (collapsed || (count > 0 && !expanded)) {
-      for (const id of [...running, ...settled].slice(collapsed ? 0 : INLINE_AGENT_LIMIT)) {
-        collapsedEntryIds.add(id);
-      }
-    }
-    if (!collapsed && count > 0) {
-      const last = agentIds.findLast(
-        (id) => !collapsedEntryIds.has(id) && !collapsedSupersededEntryIds.has(id),
-      );
-      if (last) agentDisclosures.set(last, { groupId: listId, count, expanded });
-    }
     if (collapsed) {
       for (const entry of group.entries) {
         if (
@@ -2888,7 +2868,6 @@ export function deriveMessagesTimelineRows(
       ) {
         nextRows[nextRows.length - 1] = {
           ...previous,
-          agentDisclosure: agentDisclosures.get(timelineEntry.id),
           subagents: [
             ...(previous.subagents ?? [previous.projectedItem]),
             timelineEntry.projectedItem,
@@ -2906,7 +2885,6 @@ export function deriveMessagesTimelineRows(
         id: timelineEntry.id,
         createdAt: timelineEntry.createdAt,
         projectedItem: timelineEntry.projectedItem,
-        agentDisclosure: agentDisclosures.get(timelineEntry.id),
         ...(item.type === "run_interrupt_result" && item.runId !== null
           ? { stoppedBy: stoppedByRunId.get(item.runId) }
           : {}),
@@ -3098,6 +3076,24 @@ export function deriveMessagesTimelineRows(
     attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
   );
   return result.map((row, index) => {
+    // One run can have several agent batches separated by replies or tools. Count only
+    // cards in the rendered batch, keeping attention requests visible and live agents first.
+    if (row.kind === "event" && row.subagents && row.subagents.length > INLINE_AGENT_LIMIT) {
+      const candidates = row.subagents.filter((agent) => collapsibleAgents.has(agent));
+      const count = candidates.length - INLINE_AGENT_LIMIT;
+      if (count > 0) {
+        const groupId = `agents:${row.id}`;
+        const expanded = input.expandedWorkGroupIds?.has(groupId) ?? false;
+        let subagents = row.subagents;
+        if (!expanded) {
+          const live = candidates.filter((agent) => isLiveSubagentTurnItem(agent.item));
+          const visible = new Set([...live, ...candidates]);
+          const hidden = new Set([...visible].slice(INLINE_AGENT_LIMIT));
+          subagents = subagents.filter((agent) => !hidden.has(agent));
+        }
+        row = { ...row, subagents, agentDisclosure: { groupId, count, expanded } };
+      }
+    }
     if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {
       return { ...row, continuesWorkLog: true };
     }
