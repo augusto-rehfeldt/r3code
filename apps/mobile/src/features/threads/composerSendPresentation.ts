@@ -17,6 +17,7 @@ export interface ComposerSendPresentation {
     | "list.number"
     | "arrow.turn.left.up";
   readonly action: ActiveTurnComposerAction | null;
+  readonly alternateLabel: string | null;
   readonly alternate: ActiveTurnComposerAction | null;
   readonly offersFollowUpChoice: boolean;
 }
@@ -43,6 +44,7 @@ export function resolveComposerSendPresentation(
       icon: "checkmark",
       action: null,
       alternate: null,
+      alternateLabel: null,
       offersFollowUpChoice: false,
     };
   }
@@ -54,6 +56,7 @@ export function resolveComposerSendPresentation(
       icon: input.deliveryDeferred ? "tray.and.arrow.up" : "arrow.up",
       action: null,
       alternate: null,
+      alternateLabel: null,
       offersFollowUpChoice: false,
     };
   }
@@ -64,6 +67,7 @@ export function resolveComposerSendPresentation(
     icon: action === "steer" ? "arrow.turn.left.up" : "list.number",
     action,
     alternate: input.canSteer ? alternate : null,
+    alternateLabel: input.canSteer && alternate !== null ? resolve(ACTION_LABEL[alternate]) : null,
     offersFollowUpChoice: input.canSteer,
   };
 }

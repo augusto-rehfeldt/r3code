@@ -20,7 +20,6 @@ import { Linking, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
-import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
@@ -129,8 +128,6 @@ function PairingForm({
   // Wait for a tap when sign-in comes first, and park the camera after a good scan.
   const [scannerPaused, setScannerPaused] = useState(signInFirst);
   const cameraActive = cameraPermission?.granted === true && screenFocused && !scannerPaused;
-
-  const headerIconColor = useUniwindTheme()["--color-icon"];
 
   const connectDisabled = connecting || hostInput.trim().length === 0;
 
@@ -255,22 +252,6 @@ function PairingForm({
             ? gt`Add route`
             : gt`Add environment`
       }
-      actions={[
-        {
-          accessibilityLabel: connecting
-            ? gt({ context: "connection status" })`Connecting`
-            : addsRoute
-              ? gt`Add route`
-              : gt`Add environment`,
-          loading: connecting,
-          icon: "checkmark",
-          tintColor: headerIconColor,
-          disabled: connectDisabled,
-          onPress: () => {
-            void handleSubmit();
-          },
-        },
-      ]}
     >
       <ScrollView
         nestedScrollEnabled
@@ -336,6 +317,20 @@ function PairingForm({
                   ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
                   : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
             </Text>
+            <Button
+              label={
+                connecting
+                  ? gt({ context: "connection status" })`Connecting`
+                  : addsRoute
+                    ? gt`Add route`
+                    : gt`Connect`
+              }
+              fullWidth
+              tone="primary"
+              loading={connecting}
+              disabled={connectDisabled}
+              onPress={() => void handleSubmit()}
+            />
           </View>
 
           {account === "signed-in" && !addsRoute ? <T3ConnectSection /> : null}

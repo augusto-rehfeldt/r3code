@@ -52,6 +52,21 @@ vi.mock("expo-haptics", () => ({
   notificationAsync: harness.haptics,
   NotificationFeedbackType: { Success: "success", Error: "error" },
 }));
+vi.mock("../../components/ui/Button", () => ({
+  Button: ({
+    label,
+    disabled,
+    onPress,
+  }: {
+    label: string;
+    disabled?: boolean;
+    onPress: () => void;
+  }) => (
+    <button disabled={disabled} onClick={onPress}>
+      {label}
+    </button>
+  ),
+}));
 vi.mock("../../components/ui/ListRow", () => ({ ListRow: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
@@ -141,6 +156,10 @@ it("splits a pasted pairing link and preserves the code during address edits", (
 
   try {
     act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    const connect = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "Connect",
+    );
+    expect(connect?.disabled).toBe(true);
     const address = container.querySelector<HTMLInputElement>('input[aria-label="Address"]')!;
     const code = container.querySelector<HTMLInputElement>('input[aria-label="Code"]')!;
     const enter = (input: HTMLInputElement, value: string) => {
@@ -157,6 +176,7 @@ it("splits a pasted pairing link and preserves the code during address edits", (
     enter(address, "  http://100.82.53.91:3773/pair#token=test-pairing-code\n");
     expect(address.value).toBe("http://100.82.53.91:3773");
     expect(code.value).toBe("test-pairing-code");
+    expect(connect?.disabled).toBe(false);
 
     enter(code, "https://host.example.ts.net:8443/pair#token=other-pairing-code");
     expect(address.value).toBe("https://host.example.ts.net:8443");

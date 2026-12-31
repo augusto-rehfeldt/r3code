@@ -737,6 +737,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     ? canSendAfterDictation && pendingNativeImageCount === 0 && !voiceInput.sendPending
     : canSend;
 
+  const showFollowUpButtons =
+    Platform.OS === "android" &&
+    hasContent &&
+    !dictationOwnsSend &&
+    sendPresentation.alternate !== null;
+
   // A pending sheet presentation or focus restore has no composer left to act on.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- disposes the pending settings sheet presentation and focus restore on unmount
   useEffect(() => () => disposeSettingsSheetPresentation(), []);
@@ -1404,7 +1410,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     disabled={!props.canOperateThread || resumingQueue}
                     onPress={() => void handleResumeQueue()}
                   />
-                ) : (
+                ) : showFollowUpButtons ? null : (
                   <SendActionButton
                     size={usesLargeControls ? "large" : "regular"}
                     accessibilityLabel={sendBlockedReason ?? sendLabel}
@@ -1416,6 +1422,29 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               </View>
             </View>
           </View>
+          {showFollowUpButtons && sendPresentation.alternateLabel !== null ? (
+            <View className="flex-row gap-2 px-3 pb-1">
+              <View className="flex-1">
+                <Button
+                  fullWidth
+                  label={sendPresentation.alternateLabel}
+                  disabled={!canTapSend}
+                  onPress={() => void handleSend(sendPresentation.alternate ?? undefined)}
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  fullWidth
+                  tone="primary"
+                  icon={sendPresentation.icon}
+                  label={sendLabel}
+                  accessibilityLabel={sendBlockedReason ?? sendLabel}
+                  disabled={!canTapSend}
+                  onPress={() => void handleSend()}
+                />
+              </View>
+            </View>
+          ) : null}
         </ComposerSurface>
 
         {props.connectionState === "connected" && operateDenied ? (

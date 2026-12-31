@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -13,11 +13,12 @@ import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-fe
 import { environmentThreadDetails } from "../../state/threads";
 import { subagentCardElapsed } from "./subagent-card-presentation";
 import { SubagentProviderMark, useSubagentProvider } from "./SubagentRow";
-import { SubagentStatusDot } from "./SubagentStatusDot";
+import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { subagentThreadTarget } from "@t3tools/client-runtime/state/thread-subagents";
 import { useLinkedThreadReach } from "../../state/linkedThread";
+import { cn } from "../../lib/cn";
 import { WorkLogBlock, WorkLogIconSlot, WorkLogPressable } from "./work-log-layout";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -136,14 +137,22 @@ export function ThreadSubagentGroup(props: {
             <WorkLogIconSlot>
               <AgentMark item={agent} environmentId={props.environmentId} />
             </WorkLogIconSlot>
-            <Text
-              numberOfLines={1}
-              className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
-            >
-              {presentation.title}
-            </Text>
-            <AgentElapsed environmentId={props.environmentId} agent={agent} />
-            <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
+            <View className="min-w-0 flex-1 gap-0.5 py-2">
+              <Text numberOfLines={2} className="font-t3-medium text-sm text-foreground">
+                {presentation.title}
+              </Text>
+              <View className="flex-row flex-wrap items-center gap-x-2">
+                <Text
+                  className={cn(
+                    "font-t3-medium text-xs",
+                    SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
+                  )}
+                >
+                  {presentation.statusLabel}
+                </Text>
+                <AgentElapsed environmentId={props.environmentId} agent={agent} />
+              </View>
+            </View>
             <SubagentStatusDot tone={presentation.tone} placement="sheet" />
           </WorkLogPressable>
         );
@@ -154,9 +163,9 @@ export function ThreadSubagentGroup(props: {
           accessibilityState={{ expanded: toggle.expanded }}
           accessibilityValue={{ text: toggle.summary }}
           onPress={() => props.onToggle(toggle.groupId, props.entry.id)}
-          className="min-h-[44px] justify-center pl-8 active:opacity-70"
+          className="min-h-[48px] justify-center pl-8 active:opacity-70"
         >
-          <Text className="text-sm text-foreground-muted">
+          <Text className="font-t3-medium text-sm text-primary-text">
             {toggle.expanded
               ? gt`Show less`
               : gt`${plural({ count: toggle.count }, { one: part`Show ${{ count: toggle.count }} more`, other: part`Show ${{ count: toggle.count }} more` })}`}

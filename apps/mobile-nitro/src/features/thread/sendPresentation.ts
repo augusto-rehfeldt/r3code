@@ -38,6 +38,16 @@ export const FOLLOW_UP_ACTION_SUBTITLE: Record<ActiveTurnComposerAction, string>
   restart: msg("Start the turn over with this message"),
 };
 
+/** The follow-up choices Send's menus offer; none when there is nothing to choose. */
+export function followUpMenuActions(
+  presentation: Pick<ComposerSendPresentation, "action" | "alternate">,
+  enabled: boolean,
+  busy: boolean,
+): ReadonlyArray<ActiveTurnComposerAction> {
+  const { action, alternate } = presentation;
+  return enabled && !busy && action !== null && alternate !== null ? [action, alternate] : [];
+}
+
 export function resolveComposerSendPresentation(
   input: {
     readonly editingQueuedMessage: boolean;

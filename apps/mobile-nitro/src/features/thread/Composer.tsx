@@ -221,8 +221,10 @@ import {
   type ComposerSendPresentation,
   FOLLOW_UP_ACTION_LABEL,
   FOLLOW_UP_ACTION_SUBTITLE,
+  followUpMenuActions,
 } from "./sendPresentation.ts";
 import { resolveComposerSendPresentation } from "./sendPresentation.ts";
+import { touchHeight } from "./androidParity.ts";
 import { m as mNow, useFormattingLocale, useMessages } from "../../i18n/messages.ts";
 import { useThreadContentInsets } from "./embedWidth.ts";
 import { PendingUserInputCard, StopOverlay } from "./RequestCards.tsx";
@@ -276,9 +278,10 @@ function RoundButton(props: {
   const sendSize = props.large ? 42 : 30;
   const sendIconSize = props.large ? 19 : 15;
   const iconSize = props.large ? 20 : 18;
+  const target = touchHeight(Platform.OS, BUTTON);
   const layout = {
-    width: props.filled && props.large ? 52 : BUTTON,
-    height: BUTTON,
+    width: props.filled && props.large ? 52 : target,
+    height: target,
     justifyContent: "center",
     alignItems: "center",
   } as const;
@@ -368,10 +371,17 @@ function SendButton(props: {
 }) {
   const m = useMessages();
   const { presentation } = props;
-  const actions = [presentation.action, presentation.alternate].filter(
-    (action): action is ActiveTurnComposerAction => action !== null,
-  );
-  return (
+  const theme = useTheme();
+  const actions = followUpMenuActions(presentation, props.enabled, props.busy === true);
+  const menuItems = actions.map((action) => ({
+    id: action,
+    title: m(FOLLOW_UP_ACTION_LABEL[action]),
+    subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
+    group: "",
+    on: action === presentation.action,
+  }));
+  const chooseTitle = m(msg("Choose how to send this message"));
+  const send = (
     <RoundButton
       icon={presentation.icon}
       title={presentation.label}
@@ -381,22 +391,38 @@ function SendButton(props: {
       enabled={props.enabled}
       busy={props.busy}
       menu={
-        props.enabled && props.busy !== true && presentation.alternate !== null ? (
+        menuItems.length > 0 ? (
           <MenuOverlay
-            accessibilityTitle={m(msg("Choose how to send this message"))}
-            items={actions.map((action) => ({
-              id: action,
-              title: m(FOLLOW_UP_ACTION_LABEL[action]),
-              subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
-              group: "",
-              on: action === presentation.action,
-            }))}
+            accessibilityTitle={chooseTitle}
+            items={menuItems}
             onSelect={(id) => props.onSend(id as ActiveTurnComposerAction)}
             onPress={() => props.onSend()}
           />
         ) : null
       }
     />
+  );
+  // Android has no hover or hint for the long press, so its menu also gets a visible button.
+  if (Platform.OS !== "android" || menuItems.length === 0) return send;
+  return (
+    <View layout={{ flexDirection: "row", alignItems: "center" }}>
+      <View
+        layout={{
+          width: touchHeight(Platform.OS, BUTTON),
+          height: touchHeight(Platform.OS, BUTTON),
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Icon name="chevron.up" size={14} color={theme.foreground} />
+        <MenuOverlay
+          accessibilityTitle={chooseTitle}
+          items={menuItems}
+          onSelect={(id) => props.onSend(id as ActiveTurnComposerAction)}
+        />
+      </View>
+      {send}
+    </View>
   );
 }
 

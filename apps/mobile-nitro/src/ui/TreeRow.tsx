@@ -75,7 +75,7 @@ const MARK_LAYOUT = {
   alignItems: "center",
   justifyContent: "center",
 } as const;
-const TEXT_LAYOUT = { flex: 1, gap: 2 } as const;
+const TEXT_LAYOUT = { flex: 1, gap: 4 } as const;
 const META_LAYOUT = { flexDirection: "row", alignItems: "center", gap: 6 } as const;
 const FOOTER_LAYOUT = { marginTop: 4, paddingLeft: MARK + MARK_GAP } as const;
 const DISCLOSURE_HIT_LAYOUT = { alignSelf: "stretch", justifyContent: "center" } as const;

@@ -77,3 +77,11 @@ export function buildCancelQueuedRunCommand(input: {
     },
   };
 }
+
+export const QUEUE_PREVIEW_LINES = 2;
+export type QueuePreviewState = "fits" | "collapsed" | "expanded";
+
+export function measureQueuePreview(current: QueuePreviewState, lines: number): QueuePreviewState {
+  if (lines <= QUEUE_PREVIEW_LINES) return "fits";
+  return current === "expanded" ? current : "collapsed";
+}

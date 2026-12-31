@@ -99,7 +99,7 @@ export function MetaText(props: {
     <Text
       fontSize={13}
       fontWeight={props.medium === true ? "medium" : "regular"}
-      color={props.color ?? theme.muted}
+      color={props.color ?? theme.secondary}
       numberOfLines={1}
       iosRenderer="label"
       {...(props.shrink === true ? { layout: SHRINK } : {})}

@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveLayout, deriveWorkspacePaneLayout, nativeInspectorColumnWidth } from "./layout";
+import {
+  deriveThreadWorkLogSizing,
+  deriveLayout,
+  deriveWorkspacePaneLayout,
+  nativeInspectorColumnWidth,
+} from "./layout";
+
+it("reserves a 48 dp work-log target and measures larger text", () => {
+  expect(deriveThreadWorkLogSizing({ baseFontSize: 14, fontScale: 1 }).fixedRowHeight).toBe(48);
+  expect(
+    deriveThreadWorkLogSizing({ baseFontSize: 14, fontScale: 1.5 }).fixedRowHeight,
+  ).toBeUndefined();
+});
 
 describe("native workspace sizing", () => {
   it.each([

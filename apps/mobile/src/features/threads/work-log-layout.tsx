@@ -72,10 +72,12 @@ export function WorkLogLabel({
   children,
   tone = "default",
   wrap = false,
+  linked = false,
 }: {
   children: ReactNode;
   tone?: "default" | "danger" | "warning";
   wrap?: boolean;
+  linked?: boolean;
 }) {
   return (
     <Text
@@ -83,7 +85,8 @@ export function WorkLogLabel({
       numberOfLines={wrap ? 0 : 1}
       ellipsizeMode="tail"
       className={cn(
-        "min-w-0 flex-1 text-sm text-foreground-muted",
+        "min-w-0 flex-1 text-sm",
+        linked ? "py-2 font-t3-medium text-foreground" : "text-foreground-muted",
         tone === "danger" && "font-t3-medium text-adaptive-rose-600-400",
         tone === "warning" && "font-t3-medium text-warning-foreground",
       )}

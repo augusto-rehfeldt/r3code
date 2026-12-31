@@ -62,11 +62,11 @@ export function SubagentRow(props: {
       <View className="h-5 justify-center">
         <SubagentStatusDot tone={presentation.tone} placement="sheet" />
       </View>
-      <View className="min-w-0 flex-1 gap-1">
+      <View className="min-w-0 flex-1 gap-1.5">
         <View className="min-h-5 flex-row items-center gap-2">
           <View className="min-w-0 flex-1 flex-row items-baseline gap-1.5">
             <Text
-              numberOfLines={1}
+              numberOfLines={2}
               className="min-w-0 shrink font-t3-medium text-sm text-foreground"
             >
               {presentation.title}
@@ -104,7 +104,7 @@ export function SubagentRow(props: {
           <Text
             numberOfLines={3}
             className={cn(
-              "text-xs text-foreground-muted",
+              "text-sm text-foreground",
               presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
             )}
           >

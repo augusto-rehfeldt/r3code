@@ -44,7 +44,7 @@ export function ProviderSubagentBar(props: {
 
   return (
     <ReadOnlyComposerBar>
-      <View layout={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <View layout={{ flex: 1, minWidth: 0, gap: 4 }}>
         <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
           {props.provider ? (
             <ProviderIcon

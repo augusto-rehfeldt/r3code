@@ -33,7 +33,9 @@ import { T3UIKit } from "app-t3uikit";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, plural, part } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
+import { Platform } from "nitro-ui-core";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
+import type { Label } from "nitro-ui-renderer/hybrids";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -58,6 +60,8 @@ import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { useMentionedModels } from "./mentionLinks.ts";
 import { useMissingWorkspace } from "./useThreadWorkspace.ts";
+import { useScreenSize } from "./embedWidth.ts";
+import { queuedTextClipped, touchHeight } from "./androidParity.ts";
 
 type QueueTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
@@ -100,6 +104,38 @@ function queuedDisplayText(text: string): string {
       ).trim();
 }
 
+const PROBE_LAYOUT = { position: "absolute", top: 0, left: 0, right: 0 } as const;
+const PROBE_FRAMES = 60;
+
+/** An invisible two-line copy of a row's title that reports whether one line cuts it off. */
+function ClippedProbe(props: {
+  readonly text: string;
+  readonly onMeasure: (clipped: boolean) => void;
+}) {
+  const measure = (label: Label | null) => {
+    if (label === null) return;
+    let frames = PROBE_FRAMES;
+    let frame = requestAnimationFrame(function read() {
+      const clipped = queuedTextClipped(label.lineCount);
+      if (clipped !== null) props.onMeasure(clipped);
+      else if (--frames > 0) frame = requestAnimationFrame(read);
+    });
+    return () => cancelAnimationFrame(frame);
+  };
+  return (
+    <Text
+      ref={measure}
+      fontSize={14}
+      color="#00000000"
+      numberOfLines={2}
+      iosRenderer="label"
+      layout={PROBE_LAYOUT}
+    >
+      {props.text}
+    </Text>
+  );
+}
+
 function QueueContent() {
   const target = useAtomValue(targetAtom);
   return target === null ? null : <ThreadQueue target={target} />;
@@ -119,6 +155,11 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
   const [resuming, setResuming] = useState(false);
   const [failure, setFailure] = useState<{ reason: string; move?: boolean } | null>(null);
+  const { width } = useScreenSize();
+  const [expandedRunId, setExpandedRunId] = useState<RunId | null>(null);
+  const [measurements, setMeasurements] = useState<
+    ReadonlyMap<RunId, { readonly key: string; readonly clipped: boolean }>
+  >(new Map());
   const queuedRuns = workflow?.queuedRuns ?? [];
   const mentionedModels = useMentionedModels(
     target.environmentId,
@@ -271,6 +312,11 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
         const title =
           displayText ||
           (attachments.length > 0 ? m(msg("Attachments")) : m(msg("Queued message")));
+        const line = context?.guest === undefined ? title : `${context.guest.name}  ${title}`;
+        const measureKey = `${width}:${offersSend}:${isEditing}:${line}`;
+        const previous = measurements.get(run.id);
+        const measured = previous?.key === measureKey ? previous.clipped : null;
+        const expanded = measured === true && expandedRunId === run.id;
         return (
           <View key={run.id}>
             <View layout={{ flexDirection: "row", alignItems: "center" }}>
@@ -297,14 +343,27 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
                       {m(msg("Sent by T3 Code"))}
                     </Text>
                   ) : null}
-                  <Text
-                    fontSize={14}
-                    color={isEditing ? theme.muted : theme.foreground}
-                    numberOfLines={1}
-                    iosRenderer="label"
-                  >
-                    {context?.guest === undefined ? title : `${context.guest.name}  ${title}`}
-                  </Text>
+                  <View>
+                    <Text
+                      fontSize={14}
+                      color={isEditing ? theme.muted : theme.foreground}
+                      numberOfLines={expanded ? 0 : 1}
+                      iosRenderer="label"
+                    >
+                      {line}
+                    </Text>
+                    {Platform.OS !== "android" || measured !== null ? null : (
+                      <ClippedProbe
+                        key={measureKey}
+                        text={line}
+                        onMeasure={(clipped) =>
+                          setMeasurements((current) =>
+                            new Map(current).set(run.id, { key: measureKey, clipped }),
+                          )
+                        }
+                      />
+                    )}
+                  </View>
                 </View>
                 {isEditing ? (
                   <Text fontSize={11} color={theme.primaryText}>
@@ -387,6 +446,21 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
                 </Pressable>
               ) : null}
             </View>
+            {measured ? (
+              <Pressable
+                onPress={() => setExpandedRunId(expanded ? null : run.id)}
+                layout={{
+                  alignSelf: "flex-start",
+                  minHeight: touchHeight(Platform.OS, 44),
+                  justifyContent: "center",
+                  paddingRight: 16,
+                }}
+              >
+                <Text fontSize={13} fontWeight="medium" color={theme.primaryText}>
+                  {expanded ? m(msg("Show less")) : m(msg("Show more"))}
+                </Text>
+              </Pressable>
+            ) : null}
             <View layout={{ height: 1 }} style={{ background: theme.border }} />
           </View>
         );

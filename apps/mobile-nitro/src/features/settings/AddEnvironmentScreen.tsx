@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
+import { Platform } from "nitro-ui-core";
+
+import { pairingButtonLabel, pairingHeaderItem } from "./pairingAction.ts";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { t3Platform } from "../../platform/native.ts";
@@ -165,6 +168,8 @@ export function AddEnvironmentScreen() {
   };
 
   const cameraActive = cameraGranted && !scannerPaused;
+  const pairingState = { connecting, addsRoute: routeFor !== undefined };
+  const headerItem = pairingHeaderItem(Platform.OS, pairingState, m);
   const light = theme.appearance === "light";
   const overlay = light ? "rgba(0, 0, 0, 0.7)" : "rgba(255, 255, 255, 0.8)";
 
@@ -196,17 +201,7 @@ export function AddEnvironmentScreen() {
       <NavigationBar
         itemStyle="standard"
         actions={{
-          items: [
-            {
-              id: "add",
-              title: connecting
-                ? m(msg({ context: "connection status" })`Connecting`)
-                : routeFor === undefined
-                  ? m(msg("Add environment"))
-                  : m(msg("Add route")),
-              systemImage: "checkmark",
-            },
-          ],
+          items: headerItem === null ? [] : [headerItem],
           onSelect: submit,
         }}
       />
@@ -327,6 +322,15 @@ export function AddEnvironmentScreen() {
                 ),
               )}
           </Text>
+          {Platform.OS === "android" ? (
+            <Button
+              fullWidth
+              tone="primary"
+              label={pairingButtonLabel(pairingState, m)}
+              disabled={connectDisabled}
+              onPress={submit}
+            />
+          ) : null}
         </View>
 
         {signedIn && routeFor === undefined ? <T3ConnectSection key="connect" /> : null}

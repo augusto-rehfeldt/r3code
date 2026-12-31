@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveThreadQueueRowControls } from "./threadQueueControlPresentation";
+import {
+  measureQueuePreview,
+  resolveThreadQueueRowControls,
+} from "./threadQueueControlPresentation";
 
 describe("threadQueueControlPresentation", () => {
   it.each([
@@ -48,4 +51,13 @@ describe("threadQueueControlPresentation", () => {
     expect(guest.canEdit).toBe(false);
     expect(guest.canDismiss).toBe(true);
   });
+});
+
+it("only offers expansion for clipped messages and resets it after resizing to fit", () => {
+  expect(measureQueuePreview("fits", 2)).toBe("fits");
+  expect(measureQueuePreview("fits", 3)).toBe("collapsed");
+  expect(measureQueuePreview("expanded", 3)).toBe("expanded");
+  const widened = measureQueuePreview("expanded", 1);
+  expect(widened).toBe("fits");
+  expect(measureQueuePreview(widened, 4)).toBe("collapsed");
 });

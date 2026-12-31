@@ -459,7 +459,6 @@ function isFreshRow(createdAt: string): boolean {
   return Number.isFinite(timestamp) && Date.now() - timestamp < FRESH_ROW_WINDOW_MS;
 }
 
-// Match min-h-8; disable exact sizing when native accessibility scaling can exceed it.
 const WORK_ROW_HEIGHT = THREAD_WORK_ROW_MIN_HEIGHT;
 const WORK_ROW_GAP = 1;
 const WORK_LOG_BOTTOM_MARGIN = 3.5;
@@ -1147,7 +1146,7 @@ function ThreadReadWorkLogLink(props: {
       accessibilityRole="link"
       accessibilityLabel={gt`Open thread ${{ title: props.title }}`}
       hitSlop={6}
-      className="size-7 shrink-0 items-center justify-center rounded-md active:bg-subtle"
+      className="size-[48px] shrink-0 items-center justify-center rounded-md active:bg-subtle"
       onPress={() => {
         if (props.linked || label !== undefined) {
           openLinked(
@@ -1627,6 +1626,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               </View>
             ) : (
               <WorkLogLabel
+                linked={notifiedSubagentThreadId !== undefined}
                 tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
                 wrap={expandedRetry || notifiedSubagentThreadId !== undefined}
               >

@@ -452,7 +452,7 @@ function AgentRowBody(props: {
         presentation.detail ? (
           <Text
             fontSize={13}
-            color={presentation.tone === "failed" ? theme.closed : theme.muted}
+            color={presentation.tone === "failed" ? theme.closed : theme.foreground}
             numberOfLines={3}
           >
             {presentation.detail}

@@ -67,6 +67,7 @@ import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
+import * as DateTime from "effect/DateTime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, plural, part } from "gt-i18n";
@@ -99,6 +100,7 @@ import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
+import { Platform } from "nitro-ui-core";
 import { Shimmer } from "../../ui/Shimmer.tsx";
 import { colorWithAlpha, type Theme, useTheme } from "../../ui/theme.ts";
 import { alert, prompt } from "../../ui/uikit.ts";
@@ -144,8 +146,16 @@ import {
   isMediaAttachment,
   UserMessageMedia,
 } from "./MessageAttachments.tsx";
-import { SubagentProviderMark, useSubagentProvider, SubagentStatusDot } from "./SubagentMeta.tsx";
+import {
+  SubagentProviderMark,
+  useSubagentProvider,
+  SubagentStatusDot,
+  MetaElapsed,
+  MetaText,
+  toneColor,
+} from "./SubagentMeta.tsx";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation.ts";
+import { touchHeight } from "./androidParity.ts";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
 import { type WorktreeSetupCardProps, WorktreeSetupFoldChip } from "./WorktreeSetupCard.tsx";
 
@@ -392,7 +402,7 @@ const ASSISTANT_OUTER_COMPACT = {
 } as const;
 const RUN_FOLD_OUTER = { paddingLeft: 16, paddingRight: 16, paddingTop: 4 } as const;
 const RUN_FOLD_ROW = {
-  minHeight: 40,
+  minHeight: touchHeight(Platform.OS, 40),
   flexDirection: "row",
   alignItems: "center",
   gap: 8,
@@ -418,9 +428,14 @@ const RUN_FOLD_SKELETON_BARS = [
   { height: 10, width: "33%" },
 ] as const;
 const WORK_TOGGLE_OUTER = { paddingLeft: 20, paddingRight: 16, gap: 2 } as const;
-const WORK_TOGGLE_THOUGHT = { flexDirection: "row", alignItems: "flex-start", gap: 6 } as const;
+const WORK_TOGGLE_THOUGHT = {
+  minHeight: touchHeight(Platform.OS, 0),
+  flexDirection: "row",
+  alignItems: "flex-start",
+  gap: 6,
+} as const;
 const WORK_TOGGLE_ROW = {
-  minHeight: 32,
+  minHeight: touchHeight(Platform.OS, 32),
   flexDirection: "row",
   alignItems: "center",
   gap: 6,
@@ -1165,7 +1180,7 @@ const RunFold = memo(function RunFold(props: {
             <Pressable
               onPress={openAgents}
               layout={{
-                minHeight: 40,
+                minHeight: touchHeight(Platform.OS, 40),
                 maxWidth: "52%",
                 flexDirection: "row",
                 alignItems: "center",
@@ -1287,7 +1302,7 @@ const ThinkingRow = memo(function ThinkingRow(props: {
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        minHeight: 32,
+        minHeight: touchHeight(Platform.OS, 32),
         paddingLeft: 22,
         paddingRight: 16,
       }}
@@ -1641,7 +1656,12 @@ function ThreadReadLink(props: { readonly target: ScopedThreadRef }) {
     <Pressable
       onPress={() => openLink(hostedThreadLink(props.target))}
       accessibilityTitle={m(msg("Open thread"))}
-      layout={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}
+      layout={{
+        width: touchHeight(Platform.OS, 28),
+        height: touchHeight(Platform.OS, 28),
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
       <Icon name="arrow.up.right" size={12} color={theme.iconSubtle} />
     </Pressable>
@@ -1826,7 +1846,8 @@ const WorkRow = memo(function WorkRow(props: {
           ) : (
             <Text
               fontSize={14}
-              color={tone ?? theme.muted}
+              fontWeight={notifiedThreadId !== undefined ? "medium" : "regular"}
+              color={tone ?? (notifiedThreadId !== undefined ? theme.foreground : theme.muted)}
               numberOfLines={expanded || notifiedThreadId !== undefined ? 0 : 1}
               layout={FLEX_ONE}
             >
@@ -2029,24 +2050,42 @@ function Subagents({
             onPress={() => {
               if (target) openAgentThread(target, presentation.title);
             }}
-            layout={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}
+            layout={{
+              minHeight: touchHeight(Platform.OS, 44),
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingTop: 6,
+              paddingBottom: 6,
+            }}
           >
             <View layout={ICON_SLOT}>
               <AgentMark item={agent} />
             </View>
-            <Text
-              fontSize={14}
-              fontWeight="medium"
-              color={theme.foreground}
-              numberOfLines={1}
-              iosRenderer="label"
-              layout={{ flex: 1 }}
-            >
-              {presentation.title}
-            </Text>
-            <Text fontSize={12} color={theme.muted} numberOfLines={1} iosRenderer="label">
-              {presentation.statusLabel}
-            </Text>
+            <View layout={FLEX_ONE_MIN_ZERO}>
+              <Text
+                fontSize={14}
+                fontWeight="medium"
+                color={theme.foreground}
+                numberOfLines={2}
+                iosRenderer="label"
+              >
+                {presentation.title}
+              </Text>
+              <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+                <MetaText medium color={toneColor(theme, presentation.tone)}>
+                  {presentation.statusLabel}
+                </MetaText>
+                <MetaElapsed
+                  environmentId={threadRef.environmentId}
+                  timing={{
+                    status: agent.status,
+                    startedAt: agent.startedAt && DateTime.formatIso(agent.startedAt),
+                    completedAt: agent.completedAt && DateTime.formatIso(agent.completedAt),
+                  }}
+                />
+              </View>
+            </View>
             <SubagentStatusDot tone={presentation.tone} />
           </Pressable>
         );
@@ -2054,9 +2093,13 @@ function Subagents({
       {toggle ? (
         <Pressable
           onPress={() => toggleGroup(toggle.groupId)}
-          layout={{ minHeight: 44, justifyContent: "center", paddingLeft: 26 }}
+          layout={{
+            minHeight: touchHeight(Platform.OS, 44),
+            justifyContent: "center",
+            paddingLeft: 28,
+          }}
         >
-          <Text fontSize={14} color={theme.muted} iosRenderer="label">
+          <Text fontSize={14} fontWeight="medium" color={theme.primaryText} iosRenderer="label">
             {toggle.expanded
               ? m(msg("Show less"))
               : m(
