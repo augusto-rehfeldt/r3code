@@ -15,6 +15,16 @@ All fx instances on a machine share that machine's fx login.
 
 - **Updates**: Click **Update** in **Settings → Providers** for standalone (`fx upgrade`) or Homebrew (`fx-agent`) installs. Update mise, MacPorts, Nix, or dev-channel installs manually.
 
+## Vercel Token Pass on Windows (R3)
+
+For a local Windows server, use a trusted x86-64 WSL distribution with the standard `/mnt` drive mounts and a `nobody` user. The launcher runs fx as that user. It reads the `vercel-ai-gateway` API key from Pi's `~/.pi/agent/auth.json` and passes it into WSL for Gateway status and chat. It does not copy the key into settings.
+
+1. Download [fx-linux-x86_64.tar.gz from fx 0.0.21](https://github.com/vercel-labs/fx/releases/download/v0.0.21/fx-linux-x86_64.tar.gz).
+2. From the checkout, using Python 3.12+ and Node 24, run `python -I scripts/r3-fx.py --install Ubuntu fx-linux-x86_64.tar.gz` with your distribution name and archive path. The installer checks the archive hash and refuses to overwrite an existing installation.
+3. Choose **Settings → Providers → Add provider → fx**. Name it **Vercel fx**, expand **Advanced**, and set **Command** to the printed `fx.cmd` path.
+
+This launcher requests strict `token-pass` routing, defaults to GLM 5.4, and limits the Gateway list in R3 to Token Pass models. It does not support native Windows tools or `fx upgrade`. Remove the provider in Settings before deleting `~/.local/bin/fx.cmd` and `~/.local/lib/r3-fx`. Session data stays in `~/.local/share/r3-fx`.
+
 ## Backends, models, skills, and MCP
 
 - **Backends**: fx supports Vercel AI Gateway, Google, Codex, Grok, and custom OpenAI-compatible endpoints. Each backend appears under its own heading in the model picker; switching backends applies per thread without changing your terminal's `fx provider` default. Signed-out backends show their login command (e.g. `fx login grok`).
