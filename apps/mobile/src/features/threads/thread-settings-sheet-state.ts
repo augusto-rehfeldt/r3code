@@ -87,3 +87,14 @@ export function providerSectionIsCollapsed(input: {
   );
   return defaultExpanded ? input.hasExpansionOverride : !input.hasExpansionOverride;
 }
+
+export function workerRoutingLabel(
+  presets: ReadonlyArray<{ readonly id: string; readonly label: string }>,
+  defaultMode: string,
+  override: string | undefined,
+) {
+  const selected = presets.find((preset) => preset.id === override);
+  return (
+    selected?.label ?? presets.find((preset) => preset.id === defaultMode)?.label ?? defaultMode
+  );
+}

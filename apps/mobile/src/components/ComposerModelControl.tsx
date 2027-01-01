@@ -20,6 +20,7 @@ export function ComposerModelControl(props: {
   readonly surfaceColor: string;
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
+  readonly workerLabel?: string | undefined;
   readonly iconOnly?: boolean;
   readonly onPress: () => void;
 }) {
@@ -60,6 +61,7 @@ export function ComposerModelControl(props: {
         label,
         badge?.showBadge ? badge.displayName : null,
         summary,
+        props.workerLabel ? `${gt`Worker routing`}: ${props.workerLabel}` : null,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -87,6 +89,7 @@ export function ComposerModelControl(props: {
           />
         )
       }
+      subtitle={props.workerLabel}
       label={providerNameLabel ?? shortLabel}
       labelEllipsizeMode={providerNameLabel ? "middle" : undefined}
       iconOnly={props.iconOnly}

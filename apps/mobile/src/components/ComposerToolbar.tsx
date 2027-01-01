@@ -35,6 +35,7 @@ export function ComposerInlineControl(props: {
   readonly icon?: ComponentProps<typeof SymbolView>["name"];
   readonly renderIcon?: (size: number) => ReactNode;
   readonly label: string;
+  readonly subtitle?: string | undefined;
   readonly labelEllipsizeMode?: ComponentProps<typeof Text>["ellipsizeMode"];
   readonly suffix?: ReactNode;
   readonly suffixWidth?: number;
@@ -112,6 +113,11 @@ export function ComposerInlineControl(props: {
             >
               {props.label}
             </Text>
+            {props.subtitle ? (
+              <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+                {props.subtitle}
+              </Text>
+            ) : null}
           </Animated.View>
         )}
         {!props.iconOnly && props.suffix ? (

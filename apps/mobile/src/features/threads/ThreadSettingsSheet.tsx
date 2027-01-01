@@ -130,6 +130,7 @@ import {
   pendingModelAfterPress,
   searchCatalogModels,
   providerSectionIsCollapsed,
+  workerRoutingLabel,
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import type { MessageResolver } from "../../i18n/messages";
@@ -295,7 +296,7 @@ function WorkerRoutingOption(props: {
   return (
     <OptionMenu
       label={gt`Worker routing`}
-      value={selected === undefined ? inherited : labels.get(selected)}
+      value={workerRoutingLabel(presets, defaultMode, selected)}
       choices={[
         {
           id: "inherit",
@@ -1050,14 +1051,6 @@ function ThreadSettingsOptionsItem(props: {
             </Animated.View>
           );
         })}
-        {session.environmentId && session.delegationKey ? (
-          <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
-            <WorkerRoutingOption
-              environmentId={session.environmentId}
-              delegationKey={session.delegationKey}
-            />
-          </Animated.View>
-        ) : null}
         {session.runtimeMode === undefined ? null : (
           <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
             <OptionMenu
@@ -1337,6 +1330,12 @@ function ThreadSettingsMainContent(props: {
       <ModelRail />
       <View className="my-2 w-px bg-foreground/[0.08]" />
       <View className="flex-1" onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+        {session.environmentId && session.delegationKey ? (
+          <WorkerRoutingOption
+            environmentId={session.environmentId}
+            delegationKey={session.delegationKey}
+          />
+        ) : null}
         <View className="flex-1">
           {
             // oxlint-disable-next-line t3code/require-registered-list-scroll -- Sheet content; sheets sit outside workspace columns and keep their own header handling.

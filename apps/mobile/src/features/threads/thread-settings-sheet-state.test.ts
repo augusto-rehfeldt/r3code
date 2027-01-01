@@ -17,6 +17,7 @@ import {
   favoriteCatalogModels,
   pendingModelAfterPress,
   providerSectionIsCollapsed,
+  workerRoutingLabel,
 } from "./thread-settings-sheet-state";
 
 function modelOption(
@@ -135,5 +136,19 @@ describe("thread settings sheet state", () => {
         },
       ]),
     ).toBe(false);
+  });
+});
+
+describe("worker routing label", () => {
+  it("shows the custom name, not the saved id, and follows the send mode after deletion", () => {
+    const presets = [
+      { id: "off", label: "Off" },
+      { id: "economy", label: "Economy" },
+      { id: "ver-el", label: "Vercel" },
+    ] as const;
+    expect(workerRoutingLabel(presets, "economy", "ver-el")).toBe("Vercel");
+    expect(workerRoutingLabel(presets, "economy", "deleted")).toBe("Economy");
+    expect(workerRoutingLabel(presets, "ver-el", undefined)).toBe("Vercel");
+    expect(workerRoutingLabel(presets, "ver-el", "off")).toBe("Off");
   });
 });

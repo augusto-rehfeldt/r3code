@@ -158,6 +158,10 @@ import { useVoiceInputController } from "../voice-input/useVoiceInputController"
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import { resolveDelegationMode } from "@t3tools/shared/delegationRouter";
+import { useDelegationOverride } from "../../state/thread-delegation-mode";
+import { workerRoutingLabel } from "./thread-settings-sheet-state";
+import { useWorkerPresetLabels } from "./workerPresets";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
 import { perfProbe } from "../development/perf-probe-hooks";
 import {
@@ -955,10 +959,24 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     </>
   ) : null;
 
+  const routingSettings = props.serverConfig?.settings;
+  const workerPresets = useWorkerPresetLabels(routingSettings?.delegationModels);
+  const routingOverride = useDelegationOverride(
+    props.isDraft ? composerDraftKey : composerOwnerKey,
+  );
   const modelControl = (
     // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
     <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
       <ComposerModelControl
+        workerLabel={
+          routingSettings
+            ? workerRoutingLabel(
+                workerPresets,
+                resolveDelegationMode(routingSettings),
+                routingOverride,
+              )
+            : undefined
+        }
         size={usesLargeControls ? "large" : "regular"}
         modelOption={currentModelOption}
         selection={currentModelSelection}
