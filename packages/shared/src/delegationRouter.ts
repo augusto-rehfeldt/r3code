@@ -213,7 +213,7 @@ export function workerReasoning(entry: ServerProvider["models"][number]) {
   return entry.capabilities?.optionDescriptors?.find(
     (option) =>
       option.role === "reasoning" ||
-      ["reasoningEffort", "thought_level", "effort", "variant"].includes(option.id),
+      ["reasoningEffort", "thought_level", "thinking", "effort", "variant"].includes(option.id),
   );
 }
 

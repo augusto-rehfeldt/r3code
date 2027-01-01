@@ -476,6 +476,54 @@ describe("EnvironmentProviderSettings instance removal", () => {
       .toHaveTextContent("missing-worker");
   });
 
+  it("pins Max thinking for Pi workers", async () => {
+    await setup();
+    const easy = { instanceId: ProviderInstanceId.make("pi"), model: "deepseek" };
+    state.settings = {
+      ...state.settings,
+      providerInstances: {
+        [easy.instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
+      },
+      delegationMode: "economy",
+      delegationModels: { economy: { easy } },
+    };
+    await setProviders([
+      {
+        ...provider(),
+        instanceId: easy.instanceId,
+        driver: ProviderDriverKind.make("pi"),
+        models: [
+          {
+            slug: easy.model,
+            name: "DeepSeek",
+            isCustom: false,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "thinking",
+                  label: "Thinking",
+                  type: "select",
+                  options: [
+                    { id: "high", label: "High" },
+                    { id: "max", label: "Max" },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ]);
+    await using _screen = await render(panel());
+    await userEvent.click(page.getByRole("combobox", { name: "Easy effort" }));
+    await userEvent.click(page.getByRole("option", { name: "Max", exact: true }));
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      delegationModels: {
+        economy: { easy: { ...easy, options: [{ id: "thinking", value: "max" }] } },
+      },
+    });
+  });
+
   it("previews automatic fallback and edits the pinned worker effort", async () => {
     await setup();
     const easy = { instanceId: codexId, model: "gpt-6-luna" };
